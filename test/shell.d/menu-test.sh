@@ -7,6 +7,10 @@ source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/base-test.sh"
 run_node_test <<'JS'
 const fs = require('fs')
 const menu = requireFromRoot('shell/plugins/menu/MenuModel.js')
+const homeRoutes = [{ itemId: 'apps' }, { itemId: 'install' }, { itemId: 'appearance' }, { itemId: 'system' }]
+const favoriteApps = [{ appId: 'files' }, { appId: 'browser' }]
+assertDeepEqual(menu.commandHomeRows(homeRoutes, favoriteApps, ['browser', 'uninstalled', 'files', 'browser']), [favoriteApps[1], favoriteApps[0], homeRoutes[0], homeRoutes[2], homeRoutes[3]], 'command home preserves installed favorites order, skips missing and duplicate pins, and keeps genuine system routes')
+assertDeepEqual(menu.commandHomeRows(homeRoutes, favoriteApps, ['uninstalled']), homeRoutes, 'command home keeps existing routes when no pinned app is available')
 const defaultMenuJsonc = fs.readFileSync(path.join(root, 'default/omarchy/omarchy-menu.jsonc'), 'utf8')
 
 assertDeepEqual(

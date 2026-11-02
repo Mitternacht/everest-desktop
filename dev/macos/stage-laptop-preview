@@ -1,0 +1,4 @@
+#!/bin/bash
+# Assemble a reviewable private prefix; never install or alter the live host.
+set -euo pipefail
+exec python3 "$(dirname -- "${BASH_SOURCE[0]}")/stage_laptop_preview.py" "$@"

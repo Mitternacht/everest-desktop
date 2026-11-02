@@ -73,6 +73,8 @@ Item {
   property bool opened: false
   property string mode: "menu"
   readonly property bool dmenuActive: mode === "select" || mode === "input"
+  readonly property bool commandSurface: !dmenuActive && !!shell && !!shell.shellConfig && !!shell.shellConfig.menu && shell.shellConfig.menu.appearance === "command"
+  readonly property int commandFooterHeight: commandSurface ? Style.space(28) : 0
   property string dmenuPrompt: ""
   property var dmenuOptions: []
   property bool dmenuMultiple: false
@@ -122,12 +124,12 @@ Item {
   property var selectedBorderSpec: Border.surfaceSpec("menu", "selected-border", selectedBorder, 0)
   readonly property real rowReservedBorderLeft: Border.left(selectedBorderSpec)
   readonly property real rowReservedBorderRight: Border.right(selectedBorderSpec)
-  readonly property int cornerRadius: Style.cornerRadius
+  readonly property int cornerRadius: commandSurface ? Style.space(18) : Style.cornerRadius
   property int contentMargin: Style.spacing.panelPadding
-  property int headerHeight: Math.max(Style.space(34), Style.font.title + Style.spacing.controlPaddingY * 2)
+  property int headerHeight: Math.max(Style.space(commandSurface ? 48 : 34), Style.font.title + Style.spacing.controlPaddingY * 2)
   property int contentSpacing: Style.spacing.md
-  property int baseRowHeight: Math.max(Style.space(50), Style.font.body + Style.spacing.rowPaddingX * 2)
-  property int detailRowHeight: Math.max(Style.space(58), Style.font.body + Style.font.caption + Style.spacing.rowPaddingX * 2)
+  property int baseRowHeight: Math.max(Style.space(commandSurface ? 44 : 50), Style.font.body + Style.spacing.rowPaddingX * 2)
+  property int detailRowHeight: Math.max(Style.space(commandSurface ? 54 : 58), Style.font.body + Style.font.caption + Style.spacing.rowPaddingX * 2)
   // How much of the first hidden row stays visible at the fold — enough to
   // read as a cut-off row rather than a bottom border.
   property int rowPeek: Math.round(baseRowHeight * 0.55)
@@ -135,11 +137,11 @@ Item {
   property int dividerHeight: Style.space(17)
   property bool searchDivider: false
   property int layoutSerial: 0
-  property int cardWidth: Math.min(root.dmenuActive ? Style.space(root.dmenuWidth) : ((root.activeMenu === "trigger.capture.screenrecord" || root.activeMenu === "appearance.font" || root.activeMenu === "update.kernel") ? Style.space(520) : Style.space(300)), panel.width - Style.gapsOut * 2)
+  property int cardWidth: Math.min(root.dmenuActive ? Style.space(root.dmenuWidth) : root.commandSurface ? Style.space(640) : ((root.activeMenu === "trigger.capture.screenrecord" || root.activeMenu === "appearance.font" || root.activeMenu === "update.kernel") ? Style.space(520) : Style.space(300)), panel.width - Style.gapsOut * 2)
   property int visibleRowsHeight: root.dmenuActive ? dmenuRowListHeight(layoutSerial, displayModel.count, filterText) : rowListHeight(layoutSerial, displayModel.count, filterText, searchDivider)
   property int cardHeight: root.dmenuActive
     ? Math.min(contentMargin * 2 + headerHeight + (mode === "input" ? 0 : contentSpacing + visibleRowsHeight), panel.height - Style.gapsOut * 2)
-    : Math.min(contentMargin * 2 + headerHeight + contentSpacing + visibleRowsHeight, panel.height - Style.gapsOut * 2)
+    : Math.min(contentMargin * 2 + headerHeight + contentSpacing + visibleRowsHeight + commandFooterHeight + (commandSurface ? contentSpacing : 0), panel.height - Style.gapsOut * 2)
 
   function finishRequest(selection) {
     if (!root.requestActive || !root.doneFile) {
@@ -183,7 +185,7 @@ Item {
   // derived from the card height, which this value feeds.
   function availableRowsHeight() {
     var top = panel.cardTop >= 0 ? panel.cardTop : Style.gapsOut
-    var available = panel.height - top - Style.gapsOut - root.contentMargin * 2 - root.headerHeight - root.contentSpacing
+    var available = panel.height - top - Style.gapsOut - root.contentMargin * 2 - root.headerHeight - root.contentSpacing - root.commandFooterHeight - (root.commandSurface ? root.contentSpacing : 0)
     // The starting menu sets the ceiling along with the offset: drilling into
     // a longer submenu scrolls behind the fold instead of growing the card.
     if (panel.maxRowsHeight >= 0) available = Math.min(available, panel.maxRowsHeight)
@@ -770,6 +772,16 @@ Item {
           return 0
         })
       }
+
+      if (root.commandSurface && active === "root") {
+        var favorites = []
+        for (var f = 0; f < root.itemOrder.length; f++) {
+          var app = root.item(root.itemOrder[f])
+          if (app && app.kind === "app" && root.isVisible(app)) favorites.push(root.displayRow(app, app.description, 0))
+        }
+        var dock = root.shell.shellConfig.dock || ({})
+        rows = MenuModel.commandHomeRows(rows, favorites, Array.isArray(dock.pinned) ? dock.pinned : [])
+      }
     }
 
     for (var k = 0; k < rows.length; k++) displayModel.append(rows[k])
@@ -964,6 +976,7 @@ Item {
     root.disarmPointer()
     root.evaluateGuards()
     opened = true
+    if (root.commandSurface && activeMenu === "root") loadProviderForMenu("apps")
     rebuildDisplay()
     invalidateVolatileProvider(activeMenu)
     loadProviderForMenu(activeMenu)
@@ -1315,6 +1328,16 @@ Item {
       borderSpec: root.borderSpec
       padding: root.contentMargin
 
+      Loader { anchors.fill: parent; active: root.commandSurface && !Style.reduceMotion; sourceComponent: GlassRim { radius: root.cornerRadius } }
+
+      LayerMaterial {
+        layerWindow: panel
+        regionItem: card
+        shell: root.shell
+        radius: card.radius
+        active: root.commandSurface && root.opened
+      }
+
       MouseArea { anchors.fill: parent; onClicked: {} }
 
       Item {
@@ -1400,9 +1423,18 @@ Item {
           radius: root.cornerRadius
           color: "transparent"
 
+          MountainMark {
+            visible: root.commandSurface
+            width: Style.space(24)
+            height: width
+            anchors.left: parent.left
+            anchors.verticalCenter: parent.verticalCenter
+          }
+
           FilterInput {
             id: filterInput
             anchors.left: parent.left
+            anchors.leftMargin: root.commandSurface ? Style.space(38) : 0
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             keyHandler: keyCatcher
@@ -1419,7 +1451,7 @@ Item {
             anchors.fill: filterInput
             verticalAlignment: Text.AlignVCenter
             visible: !root.filterText && !filterInput.preeditText
-            text: root.dmenuActive ? (root.dmenuPrompt + "…") : ((root.item(root.activeMenu) ? (root.item(root.activeMenu).title || root.item(root.activeMenu).label) : "Go") + "…")
+            text: root.commandSurface && root.activeMenu === "root" ? Commons.I18n.t("menu.searchAppsAndCommands") : root.dmenuActive ? (root.dmenuPrompt + "…") : ((root.item(root.activeMenu) ? (root.item(root.activeMenu).title || root.item(root.activeMenu).label) : "Go") + "…")
             color: root.foreground
             opacity: 0.58
             font.family: root.fontFamily
@@ -1561,7 +1593,7 @@ Item {
                   text: row.label
                   color: row.hasCursor ? root.selectedText : root.foreground
                   font.family: root.fontFamily
-                  font.pixelSize: Style.font.heading
+                  font.pixelSize: root.commandSurface ? Style.font.subtitle : Style.font.heading
                   font.weight: Font.Medium
                   elide: Text.ElideRight
                 }
@@ -1699,7 +1731,31 @@ Item {
 
         Item {
           width: parent.width
-          height: 0
+          height: root.commandFooterHeight
+          visible: root.commandSurface
+
+          Rectangle {
+            anchors.top: parent.top
+            width: parent.width
+            height: 1
+            color: Util.alpha(Commons.Color.foreground, 0.1)
+          }
+          Text {
+            anchors.left: parent.left
+            anchors.bottom: parent.bottom
+            text: Commons.I18n.t("menu.navigateHint")
+            color: Commons.Color.muted
+            font.family: root.fontFamily
+            font.pixelSize: Style.font.caption
+          }
+          Text {
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            text: Commons.I18n.t("menu.openCloseHint")
+            color: Commons.Color.muted
+            font.family: root.fontFamily
+            font.pixelSize: Style.font.caption
+          }
         }
       }
     }

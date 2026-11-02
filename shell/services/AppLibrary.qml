@@ -22,6 +22,7 @@ Item {
   // whenever the app list changes, so newly installed apps get their icon live.
   property var iconIndex: ({})
   property var pendingIconIndex: ({})
+  property bool iconIndexRefreshPending: false
 
   property int launchSerial: 0
   property int launchToplevelCount: 0
@@ -71,7 +72,28 @@ Item {
   // The shell may start before first-install packages have finished placing
   // their icons; consumers call this when they open so icons appear live.
   function refreshIcons() {
-    if (!iconIndexScan.running) iconIndexScan.running = true
+    iconIndexDebounce.stop()
+    root.iconIndexRefreshPending = true
+    root.startIconIndexScan()
+  }
+
+  function scheduleIconIndexScan() {
+    root.iconIndexRefreshPending = true
+    iconIndexDebounce.restart()
+  }
+
+  function startIconIndexScan() {
+    if (iconIndexScan.running || !root.iconIndexRefreshPending) return
+    root.iconIndexRefreshPending = false
+    iconIndexScan.running = true
+  }
+
+  function finishIconIndexScan() {
+    // Swapping the property re-evaluates every iconSource() binding. A theme
+    // or app-list change during the scan must survive an expired debounce.
+    root.iconIndex = root.pendingIconIndex
+    if (root.iconIndexRefreshPending && !iconIndexDebounce.running)
+      Qt.callLater(root.startIconIndexScan)
   }
 
   function launch(desktopId, name) {
@@ -135,20 +157,9 @@ Item {
   }
 
   function iconIndexScanCommand() {
-    // List app/device icons across the XDG icon dirs and /usr/share/pixmaps as
-    // "<path>" lines. Some desktop entries, such as Print Settings, use device
-    // icons like "printer" instead of app icons. SVGs are emitted before PNGs
-    // so the parser, which keeps the first hit per name, prefers scalable icons.
-    return [
-      'dirs="$HOME/.icons $HOME/.local/share/icons";',
-      'IFS=":"; for d in ${XDG_DATA_DIRS:-/usr/local/share:/usr/share}; do dirs="$dirs $d/icons"; done; unset IFS;',
-      '{',
-      '  for base in $dirs; do',
-      '    [[ -d $base ]] && find "$base" \\( -path "*/apps/*" -o -path "*/devices/*" \\) \\( -name "*.svg" -o -name "*.png" \\) 2>/dev/null;',
-      '  done;',
-      '  find /usr/share/pixmaps -maxdepth 1 \\( -name "*.svg" -o -name "*.png" \\) 2>/dev/null;',
-      '} | awk \'/\\.svg$/ { print; next } { png[++n] = $0 } END { for (i = 1; i <= n; i++) print png[i] }\''
-    ].join(' ')
+    // The scanner preserves selected/inherited theme priority, app/device
+    // context, scalable artwork and XDG precedence without action collisions.
+    return 'python3 "$OMARCHY_PATH/shell/services/app-icon-scan.py"'
   }
 
   function indexIconLine(path) {
@@ -219,9 +230,7 @@ Item {
     command: ["bash", "-c", root.iconIndexScanCommand()]
     stdout: SplitParser { onRead: function(line) { root.indexIconLine(line) } }
     onStarted: root.pendingIconIndex = ({})
-    // Swapping the property re-evaluates every iconSource() binding, so
-    // newly found icons appear without rebuilding the list.
-    onExited: root.iconIndex = root.pendingIconIndex
+    onExited: root.finishIconIndexScan()
   }
 
   // Coalesces bursts of app-list changes (a package install touches many
@@ -229,7 +238,24 @@ Item {
   Timer {
     id: iconIndexDebounce
     interval: 750
-    onTriggered: if (!iconIndexScan.running) iconIndexScan.running = true
+    onTriggered: root.startIconIndexScan()
+  }
+
+  // Theme activation updates these files. Follow those events so the Dock and
+  // app switcher change art without restarting the long-lived shell.
+  FileView {
+    path: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/gtk-3.0/settings.ini"
+    preload: true
+    watchChanges: true
+    printErrors: false
+    onFileChanged: { reload(); root.scheduleIconIndexScan() }
+  }
+  FileView {
+    path: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/gtk-4.0/settings.ini"
+    preload: true
+    watchChanges: true
+    printErrors: false
+    onFileChanged: { reload(); root.scheduleIconIndexScan() }
   }
 
   FileView {
@@ -271,13 +297,13 @@ Item {
     target: DesktopEntries.applications
     function onValuesChanged() {
       hiddenEntryScan.running = true
-      iconIndexDebounce.restart()
+      root.scheduleIconIndexScan()
       root.appsChanged()
     }
   }
 
   Component.onCompleted: {
     hiddenEntryScan.running = true
-    iconIndexScan.running = true
+    root.refreshIcons()
   }
 }

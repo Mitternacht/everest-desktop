@@ -1,7 +1,9 @@
 #!/bin/bash
 source "$(dirname "$0")/base-test.sh"
 
-require_compositor "Button hover geometry runtime test"
+if [[ ${QT_QPA_PLATFORM:-} != "offscreen" ]]; then
+  require_compositor "Button hover geometry runtime test"
+fi
 
 if ! command -v quickshell >/dev/null 2>&1; then
   skip "quickshell not installed; skipping Button hover geometry runtime test"
@@ -55,9 +57,27 @@ ShellRoot {
         var focusHeight = focusableButton.implicitHeight
         focusableButton.hasCursor = true
         checkStable(focusableButton, focusWidth, focusHeight, "focusable hover-cursor", function() {
-          console.log("RESULT pass")
-          Qt.quit()
+          checkSelectedWidth(0)
         })
+      })
+    })
+  }
+
+  function checkSelectedWidth(index) {
+    var buttons = [proportionalButton, monospaceButton]
+    if (index === buttons.length) {
+      console.log("RESULT pass")
+      Qt.quit()
+      return
+    }
+    var button = buttons[index]
+    var width = button.implicitWidth
+    var height = button.implicitHeight
+    button.selected = true
+    checkStable(button, width, height, button.fontFamily + " selected", function() {
+      button.selected = false
+      checkStable(button, width, height, button.fontFamily + " deselected", function() {
+        root.checkSelectedWidth(index + 1)
       })
     })
   }
@@ -81,6 +101,18 @@ ShellRoot {
       id: focusableButton
       text: "Save"
       focusable: true
+    }
+
+    Button {
+      id: proportionalButton
+      text: "Refresh"
+      fontFamily: "Sans"
+    }
+
+    Button {
+      id: monospaceButton
+      text: "Refresh"
+      fontFamily: "monospace"
     }
   }
 }

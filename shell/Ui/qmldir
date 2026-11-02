@@ -15,6 +15,9 @@ Dropdown 1.0 Dropdown.qml
 FilterInput 1.0 FilterInput.qml
 IconContentBounds 1.0 IconContentBounds.qml
 KeyboardPanel 1.0 KeyboardPanel.qml
+GlassRim 1.0 GlassRim.qml
+LayerMaterial 1.0 LayerMaterial.qml
+MountainMark 1.0 MountainMark.qml
 MultiSelect 1.0 MultiSelect.qml
 NumberField 1.0 NumberField.qml
 OpticalGlyph 1.0 OpticalGlyph.qml

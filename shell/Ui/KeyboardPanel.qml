@@ -45,6 +45,12 @@ PanelWindow {
   property int padding: Style.spacing.popupPadding
   property int contentWidth: Style.space(280)
   property int contentHeight: Style.space(200)
+  property color cardBackground: Commons.Color.popups.background
+  property real cardRadius: Style.cornerRadius
+  property bool materialRim: false
+  readonly property var materialShell: bar && bar.shell ? bar.shell : null
+  readonly property bool materialRequested: !!materialShell && !!materialShell.shellConfig && !!materialShell.shellConfig.materials && materialShell.shellConfig.materials.layerGeometry === true
+  readonly property string materialOwnerName: owner && owner.moduleName ? String(owner.moduleName).replace(/[^A-Za-z0-9_.-]/g, "-") : ""
 
   // The card's height on screen. Content that arrives after the panel is up
   // (a Wi-Fi scan, Bluetooth devices turning up) grows the card toward it
@@ -126,7 +132,7 @@ PanelWindow {
   color: "transparent"
   exclusionMode: ExclusionMode.Ignore
 
-  WlrLayershell.namespace: "omarchy-keyboard-panel"
+  WlrLayershell.namespace: materialRequested && materialOwnerName ? "omarchy-keyboard-card-" + materialOwnerName : "omarchy-keyboard-panel"
   WlrLayershell.layer: WlrLayer.Overlay
   // Keyboard focus follows `open` (NOT `visible`). The window remains
   // mapped during the fade-out so the opacity animation has something to
@@ -500,6 +506,18 @@ PanelWindow {
     }
   }
 
+  // The optional native material uses the drawn card, including its scale
+  // transform during open/close, rather than this full-screen input surface.
+  LayerMaterial {
+    layerWindow: root
+    regionItem: card
+    shell: root.bar && root.bar.shell ? root.bar.shell : null
+    radius: root.cardRadius
+    active: root.WlrLayershell.namespace !== "omarchy-keyboard-panel"
+
+    transformState: card.shown
+  }
+
   // --- card ----------------------------------------------------------------
 
   BorderSurface {
@@ -511,10 +529,16 @@ PanelWindow {
     // While it morphs or grows, the content keeps its own size and the card
     // crops it.
     clip: root.morph < 1 || root.drawnHeight < root.contentHeight - 0.5
-    color: Commons.Color.popups.background
+    color: root.cardBackground
     borderSpec: root.borderSpec
     padding: root.padding
-    radius: Style.cornerRadius
+    radius: root.cardRadius
+
+    Loader {
+      anchors.fill: parent
+      active: root.materialRim && !Style.reduceMotion
+      sourceComponent: GlassRim { radius: root.cardRadius }
+    }
 
     // The card fades in as it grows out of the bar from just under full size,
     // toward the icon it hangs from, and goes in two thirds of the time. On a

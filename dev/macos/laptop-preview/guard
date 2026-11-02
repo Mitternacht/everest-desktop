@@ -1,0 +1,10 @@
+# Sourced only by preview entrypoints; this is not a system environment hook.
+if (( EUID == 0 || EUID == @@DAILY_UID@@ )) || [[ $(id -un) != "@@USER@@" ]]; then
+  echo "This preview runs only as the dedicated @@USER@@ account." >&2
+  exit 1
+fi
+if [[ $(stat -c %u "@@PREFIX@@") != "0" ]] || [[ -w "@@PREFIX@@/session/start" ]]; then
+  echo "Install the reviewed prefix as root-owned files before starting the preview." >&2
+  exit 1
+fi
+source "@@PREFIX@@/session/environment"

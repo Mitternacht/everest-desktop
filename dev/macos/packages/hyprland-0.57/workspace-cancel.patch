@@ -1,0 +1,14 @@
+--- a/src/managers/input/trackpad/gestures/WorkspaceSwipeGesture.cpp
++++ b/src/managers/input/trackpad/gestures/WorkspaceSwipeGesture.cpp
+@@ -62,7 +62,10 @@ void CWorkspaceSwipeGesture::end(const ITrackpadGesture::STrackpadGestureEnd& e) {
+     if (!SESSION || SESSION != g_pUnifiedWorkspaceSwipe->sessionID())
+         return;
+ 
+-    g_pUnifiedWorkspaceSwipe->end();
++    if ((e.swipe && e.swipe->cancelled) || (e.pinch && e.pinch->cancelled))
++        g_pUnifiedWorkspaceSwipe->cancel();
++    else
++        g_pUnifiedWorkspaceSwipe->end();
+ }
+ 
+ bool CWorkspaceSwipeGesture::isDirectionSensitive() {

@@ -1,0 +1,160 @@
+# Everest: neutral content, restrained blue interaction, native frosted shell chrome.
+# Geometry stays fixed when font size changes; display scaling remains compositor-owned.
+[bar]
+background = "#14191F"
+background-alpha = 0.88
+text = "#E8EDF1"
+active = "#D8837D"
+scale-with-font = false
+size-horizontal = 28
+size-vertical = 32
+
+[hyprland]
+active-border = "#F7FAFC"
+active-border-foreground = "#E8EDF1"
+
+[controls]
+normal-color = "#E8EDF1"
+normal-fill-alpha = 0.045
+normal-border = "#F7FAFC"
+normal-border-width = 0
+normal-border-alpha = 0.10
+hover-cursor-color = "#E8EDF1"
+hover-cursor-fill-alpha = 0.08
+hover-cursor-border = "#F7FAFC"
+hover-cursor-border-width = 0
+hover-cursor-border-alpha = 0.10
+focus-color = "#A8CEDF"
+focus-fill-alpha = 0.10
+focus-border = "#A8CEDF"
+focus-border-width = 2
+focus-border-alpha = 0.75
+selected-color = "#A8CEDF"
+selected-fill-alpha = 0.16
+selected-border = "#A8CEDF"
+selected-border-width = 0
+selected-border-alpha = 0.0
+pressed-fill-alpha = 0.20
+selection-fill-alpha = 0.24
+
+[spacing]
+scale = 1.0
+scale-with-font = false
+control-gap = 8
+control-padding-x = 12
+control-padding-y = 7
+input-padding-y = 8
+control-height = 32
+popup-row-height = 32
+row-gap = 8
+row-padding-x = 12
+label-gap = 4
+panel-gap = 12
+panel-padding = 16
+popup-padding = 12
+
+[font]
+base-size = 13
+caption = 11
+body-small = 12
+body = 13
+subtitle = 14
+title = 16
+heading = 20
+display = 28
+display-large = 34
+icon-small = 13
+icon = 16
+icon-large = 20
+
+[popups]
+background = "#14191F"
+background-alpha = 0.86
+text = "#E8EDF1"
+border = "#F7FAFC"
+border-alpha = 0.16
+border-width = 1
+
+[tooltip]
+background = "#14191F"
+background-alpha = 0.96
+text = "#E8EDF1"
+border = "#F7FAFC"
+border-alpha = 0.12
+
+[notifications]
+background = "#14191F"
+background-alpha = 0.86
+text = "#E8EDF1"
+border = "#F7FAFC"
+border-alpha = 0.16
+border-width = 1
+countdown = "#A8CEDF"
+
+[launcher]
+background = "#14191F"
+background-alpha = 0.86
+text = "#E8EDF1"
+border = "#F7FAFC"
+border-alpha = 0.14
+scrim = "#040A14"
+scrim-alpha = 0.16
+selected-background = "#A8CEDF"
+selected-background-alpha = 0.14
+selected-text = "#E8EDF1"
+selected-border = "#A8CEDF"
+selected-border-alpha = 0.0
+
+[menu]
+background = "#14191F"
+background-alpha = 0.86
+text = "#E8EDF1"
+border = "#F7FAFC"
+border-alpha = 0.14
+scrim = "#040A14"
+scrim-alpha = 0.16
+selected-background = "#A8CEDF"
+selected-background-alpha = 0.14
+selected-text = "#E8EDF1"
+selected-border = "#A8CEDF"
+selected-border-alpha = 0.0
+
+[polkit]
+background = "#14191F"
+background-alpha = 0.96
+text = "#E8EDF1"
+text-error = "#D8837D"
+border = "#F7FAFC"
+border-error = "#D8837D"
+border-alpha = 0.16
+scrim = "#040A14"
+scrim-alpha = 0.30
+accent = "#A8CEDF"
+
+[lock]
+background = "#14191F"
+background-alpha = 0.92
+text = "#E8EDF1"
+placeholder = "#99A6B1"
+text-error = "#D8837D"
+border = "#F7FAFC"
+border-active = "#A8CEDF"
+border-error = "#D8837D"
+border-alpha = 0.40
+selection = "#A8CEDF"
+selection-alpha = 0.25
+
+[image-picker]
+text = "#E8EDF1"
+selected-border = "#A8CEDF"
+selected-border-alpha = 1.0
+unselected-border = "#E8EDF1"
+unselected-border-alpha = 0.20
+
+# Native liquid material optics; finite static edge treatment owns the shine.
+[glass]
+tint = "#151A21"
+highlight = "#D9EBF3"
+panel-alpha = 0.78
+dock-top-alpha = 0.64
+dock-bottom-alpha = 0.84

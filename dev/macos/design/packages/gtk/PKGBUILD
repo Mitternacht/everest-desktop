@@ -1,0 +1,58 @@
+# Compile the reviewed GTK leaf directly. Do not run upstream install/tweaks scripts.
+pkgname=everest-gtk-theme
+pkgver=20261102
+pkgrel=3
+pkgdesc='Everest alpine graphite GTK3/GTK4 application chrome using the MacTahoe GTK engine'
+arch=('any')
+url='https://github.com/vinceliuice/MacTahoe-gtk-theme'
+license=('MIT')
+depends=('gtk3' 'gtk4>=4.20')
+makedepends=('sassc' 'python')
+_commit=1e45e19f510edb8cde18fa84d6cd5319f60b086b
+source=("MacTahoe-gtk-theme-$_commit.tar.gz::https://github.com/vinceliuice/MacTahoe-gtk-theme/archive/$_commit.tar.gz"
+        'everest-tokens.py')
+sha256sums=('8cc38bb4e19a9dcf6246f43e1210c949c691e00f692ff162a1cff743e409f589'
+            '92aa2c13b6b8bd5456a7b7090feea62f73aff8edb4a8f1dd999a50a3fd98d05f')
+
+prepare() {
+  cd "MacTahoe-gtk-theme-$_commit"
+  cp src/sass/_gtk-base.scss src/sass/_gtk-base-temp.scss
+  cp src/sass/_theme-options.scss src/sass/_theme-options-temp.scss
+  # Content is opaque; the shell owns behind-window material and its GPU budget.
+  sed -i "s/\$trans: 'true'/\$trans: 'false'/" src/sass/_gtk-base-temp.scss
+  # The current upstream archive no longer ships its legacy Nautilus bitmap
+  # selections or Documents thumbnail frame. Use its normal CSS selections and
+  # a neutral CSS frame instead of compiling broken image references.
+  sed -i "s/\$nautilus_style: 'stable'/\$nautilus_style: 'normal'/" src/sass/_theme-options-temp.scss
+  sed -i 's|border-image: url("assets/thumbnail-frame.png") 3 3 6 4;|border-image: none; border-width: 1px; border-color: $borders_color; border-radius: 4px;|' src/sass/gtk/apps/_gnome-3.22.scss
+  python "$srcdir/everest-tokens.py"
+}
+
+build() {
+  cd "MacTahoe-gtk-theme-$_commit"
+  local variant toolkit
+  for variant in Light Dark; do
+    for toolkit in 3.0 4.0; do
+      mkdir -p "compiled/Everest-$variant/gtk-$toolkit"
+      sassc -t expanded "src/main/gtk-$toolkit/gtk-$variant.scss" "compiled/Everest-$variant/gtk-$toolkit/gtk.css"
+      sassc -t expanded "src/main/gtk-$toolkit/gtk-Dark.scss" "compiled/Everest-$variant/gtk-$toolkit/gtk-dark.css"
+    done
+  done
+}
+
+package() {
+  cd "MacTahoe-gtk-theme-$_commit"
+  local variant toolkit target
+  for variant in Light Dark; do
+    target="$pkgdir/usr/share/themes/Everest-$variant"
+    mkdir -p "$target"
+    for toolkit in 3.0 4.0; do
+      cp -a "compiled/Everest-$variant/gtk-$toolkit" "$target/"
+      cp -a src/assets/gtk/common-assets/assets "$target/gtk-$toolkit/"
+      cp -a src/assets/gtk/scalable "$target/gtk-$toolkit/assets/"
+      cp -a src/assets/gtk/windows-assets/titlebutton "$target/gtk-$toolkit/windows-assets"
+    done
+    printf '[Desktop Entry]\nType=X-GNOME-Metatheme\nName=Everest-%s\n\n[X-GNOME-Metatheme]\nGtkTheme=Everest-%s\nIconTheme=Everest\nButtonLayout=close,minimize,maximize:\n' "$variant" "$variant" > "$target/index.theme"
+  done
+  install -Dm644 COPYING "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

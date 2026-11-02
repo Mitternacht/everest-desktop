@@ -1,0 +1,11 @@
+#!/bin/bash
+set -euo pipefail
+source "@@PREFIX@@/session/guard"
+if /usr/bin/uwsm check is-active -q; then
+  echo "This test account already has an active compositor session." >&2
+  exit 1
+fi
+# A system update can rebuild host hypr* libraries under the private stack.
+python3 -I "@@PREFIX@@/session/check-native.py" "@@PREFIX@@"
+python3 "@@PREFIX@@/session/seed-user.py" --if-needed
+exec /usr/bin/uwsm start -g -1 -e -D Hyprland -N "Everest Nocturne preview" "@@PREFIX@@/session/bin/start-hyprland"

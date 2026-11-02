@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "everest.app-switcher",
+  "name": "Application switcher",
+  "version": "0.1.0",
+  "author": "Everest Desktop",
+  "description": "Opt-in application groups in focus order, with Command-release activation",
+  "kinds": ["service"],
+  "entryPoints": { "service": "Service.qml" }
+}

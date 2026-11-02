@@ -1,0 +1,236 @@
+--- a/src/overview_controller.cpp
++++ b/src/overview_controller.cpp
+@@ -2,6 +2,7 @@
+ #include "overview_controller.hpp"
+ #include "hook_abi.hpp"
+ #include "numeric_config.hpp"
++#include "motion_policy.hpp"
+ #include "overview_expansion.hpp"
+ #include "search_geometry.hpp"
+ #include "search_behavior.hpp"
+@@ -3322,8 +3323,8 @@
+             double      dropInitialDim = 1.0;
+             if (m_dragDimStart != std::chrono::steady_clock::time_point{}) {
+                 const auto elapsed = std::chrono::steady_clock::now() - m_dragDimStart;
+-                const double raw = clampUnit(static_cast<double>(std::chrono::duration_cast<std::chrono::microseconds>(elapsed).count()) /
+-                                             static_cast<double>(std::chrono::duration_cast<std::chrono::microseconds>(STRIP_DRAG_DIM_DURATION).count()));
++                const double raw = timedMotionProgress(static_cast<double>(std::chrono::duration_cast<std::chrono::microseconds>(elapsed).count()),
++                                     static_cast<double>(std::chrono::duration_cast<std::chrono::microseconds>(STRIP_DRAG_DIM_DURATION).count()));
+                 dropInitialDim = raw * raw * (3.0 - 2.0 * raw);
+             }
+             PHLWORKSPACE targetWorkspace;
+@@ -5279,7 +5280,18 @@
+     return trimCopy(getConfigString(m_handle, "plugin:hymission:hover_relayout_animation", ""));
+ }
+ 
++bool OverviewController::motionAnimationsEnabled() const {
++    return hymission::motionAnimationsEnabled(m_animationsEnabledOverridden, m_animationsEnabledBackup,
++                                               getConfigInt(m_handle, "animations:enabled", 1));
++}
++
++double OverviewController::timedMotionProgress(double elapsed, double duration) const {
++    return hymission::motionTimelineProgress(elapsed, duration, motionAnimationsEnabled());
++}
++
+ double OverviewController::hoverRelayoutDurationMs() const {
++    if (!motionAnimationsEnabled())
++        return 0.0;
+     return std::clamp(getConfigFloat(m_handle, "plugin:hymission:hover_relayout_duration", RELAYOUT_DURATION_MS, 0, 2000), 0.0, 2000.0);
+ }
+ 
+@@ -7154,11 +7166,12 @@
+     if (m_workspaceTransition.animationStart == std::chrono::steady_clock::time_point{}) {
+         m_workspaceTransition.animationStart = now;
+         m_workspaceTransition.animationProgress = 0.0;
+-        return;
++        if (motionAnimationsEnabled())
++            return;
+     }
+ 
+     const double elapsedMs = std::chrono::duration<double, std::milli>(now - m_workspaceTransition.animationStart).count();
+-    m_workspaceTransition.animationProgress = clampUnit(elapsedMs / WORKSPACE_TRANSITION_DURATION_MS);
++    m_workspaceTransition.animationProgress = timedMotionProgress(elapsedMs, WORKSPACE_TRANSITION_DURATION_MS);
+     const double eased = easeOutCubic(m_workspaceTransition.animationProgress);
+     m_workspaceTransition.delta =
+         m_workspaceTransition.animationFromDelta + (m_workspaceTransition.animationToDelta - m_workspaceTransition.animationFromDelta) * eased;
+@@ -8714,7 +8727,7 @@
+         std::clamp(window->presentation().alphaValue(Desktop::View::WINDOW_ALPHA_ACTIVE), 0.0F, 1.0F) : fallback;
+     if (managed && m_groupDragSession && m_groupDragSession->settling && m_groupDragSession->commitDrop && managed->group == m_groupDragSession->group) {
+         const auto elapsed = std::chrono::steady_clock::now() - m_groupDragSession->settleStart;
+-        const double raw = clampUnit(static_cast<double>(std::chrono::duration_cast<std::chrono::microseconds>(elapsed).count()) /
++        const double raw = timedMotionProgress(static_cast<double>(std::chrono::duration_cast<std::chrono::microseconds>(elapsed).count()),
+                                      static_cast<double>(std::chrono::duration_cast<std::chrono::microseconds>(STRIP_DROP_ANIMATION_DURATION).count()));
+         alpha *= static_cast<float>(1.0 - raw * raw * (3.0 - 2.0 * raw));
+     }
+@@ -9941,8 +9954,8 @@
+         if (m_groupDragSession->settling && *memberIndex < m_groupDragSession->settleFrom.size() && *memberIndex < m_groupDragSession->settleTo.size()) {
+             const auto elapsed = std::chrono::steady_clock::now() - m_groupDragSession->settleStart;
+             const auto duration = m_groupDragSession->commitDrop ? STRIP_DROP_ANIMATION_DURATION : DRAG_RETURN_ANIMATION_DURATION;
+-            const double raw = clampUnit(static_cast<double>(std::chrono::duration_cast<std::chrono::microseconds>(elapsed).count()) /
+-                                         static_cast<double>(std::chrono::duration_cast<std::chrono::microseconds>(duration).count()));
++            const double raw = timedMotionProgress(static_cast<double>(std::chrono::duration_cast<std::chrono::microseconds>(elapsed).count()),
++                                     static_cast<double>(std::chrono::duration_cast<std::chrono::microseconds>(duration).count()));
+             return lerpRect(m_groupDragSession->settleFrom[*memberIndex], m_groupDragSession->settleTo[*memberIndex], easeOutCubic(raw));
+         }
+ 
+@@ -10033,8 +10046,8 @@
+         return m_draggedWindowTargetScale;
+ 
+     const auto elapsed = std::chrono::steady_clock::now() - m_draggedWindowStart;
+-    const double t = clampUnit(static_cast<double>(std::chrono::duration_cast<std::chrono::microseconds>(elapsed).count()) /
+-                               static_cast<double>(std::chrono::duration_cast<std::chrono::microseconds>(DRAG_PREVIEW_SHRINK_DURATION).count()));
++    const double t = timedMotionProgress(static_cast<double>(std::chrono::duration_cast<std::chrono::microseconds>(elapsed).count()),
++                                     static_cast<double>(std::chrono::duration_cast<std::chrono::microseconds>(DRAG_PREVIEW_SHRINK_DURATION).count()));
+     const double eased = t * t * (3.0 - 2.0 * t);
+     return m_draggedWindowScaleFrom + (m_draggedWindowTargetScale - m_draggedWindowScaleFrom) * eased;
+ }
+@@ -10045,8 +10058,8 @@
+ 
+     const auto elapsed = std::chrono::steady_clock::now() - m_dropAnimation->start;
+     const auto duration = m_dropAnimation->returning ? DRAG_RETURN_ANIMATION_DURATION : STRIP_DROP_ANIMATION_DURATION;
+-    return clampUnit(static_cast<double>(std::chrono::duration_cast<std::chrono::microseconds>(elapsed).count()) /
+-                     static_cast<double>(std::chrono::duration_cast<std::chrono::microseconds>(duration).count()));
++    return timedMotionProgress(static_cast<double>(std::chrono::duration_cast<std::chrono::microseconds>(elapsed).count()),
++                                     static_cast<double>(std::chrono::duration_cast<std::chrono::microseconds>(duration).count()));
+ }
+ 
+ bool OverviewController::dropAnimationMatchesEntry(const WorkspaceStripEntry& entry) const {
+@@ -10070,7 +10083,7 @@
+         return;
+ 
+     const auto duration = m_groupDragSession->commitDrop ? STRIP_DROP_ANIMATION_DURATION : DRAG_RETURN_ANIMATION_DURATION;
+-    if (std::chrono::steady_clock::now() - m_groupDragSession->settleStart < duration)
++    if (motionAnimationsEnabled() && std::chrono::steady_clock::now() - m_groupDragSession->settleStart < duration)
+         return;
+ 
+     if (!g_pEventLoopManager)
+@@ -10423,7 +10436,7 @@
+         case Phase::ClosingSettle:
+             return clampUnit(m_state.animationFromVisual);
+         case Phase::Closing:
+-            return std::clamp(m_state.animationFromVisual + (m_state.animationToVisual - m_state.animationFromVisual) * easeInCubic(m_state.animationProgress), 0.0, 1.0);
++            return std::clamp(m_state.animationFromVisual + (m_state.animationToVisual - m_state.animationFromVisual) * easeOutCubic(m_state.animationProgress), 0.0, 1.0);
+         case Phase::Active:
+             return 1.0;
+         case Phase::Inactive:
+@@ -12416,6 +12429,10 @@
+         return;
+ 
+     if (m_state.phase == Phase::Active && m_state.relayoutActive) {
++        if (!motionAnimationsEnabled()) {
++            completeRelayoutAnimation("[hymission] reduced-motion relayout complete");
++            return;
++        }
+         if (updateNativeRelayoutAnimation())
+             return;
+ 
+@@ -12462,13 +12479,14 @@
+             out << "[hymission] anim start phase=" << (m_state.phase == Phase::Opening ? "opening" : "closing") << " visual=" << visualProgress();
+             debugLog(out.str());
+         }
+-        return;
++        if (motionAnimationsEnabled())
++            return;
+     }
+ 
+     const auto elapsed = std::chrono::duration<double, std::milli>(now - m_state.animationStart).count();
+     const double duration = m_state.phase == Phase::Opening ? OPEN_DURATION_MS : CLOSE_DURATION_MS;
+ 
+-    m_state.animationProgress = clampUnit(elapsed / duration);
++    m_state.animationProgress = timedMotionProgress(elapsed, duration);
+     if (debugLogsEnabled()) {
+         std::ostringstream out;
+         out << "[hymission] anim phase=" << (m_state.phase == Phase::Opening ? "opening" : "closing") << " t=" << m_state.animationProgress
+@@ -14700,8 +14718,8 @@
+         double dragDim = 0.0;
+         if (draggedHoverTarget && m_dragDimStripIndex && *m_dragDimStripIndex == index) {
+             const auto elapsed = std::chrono::steady_clock::now() - m_dragDimStart;
+-            const double raw = clampUnit(static_cast<double>(std::chrono::duration_cast<std::chrono::microseconds>(elapsed).count()) /
+-                                         static_cast<double>(std::chrono::duration_cast<std::chrono::microseconds>(STRIP_DRAG_DIM_DURATION).count()));
++            const double raw = timedMotionProgress(static_cast<double>(std::chrono::duration_cast<std::chrono::microseconds>(elapsed).count()),
++                                     static_cast<double>(std::chrono::duration_cast<std::chrono::microseconds>(STRIP_DRAG_DIM_DURATION).count()));
+             dragDim = raw * raw * (3.0 - 2.0 * raw);
+             if (raw < 1.0)
+                 g_pHyprRenderer->damageMonitor(renderMonitor);
+@@ -14731,8 +14749,8 @@
+                     entry.snapshot->previousFramebuffer->getTexture() && entry.snapshot->transitionStart != std::chrono::steady_clock::time_point{}) {
+                     const auto elapsed = std::chrono::steady_clock::now() - entry.snapshot->transitionStart;
+                     const double raw = dropAffected ? dropAnimationProgress() :
+-                        clampUnit(static_cast<double>(std::chrono::duration_cast<std::chrono::microseconds>(elapsed).count()) /
+-                                  static_cast<double>(std::chrono::duration_cast<std::chrono::microseconds>(STRIP_DROP_ANIMATION_DURATION).count()));
++                        timedMotionProgress(static_cast<double>(std::chrono::duration_cast<std::chrono::microseconds>(elapsed).count()),
++                                     static_cast<double>(std::chrono::duration_cast<std::chrono::microseconds>(STRIP_DROP_ANIMATION_DURATION).count()));
+                     transition = raw * raw * (3.0 - 2.0 * raw);
+                     transitionAnimating = raw < 1.0;
+                     g_pHyprOpenGL->renderTexture(renderContext(), entry.snapshot->previousFramebuffer->getTexture(), toBox(thumbRender),
+--- a/src/overview_controller.hpp
++++ b/src/overview_controller.hpp
+@@ -848,6 +848,8 @@
+     void scheduleDeactivate();
+     void damageOwnedMonitors() const;
+     void updateAnimation();
++    [[nodiscard]] bool motionAnimationsEnabled() const;
++    [[nodiscard]] double timedMotionProgress(double elapsed, double duration) const;
+     void updateHoveredFromPointer(bool syncSelection = true, bool syncRealFocus = true, bool syncScrollingSpot = true, bool allowSelectionRetarget = false,
+                                   const char* source = "?");
+     void rebuildVisibleState(PHLWINDOW preferredSelectedWindow = {}, bool forceRelayout = false);
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -74,6 +74,9 @@
+ target_include_directories(hymission-layout-demo PRIVATE src)
+ 
+ if(BUILD_TESTING)
++  add_executable(hymission-motion-policy-test tools/motion_policy_test.cpp)
++  target_include_directories(hymission-motion-policy-test PRIVATE src)
++  add_test(NAME hymission-motion-policy-test COMMAND hymission-motion-policy-test)
+   add_library(hymission-tiles-test MODULE tools/tiles_native_test_plugin.cpp)
+   get_target_property(TILES_TEST_INCLUDES hymission INCLUDE_DIRECTORIES)
+   target_include_directories(hymission-tiles-test PRIVATE ${TILES_TEST_INCLUDES})
+--- /dev/null
++++ b/src/motion_policy.hpp
+@@ -0,0 +1,18 @@
++#pragma once
++
++#include <algorithm>
++
++namespace hymission {
++
++// Native animations are temporarily disabled by overview itself. Use the saved
++// preference while that override is active, rather than mistaking it for the
++// user's reduced-motion choice. Direct gesture progress bypasses this timeline.
++constexpr bool motionAnimationsEnabled(bool overridden, long saved, long current) {
++    return (overridden ? saved : current) != 0;
++}
++
++constexpr double motionTimelineProgress(double elapsed, double duration, bool enabled) {
++    return !enabled || duration <= 0.0 ? 1.0 : std::clamp(elapsed / duration, 0.0, 1.0);
++}
++
++} // namespace hymission
+--- /dev/null
++++ b/tools/motion_policy_test.cpp
+@@ -0,0 +1,24 @@
++#include "motion_policy.hpp"
++
++#include <iostream>
++#include <stdexcept>
++
++static void check(bool passed, const char* message) {
++    if (!passed)
++        throw std::runtime_error(message);
++}
++
++int main() {
++    using namespace hymission;
++    check(motionAnimationsEnabled(false, 1, 1), "normal animation preference");
++    check(!motionAnimationsEnabled(false, 1, 0), "global reduced-motion preference");
++    check(motionAnimationsEnabled(true, 1, 0), "temporary native override must not suppress overview motion");
++    check(!motionAnimationsEnabled(true, 0, 1), "saved reduced motion must remain effective during override");
++    check(motionTimelineProgress(0, 180, true) == 0, "enabled timeline starts at current geometry");
++    check(motionTimelineProgress(90, 180, true) == 0.5, "enabled timeline advances by elapsed wall time");
++    check(motionTimelineProgress(400, 180, true) == 1, "enabled timeline clamps after a delayed frame");
++    check(motionTimelineProgress(-1, 180, true) == 0, "negative elapsed time clamps");
++    check(motionTimelineProgress(0, 180, false) == 1, "reduced motion completes on first update");
++    check(motionTimelineProgress(0, 0, true) == 1, "zero duration does not divide by zero");
++    std::cout << "PASS: saved animation preference, reduced motion and bounded timeline progress\n";
++}

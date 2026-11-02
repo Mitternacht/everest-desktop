@@ -47,6 +47,25 @@ for (const file of users) {
 pass('first-party keyboard panels build their content on first open')
 JS
 
+# Native Qt window coordinates must bypass KeyboardPanel's contentItem alias.
+# This fixture is offscreen and does not connect to the user's compositor.
+if command -v quickshell >/dev/null 2>&1; then
+  geometry_stage=$(mktemp -d)
+  trap 'rm -rf -- "$geometry_stage"' EXIT
+  ln -s "$ROOT/shell/Ui" "$geometry_stage/Ui"
+  ln -s "$ROOT/shell/Commons" "$geometry_stage/Commons"
+  cp "$SHELL_TEST_DIR/fixtures/layer-material/shell.qml" "$geometry_stage/shell.qml"
+  geometry_output=$(env -u WAYLAND_DISPLAY -u HYPRLAND_INSTANCE_SIGNATURE QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
+    timeout 10 quickshell -p "$geometry_stage" --no-color 2>&1) || fail "layer material coordinate fixture exits cleanly" "$geometry_output"
+  [[ $geometry_output == *"RESULT pass"* ]] || fail "layer material follows native Qt coordinates and custom transforms" "$geometry_output"
+  if rg -q 'RESULT fail|ReferenceError|TypeError|Error:|Unable to assign|Binding loop' <<< "$geometry_output"; then
+    fail "layer material coordinate fixture has no QML errors" "$geometry_output"
+  fi
+  rm -rf -- "$geometry_stage"
+  trap - EXIT
+  pass "layer material follows native Qt coordinates and custom transforms"
+fi
+
 require_compositor "keyboard panel lazy content runtime test"
 require_command quickshell
 

@@ -8,6 +8,9 @@ run_node_test <<'JS'
 const fs = require('fs')
 
 const pluginsDir = path.join(root, 'shell/plugins')
+// Everest is this fork's project namespace. Only trusted built-in source is
+// enumerated here; a matching id never grants first-party runtime access.
+const firstPartyPrefixes = ['omarchy.', 'everest.']
 const kindEntryPoints = {
   'bar': 'bar',
   'bar-widget': 'barWidget',
@@ -109,7 +112,7 @@ for (const manifestPath of manifests) {
     check(typeof manifest[field] === 'string' && manifest[field].length > 0, `${manifest.id || relativePath} must have ${field}`)
   }
 
-  check(String(manifest.id).startsWith('omarchy.'), `${manifest.id} must use the first-party namespace`)
+  check(firstPartyPrefixes.some(prefix => String(manifest.id).startsWith(prefix)), `${manifest.id} must use a project first-party namespace`)
   check(!String(manifest.id).includes('/') && !String(manifest.id).includes('..'), `${manifest.id} must be safe as a plugin id`)
   check(!ids.has(manifest.id), `${manifest.id} must be unique`)
   ids.add(manifest.id)

@@ -1,0 +1,47 @@
+# Native Omarchy titlebars v0.3.0 for the isolated Hyprland0.57 material VM.
+pkgname=omarchy-hyprland-titlebars
+pkgver=0.3.0
+pkgrel=1.4
+pkgdesc="Titlebars for Omarchy's experimental floating desktop"
+arch=('x86_64' 'aarch64')
+url='https://github.com/omacom/omarchy-hyprland-titlebars'
+license=('BSD-3-Clause' 'MIT')
+_commit=b351b14bbed4b04ed55e6380e03784edcee68399
+_hyprland_pkgver=0.57.0-1.3
+_hyprland_commit=0aa6745f705f2c4b0a5004eb019ef76e5bbdb426
+depends=('glibc' 'libgcc' 'libstdc++' 'hyprlang' 'hyprutils' "hyprland=$_hyprland_pkgver")
+makedepends=('cmake' 'pkgconf')
+options=('!lto' '!debug')
+source=("$pkgname-$_commit.tar.gz::$url/archive/$_commit.tar.gz" 'client-minimize.patch')
+sha256sums=('b0f9d943da34cdeec56dac70661d86e94f63eaf2ef3c7f327b13b6fb1f9cc4fd'
+            '94c9cadac70a1fdd485ac450320b4500b7b85349374748d05bfe5093187f855e')
+
+prepare() {
+  patch -d "$pkgname-$_commit" -Np1 -i "$srcdir/client-minimize.patch"
+}
+
+build() {
+  local installed headers_commit
+  installed=$(pacman -Q hyprland) || return 1
+  headers_commit=$(sed -n 's/^#define GIT_COMMIT_HASH *"\([^"]*\)".*/\1/p' /usr/include/hyprland/src/version.h)
+  if [[ $installed != "hyprland $_hyprland_pkgver" ]] || [[ $(pkg-config --modversion hyprland) != "0.57.0" ]] || [[ $headers_commit != "$_hyprland_commit" ]]; then
+    printf 'Build requires hyprland %s and its matching development headers.\n' "$_hyprland_pkgver" >&2
+    return 1
+  fi
+
+  cmake -S "$pkgname-$_commit" -B build \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DBUILD_TESTING=ON
+  cmake --build build --parallel 2
+}
+
+check() {
+  ctest --test-dir build --output-on-failure
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install build
+  install -Dm644 "$pkgname-$_commit/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 "$pkgname-$_commit/LICENSE.MIT" "$pkgdir/usr/share/licenses/$pkgname/LICENSE.MIT"
+}

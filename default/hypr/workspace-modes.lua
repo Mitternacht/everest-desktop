@@ -23,7 +23,8 @@ local WORKSPACE_TAG = "omarchy-floating-workspace"
 local OPENED_TAG = "omarchy-mode-opened"
 local OPEN_RULE = "omarchy-floating-open-"
 local LAST_WORKSPACE = 2147483647
-local TITLEBARS = "/usr/lib/omarchy-hyprland-titlebars/titlebars.so"
+local native_prefix = _G.omarchy_macos_desktop == true and (os.getenv("OMARCHY_MACOS_PREFIX") or "") or ""
+local TITLEBARS = native_prefix .. "/usr/lib/omarchy-hyprland-titlebars/titlebars.so"
 
 local M = {}
 
@@ -239,7 +240,9 @@ end
 -- size the mode gives it, so it pops in from its own middle the way a tiled
 -- window does, instead of opening tiled and shrinking into place. Modal
 -- dialogs, and apps with float rules of their own, float on their own account
--- and are left to it, at their own size and outside the mode's claim.
+-- and are left to it, at their own size and outside the mode's claim. So are
+-- windows Hyprland floats before it reads any rule: dialogs with a parent, as
+-- GTK 3 opens them without saying they are modal, and fixed-size windows.
 local function sync_open_rules()
   local ranges = floating_ranges()
 
@@ -247,7 +250,7 @@ local function sync_open_rules()
     hl.window_rule({
       name = OPEN_RULE .. i,
       enabled = true,
-      match = not_floating_on_their_own({ workspace = string.format("r[%d-%d]", range[1], range[2]), modal = false }),
+      match = not_floating_on_their_own({ workspace = string.format("r[%d-%d]", range[1], range[2]), modal = false, float = false }),
       float = true,
       size = OPEN_WIDTH .. " " .. OPEN_HEIGHT,
       move = open_position(),
@@ -269,7 +272,9 @@ o.floating_apps_changed = sync_open_rules
 -- A rule's tag leaves with the rule, so a window the open rule floated is
 -- claimed for good as it opens, and the mode tiles it again when it ends. A
 -- rule's tags are listed with a trailing "*", and a strict tag query passes
--- them over, so the window's own list is read.
+-- them over, so the window's own list is read. The rule stops matching once it
+-- has floated the window, and Hyprland drops its tag before window.open, so
+-- the claim is made on window.open_early, while the tag is still there.
 local function claim_opened(window)
   for _, tag in ipairs(window.tags or {}) do
     if tag == OPENED_TAG or tag == OPENED_TAG .. "*" then
@@ -284,9 +289,11 @@ end
 
 -- A maximized window has a floating workspace to itself until another one
 -- opens there, which brings it back to its own size so the two can share it.
+-- On the macOS desktop a zoomed window stays zoomed, as on a Mac: whatever
+-- opens, a save dialog or a picture-in-picture video, floats above it.
 local function unmaximize_others(window)
   local id = window.workspace and window.workspace.id
-  if not floating_workspace(id) then
+  if _G.omarchy_macos_desktop == true or not floating_workspace(id) then
     return
   end
 
@@ -347,8 +354,9 @@ local function watch()
 
   input.follow_mouse = hl.get_config("input.follow_mouse")
 
+  hl.on("window.open_early", claim_opened)
+
   hl.on("window.open", function(window)
-    claim_opened(window)
     unmaximize_others(window)
     arrange({ window })
   end)
@@ -470,22 +478,28 @@ local function titlebars()
   local window = [[window = "address:%WINDOW%"]]
   local macos = _G.omarchy_macos_desktop == true
 
+  if macos then
+    -- Files owns a GTK headerbar with the profile's left traffic lights.
+    -- Register this dynamic effect only after the matching plugin is loaded.
+    hl.window_rule({ name = "macos-nautilus-csd", match = { class = "^org\\.gnome\\.Nautilus$" }, ["hyprbars:no_bar"] = true })
+  end
+
   hl.config({
     plugin = {
       hyprbars = {
         enabled = true,
         workspace_tag = WORKSPACE_TAG,
-        bar_height = macos and 32 or 30,
+        bar_height = macos and 34 or 30,
         bar_color = colors.titlebar,
         col = { text = colors.foreground },
         bar_text_font = macos and "sans-serif" or "monospace",
-        bar_text_size = 12,
+        bar_text_size = macos and 13 or 12,
         bar_text_weight = "normal",
         bar_text_align = macos and "center" or "left",
         bar_buttons_alignment = macos and "left" or "right",
         bar_part_of_window = true,
         bar_precedence_over_border = true,
-        bar_padding = 10,
+        bar_padding = macos and 14 or 10,
         bar_button_padding = 8,
         button_rounding = macos and 6 or 0,
         icon_on_hover = macos,
@@ -494,6 +508,13 @@ local function titlebars()
       },
     },
   })
+
+  -- Let a client's own yellow button use the same Dock policy as Super+M. Only
+  -- the profile's titlebars build registers the option; setting it on another
+  -- build is an unknown config key, while asking for it is just nil.
+  if macos and hl.get_config("plugin.hyprbars.handle_client_minimize") ~= nil then
+    hl.config({ plugin = { hyprbars = { handle_client_minimize = true } } })
+  end
 
   local buttons = {
     { icon = "×", action = "hyprctl dispatch 'hl.dsp.window.close({ " .. window .. " })'" },
@@ -572,7 +593,7 @@ set_up_floating = function()
 
   -- Overlapping windows need depth to tell apart, and a translucent window over
   -- another is hard to read.
-  if not hl.get_config("decoration.shadow.enabled") then
+  if not hl.get_config("decoration.shadow.enabled") and not (_G.omarchy_macos_desktop == true and hl.get_config("animations.enabled") == false) then
     hl.config({ decoration = { shadow = { enabled = true, range = 16, render_power = 3, color = "rgba(00000035)" } } })
     o.window(".*", { no_shadow = true })
     o.window({ tag = WORKSPACE_TAG }, { no_shadow = false })

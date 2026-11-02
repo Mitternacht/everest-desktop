@@ -1,0 +1,14 @@
+diff --git i/src/overview_controller.cpp w/src/overview_controller.cpp
+index 94ed8fc..23b1fe2 100644
+--- i/src/overview_controller.cpp
++++ w/src/overview_controller.cpp
+@@ -5317,7 +5317,8 @@ bool OverviewController::shouldSuppressHyprbarsPassElement(IPassElement* element
+         return false;
+ 
+     const auto* const passName = element->passName();
+-    if (!passName || std::string_view(passName) != HYPRBARS_PASS_ELEMENT_NAME)
++    if (!passName || (std::string_view(passName) != HYPRBARS_PASS_ELEMENT_NAME &&
++                      std::string_view(passName) != "COmarchyFloatingBarPassElement"))
+         return false;
+ 
+     const auto monitor = renderContext().m_data.pMonitor.lock();
