@@ -40,7 +40,7 @@ if [[ $expected_version == 0.57.0-* ]]; then
     overview_release=5
     titlebar_release=4
   fi
-  for dependency in "omarchy-hymission 0.12.0-1.$overview_release" "omarchy-hyprland-titlebars 0.3.0-1.$titlebar_release" "everest-gtk-theme 20261102-3" "everest-icons 20261102-2"; do
+  for dependency in "omarchy-hymission 0.12.0-1.$overview_release" "omarchy-hyprland-titlebars 0.3.0-1.$titlebar_release" "everest-gtk-theme 20261102-3" "everest-icons 20261102-3"; do
     if [[ $(pacman -Q "${dependency%% *}" 2>/dev/null) != "$dependency" ]]; then
       printf 'Install the matching full-profile package first: %s\n' "$dependency" >&2
       exit 1
