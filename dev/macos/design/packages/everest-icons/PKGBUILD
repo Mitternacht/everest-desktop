@@ -1,7 +1,7 @@
 # First-party original SVG artwork; no upstream installer or network sources.
 pkgname=everest-icons
 pkgver=20261102
-pkgrel=2
+pkgrel=3
 pkgdesc='Original alpine glass application, folder and file icons for Everest'
 arch=('any')
 license=('MIT')
@@ -88,7 +88,7 @@ package() {
   alias_icon apps everest-notes omawrite org.gnome.TextEditor org.gnome.gedit gedit accessories-text-editor text-editor
   alias_icon apps everest-settings preferences-system systemsettings org.gnome.Settings
   alias_icon apps everest-peak application-x-executable
-  alias_icon places everest-folder folder folder-open folder-remote folder-saved-search inode-directory
+  alias_icon places everest-folder folder folder-open folder-remote folder-saved-search inode-directory folder-desktop user-desktop
   alias_icon places everest-folder-home user-home folder-home
   alias_icon places everest-folder-documents folder-documents folder-templates
   alias_icon places everest-folder-downloads folder-download folder-downloads

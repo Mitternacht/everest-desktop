@@ -10,7 +10,7 @@ This opt-in desktop combines familiar Command-style window and application behav
 | Hyprutils | `0.14.3-1.1`, matching native analytic spring implementation |
 | Hymission | `0.12.0-1.5`, source `d5b69aeae908719fd32a265d7ee715ac2ce9f042`, ABI guard, explicit search, keyboard focus/release fixes, responsive exit and reduced-motion policy |
 | Titlebars | `0.3.0-1.4`, source `b351b14bbed4b04ed55e6380e03784edcee68399`, opt-in client minimize capability and request routing |
-| Toolkit | `everest-gtk-theme 20261102-3` and original `everest-icons 20261102-2`, pinned recipes/checksums and license files |
+| Toolkit | `everest-gtk-theme 20261102-3` and original `everest-icons 20261102-3`, pinned recipes/checksums and license files |
 | Desktop | This fork's single Quickshell process, opt-in app switcher and Control Center, default `everest-dark` and paired `everest` themes |
 
 Native recipes require exact compositor headers/packages; plugins compare the complete running/header ABI before installing hooks. The material extension changes blur shape without changing existing class layouts or hook signatures. The shell submits bounded logical card geometry only when it changes. Virtio's alpha-format workaround requires an explicit VM marker.
