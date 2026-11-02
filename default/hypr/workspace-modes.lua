@@ -468,42 +468,55 @@ local function titlebars()
 
   local colors = theme_colors()
   local window = [[window = "address:%WINDOW%"]]
+  local macos = _G.omarchy_macos_desktop == true
 
   hl.config({
     plugin = {
       hyprbars = {
         enabled = true,
         workspace_tag = WORKSPACE_TAG,
-        bar_height = 30,
+        bar_height = macos and 32 or 30,
         bar_color = colors.titlebar,
         col = { text = colors.foreground },
-        bar_text_font = "monospace",
+        bar_text_font = macos and "sans-serif" or "monospace",
         bar_text_size = 12,
         bar_text_weight = "normal",
-        bar_text_align = "left",
-        bar_buttons_alignment = "right",
+        bar_text_align = macos and "center" or "left",
+        bar_buttons_alignment = macos and "left" or "right",
         bar_part_of_window = true,
         bar_precedence_over_border = true,
         bar_padding = 10,
         bar_button_padding = 8,
-        button_rounding = 0,
-        icon_on_hover = false,
-        inactive_button_color = colors.titlebar,
+        button_rounding = macos and 6 or 0,
+        icon_on_hover = macos,
+        inactive_button_color = macos and "rgba(9a9a9a80)" or colors.titlebar,
         on_double_click = "hyprctl dispatch 'hl.dsp.window.fullscreen({ mode = \"maximized\", action = \"toggle\", " .. window .. " })'",
       },
     },
   })
 
-  for _, button in ipairs({
+  local buttons = {
     { icon = "×", action = "hyprctl dispatch 'hl.dsp.window.close({ " .. window .. " })'" },
     { icon = "□", action = "hyprctl dispatch 'hl.dsp.window.fullscreen({ mode = \"maximized\", action = \"toggle\", " .. window .. " })'" },
     -- Minimized windows wait in the dock, which brings them back.
     { icon = "−", action = "omarchy-hyprland-window-minimize %WINDOW%" },
-  }) do
+  }
+
+  if macos then
+    -- Left-aligned buttons are rendered in insertion order. Keep a double
+    -- click on the titlebar for maximize; the green button enters fullscreen.
+    buttons = {
+      { icon = "×", color = "rgb(ff5f57)", action = "hyprctl dispatch 'hl.dsp.window.close({ " .. window .. " })'" },
+      { icon = "−", color = "rgb(febc2e)", action = "omarchy-hyprland-window-minimize %WINDOW%" },
+      { icon = "+", color = "rgb(28c840)", action = "hyprctl dispatch 'hl.dsp.window.fullscreen({ mode = \"fullscreen\", action = \"toggle\", " .. window .. " })'" },
+    }
+  end
+
+  for _, button in ipairs(buttons) do
     hl.plugin.hyprbars.add_button({
-      bg_color = colors.titlebar,
-      fg_color = colors.foreground,
-      size = 20,
+      bg_color = button.color or colors.titlebar,
+      fg_color = macos and "rgba(000000aa)" or colors.foreground,
+      size = macos and 12 or 20,
       icon = button.icon,
       action = button.action,
     })

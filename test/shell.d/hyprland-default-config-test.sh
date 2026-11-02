@@ -62,6 +62,7 @@ end
 
 hl = setmetatable({
   dsp = proxy(),
+  version = function() return "0.57.0" end,
   bind = function(keys, dispatcher, opts)
     opts = opts or {}
     if opts.description then

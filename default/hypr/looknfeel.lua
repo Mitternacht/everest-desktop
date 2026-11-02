@@ -117,8 +117,6 @@ hl.config({
     -- Let a fresh shell re-acquire the session lock after the lock client
     -- died, so omarchy-restart-shell can recover the LOCK failsafe.
     allow_session_lock_restore = true,
-    -- Don't chime on every terminal BEL (tab-completion misses, TUI alerts).
-    bell_sound = "none",
   },
 
   cursor = {
@@ -136,3 +134,10 @@ hl.config({
     hide_special_on_workspace_change = true,
   },
 })
+
+-- The experimental desktop also supports the packaged 0.56.2 baseline.
+-- Terminal bell sound configuration was introduced in Hyprland 0.57.
+local major, minor = hl.version():match("^(%d+)%.(%d+)")
+if tonumber(major or 0) > 0 or tonumber(minor or 0) >= 57 then
+  hl.config({ misc = { bell_sound = "none" } })
+end
