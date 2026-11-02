@@ -20,7 +20,7 @@ fi
 sudo -v
 version=$(pacman -Q hyprland | cut -d ' ' -f 2)
 expected_version=${MACOS_HYPRLAND_PKGVER:-0.56.2-4}
-if [[ $expected_version != "0.56.2-4" && $expected_version != "0.56.2-4.1" ]]; then
+if [[ $expected_version != "0.56.2-4" && $expected_version != "0.56.2-4.1" && $expected_version != "0.57.0-1.2" && $expected_version != "0.57.0-1.3" ]]; then
   echo "Unsupported experimental compositor revision: $expected_version." >&2
   exit 1
 fi
@@ -29,20 +29,47 @@ if [[ $version != "$expected_version" ]]; then
   exit 1
 fi
 
-python3 - "$repo" <<'PY'
+if [[ $expected_version == 0.57.0-* ]]; then
+  if pgrep -u "$UID" -x chromium >/dev/null; then
+    echo "Close Chromium before staging its native window-controls preference." >&2
+    exit 1
+  fi
+  overview_release=3
+  titlebar_release=3
+  if [[ $expected_version == "0.57.0-1.3" ]]; then
+    overview_release=5
+    titlebar_release=4
+  fi
+  for dependency in "omarchy-hymission 0.12.0-1.$overview_release" "omarchy-hyprland-titlebars 0.3.0-1.$titlebar_release" "everest-gtk-theme 20261102-3" "everest-icons 20261102-2"; do
+    if [[ $(pacman -Q "${dependency%% *}" 2>/dev/null) != "$dependency" ]]; then
+      printf 'Install the matching full-profile package first: %s\n' "$dependency" >&2
+      exit 1
+    fi
+  done
+fi
+
+setup_status=0
+python3 - "$repo" "$version" <<'PY' || setup_status=$?
 import datetime
 import json
 import os
 from pathlib import Path
 import shutil
+import subprocess
 import sys
+import tempfile
 
+repo = Path(sys.argv[1])
+full_profile = sys.argv[2].startswith('0.57.0-')
 home = Path.home()
 state = Path(os.environ.get('XDG_STATE_HOME', home / '.local/state'))
 config = Path(os.environ.get('XDG_CONFIG_HOME', home / '.config'))
 backup = state / 'everest-desktop/backups' / datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%S.%fZ')
 backup.mkdir(parents=True)
 targets = [config / 'hypr/hyprland.lua', config / 'omarchy/shell.json', state / 'omarchy/workspace-layouts']
+if full_profile:
+    targets += [config / 'gtk-3.0', config / 'gtk-4.0', config / 'omarchy/everest-toolkit',
+                config / 'chromium/Default/Preferences']
 manifest = []
 for index, target in enumerate(targets):
     record = {'path': str(target), 'existed': target.exists(), 'backup': str(index)}
@@ -57,23 +84,47 @@ loader = targets[0]
 original = loader.read_text()
 begin, end = '-- BEGIN EVEREST DESKTOP', '-- END EVEREST DESKTOP'
 if begin in original:
-    raise SystemExit('Profile is already installed; backup captured, nothing changed.')
+    # The loader block is written last. An earlier run finished every user
+    # file, so only the source activation below can still be missing.
+    print('Profile is already installed; backup captured, user files unchanged. Finishing the source link.')
+    sys.exit(3)
 shell = json.loads(targets[1].read_text())
 if not isinstance(shell, dict):
     raise SystemExit('shell.json must contain an object; nothing changed.')
 for key in ['dock', 'bar', 'idle']:
     if key in shell and not isinstance(shell[key], dict):
         raise SystemExit('shell.json ' + key + ' must contain an object; nothing changed.')
+if not isinstance(shell.get('plugins', []), list):
+    raise SystemExit('shell.json plugins must contain a list; nothing changed.')
 shell.setdefault('dock', {})['appearance'] = 'glass'
 shell['dock']['position'] = 'bottom'
 shell.setdefault('bar', {})['position'] = 'top'
 shell['bar']['background'] = 'glassy'
+if full_profile:
+    profile = json.loads((repo / 'dev/macos/profile-shell.json').read_text())
+    # Keep the user's other plugins; the profile only adds its own.
+    added = {plugin['id'] for plugin in profile['plugins']}
+    profile['plugins'] = [plugin for plugin in shell.get('plugins', []) if not (isinstance(plugin, dict) and plugin.get('id') in added)] + profile['plugins']
+    shell.update(profile)
 # The isolated test machine must stay available while tests and builds run.
 shell.setdefault('idle', {}).update({'screensaver': 0, 'lock': 0})
 
 # Parse and validate every input before changing the first live configuration.
-loader.write_text(begin + '\nomarchy_macos_desktop = true\nomarchy_default_gestures = false\n' + end + '\n' + original + '\n' + begin + '\nrequire("default.hypr.macos-plugins")\nrequire("default.hypr.macos")\n' + end + '\n')
+extra = 'require("default.hypr.macos-shell")\nrequire("default.hypr.macos-materials")\n' if full_profile else ''
+toolkit = tempfile.TemporaryDirectory(prefix='everest-guest-toolkit-') if full_profile else None
+if toolkit:
+    subprocess.run(['python3', str(repo / 'dev/macos/design/render-toolkit-profile.py'), toolkit.name], check=True)
+    preferences = config / 'chromium/Default/Preferences'
+    browser = json.loads(preferences.read_text()) if preferences.exists() else {}
+    browser.setdefault('browser', {})['custom_chrome_frame'] = False
 targets[1].write_text(json.dumps(shell, indent=2) + '\n')
+if toolkit:
+    for leaf in ['gtk-3.0', 'gtk-4.0']:
+        shutil.copytree(Path(toolkit.name) / '.config' / leaf, config / leaf, dirs_exist_ok=True)
+    (config / 'omarchy/everest-toolkit').write_text('enabled\n')
+    preferences.parent.mkdir(parents=True, exist_ok=True)
+    preferences.write_text(json.dumps(browser) + '\n')
+    toolkit.cleanup()
 layouts = targets[2]
 layouts.mkdir(parents=True, exist_ok=True)
 # On a fresh VM there are no saved workspace exceptions. Preserve and remove
@@ -81,8 +132,17 @@ layouts.mkdir(parents=True, exist_ok=True)
 for file in layouts.glob('*.lua'):
     file.unlink()
 (layouts / 'default.lua').write_text('o.workspace_mode({ default = "floating" })\n')
+# Write the installed marker last, so a failure above can simply be re-run.
+loader.write_text(begin + '\nomarchy_macos_desktop = true\nomarchy_macos_vm = true\nomarchy_default_gestures = false\n' + end + '\n' + original + '\n' + begin + '\nrequire("default.hypr.macos-plugins")\nrequire("default.hypr.macos")\n' + extra + end + '\n')
 print('User configuration backup:', backup)
 PY
+# Status 3: an earlier run wrote the profile but did not finish the source link.
+if (( setup_status != 0 && setup_status != 3 )); then
+  exit "$setup_status"
+fi
 
 "$repo/bin/omarchy-dev-link" "$repo" --no-reboot
 echo "Profile staged. Reboot this VM to activate the source checkout consistently."
+if [[ $expected_version == 0.57.0-* ]]; then
+  echo "After reboot, run: OMARCHY_THEME_WAIT=1 omarchy theme set everest-dark"
+fi

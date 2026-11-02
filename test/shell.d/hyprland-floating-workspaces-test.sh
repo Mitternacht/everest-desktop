@@ -444,6 +444,17 @@ assert(#s.rules >= 3, "the floating window rules were not added")
 fi
 pass "a floating default floats every regular workspace without a layout of its own"
 
+if ! run_lua '
+omarchy_macos_desktop = true
+state().config["animations.enabled"] = false
+state().config["decoration.shadow.enabled"] = false
+require("default.hypr.workspace-layouts")
+assert(state().config["decoration.shadow.enabled"] == false, "floating setup overrode the macOS profile low-GPU setting")
+'; then
+  fail "the macOS floating profile preserves disabled effects"
+fi
+pass "the macOS floating profile preserves disabled effects"
+
 # A tiled default is Hyprland's own layout for workspaces without a rule.
 rm -f "$modes_dir"/*.lua
 printf 'o.workspace_mode({ default = "scrolling" })\n' >"$modes_dir/default.lua"
@@ -491,9 +502,12 @@ fi
 pass "a window leaving fullscreen on a floating workspace floats"
 
 # A window opening on a floating workspace floats from its first frame through
-# a window rule, which tags it the way rules do, with a trailing "*". The mode
-# claims it as it opens, so it tiles again when the workspace stops floating,
-# and the rule stops applying.
+# a window rule, which tags it the way rules do, with a trailing "*". Windows
+# Hyprland floats itself, such as GTK 3 dialogs, are not the rule's to size.
+# Once floated the rule no longer matches, and Hyprland drops its tag between
+# window.open_early and window.open. The mode claims the window while it still
+# has the tag, so it tiles again when the workspace stops floating, and the
+# rule stops applying.
 printf 'o.workspace_mode({ workspace = "1", mode = "floating" })\n' >"$modes_dir/1.lua"
 if ! run_lua '
 require("default.hypr.workspace-layouts")
@@ -506,8 +520,11 @@ local function open_rule()
 end
 local rule = open_rule()
 assert(rule and rule.float and rule.enabled and rule.match.workspace == "r[1-1]", "no open rule floats windows on the floating workspace")
+assert(rule.match.float == false, "the open rule resizes windows Hyprland floats on its own, like GTK 3 dialogs")
 local first_position = rule.move
 local opened = window("0x1", 1, { floating = true, tags = { "omarchy-mode-opened*" } })
+for _, early in ipairs(state().subscriptions["window.open_early"] or {}) do early(opened) end
+table.remove(opened.tags, 1)
 state().subscriptions["window.open"][1](opened)
 assert(has_tag(opened, "omarchy-mode-floated"), "a window the open rule floated was not claimed by the mode")
 assert(open_rule().move ~= first_position, "the next window opens exactly on top of the last")
@@ -561,6 +578,64 @@ assert(tiled_max.fullscreen == 1, "a maximized window on a tiled workspace was u
   fail "a new window on a floating workspace brings a maximized one back to size"
 fi
 pass "a new window on a floating workspace brings a maximized one back to size"
+
+# On the macOS desktop a zoomed window stays zoomed, as on a Mac, when a dialog
+# or another window opens over it.
+if ! run_lua '
+omarchy_macos_desktop = true
+require("default.hypr.workspace-layouts")
+local zoomed = window("0x1", 1, { floating = true, fullscreen = 1 })
+state().subscriptions["window.open"][1](window("0x2", 1, { floating = true }))
+assert(zoomed.fullscreen == 1, "a zoomed window shrank when a dialog opened over it")
+'; then
+  fail "the macOS desktop keeps a zoomed window zoomed when another opens"
+fi
+pass "the macOS desktop keeps a zoomed window zoomed when another opens"
+
+# The macOS desktop loads after the toggles and saved layouts. A default chosen
+# under Appearance stays the one the Dock and minimize read; one is seeded only
+# when none was saved. Corners, gaps and reduced effects chosen there win over
+# the profile's look.
+toggles_dir="$state_home/omarchy/toggles/hypr"
+mkdir -p "$toggles_dir"
+for toggle in corners-sharp no-animations window-no-gaps; do
+  cp "$ROOT/default/hypr/toggles/$toggle.lua" "$toggles_dir/"
+done
+rm -f "$modes_dir"/*.lua
+printf 'o.workspace_mode({ default = "dwindle" })\n' >"$modes_dir/default.lua"
+macos_profile='
+local function proxy()
+  return setmetatable({}, { __index = function(self, key) local value = proxy() rawset(self, key, value) return value end, __call = function() return {} end })
+end
+local lenient = { __index = function(self, key) local value = proxy() rawset(self, key, value) return value end }
+setmetatable(hl, lenient)
+setmetatable(hl.dsp, lenient)
+setmetatable(hl.dsp.window, lenient)
+omarchy_macos_desktop = true
+package.path = os.getenv("XDG_STATE_HOME") .. "/omarchy/toggles/hypr/?.lua;" .. package.path
+require("default.hypr.require_all").files(os.getenv("XDG_STATE_HOME") .. "/omarchy/toggles/hypr")
+require("default.hypr.workspace-layouts")
+require("default.hypr.macos")
+'
+if ! run_lua "$macos_profile"'
+local s = state()
+assert(s.config["general.layout"] == "dwindle", "the profile replaced the saved tiling default")
+assert(latest_open_rule() == nil, "the profile floated workspaces whose saved default tiles")
+assert(s.config["decoration.rounding"] == 0 and s.config["general.border_size"] == 0, "the profile overrode sharp corners and no gaps")
+assert(s.config["decoration.blur.enabled"] == false and s.config["decoration.shadow.enabled"] == false, "the profile turned effects back on with animations off")
+'; then
+  fail "the macOS desktop keeps the layout default and toggles chosen under Appearance"
+fi
+rm -f "$modes_dir"/*.lua "$toggles_dir"/*.lua
+if ! run_lua "$macos_profile"'
+assert(latest_open_rule().match.workspace == "r[1-2147483647]", "a session without a saved default did not float")
+local saved = io.open(os.getenv("XDG_STATE_HOME") .. "/omarchy/workspace-layouts/default.lua"):read("a")
+assert(saved == "o.workspace_mode({ default = \"floating\" })\n", "the floating default was not saved for the helpers: " .. saved)
+'; then
+  fail "the macOS desktop seeds a floating default only when none was saved"
+fi
+pass "the macOS desktop keeps the layout default and toggles chosen under Appearance"
+rm -f "$modes_dir"/*.lua
 
 # Apps with float rules of their own keep them on a floating workspace: the
 # open rule passes them over, so they open at their own size and the mode never
@@ -722,6 +797,26 @@ assert(bar.col.text == "rgb(ddeeff)", "titlebar text does not follow the theme f
   fail "titlebars load when a workspace floats and follow the theme"
 fi
 pass "titlebars load when a workspace floats and follow the theme"
+
+# The macOS profile routes a client's own minimize button to the Dock only on
+# a titlebars build that has the option; any other build would report it as an
+# unknown config key on every load.
+for capable in false true; do
+  if ! run_lua '
+omarchy_macos_desktop = true
+hl.version = function() return "0.57.0" end
+if os.getenv("CAPABLE") == "true" then
+  state().config["plugin.hyprbars.handle_client_minimize"] = false
+end
+window("0x1", 1)
+require("default.hypr.workspace-layouts")
+local asked = state().titlebar_config.handle_client_minimize == true
+assert(asked == (os.getenv("CAPABLE") == "true"), "client minimize routing was set on capable=" .. os.getenv("CAPABLE") .. " titlebars: " .. tostring(asked))
+' TITLEBARS_INSTALLED=1 TITLEBARS_LOADED=1 CAPABLE=$capable; then
+    fail "the macOS profile sets client minimize only on titlebars that have it (capable=$capable)"
+  fi
+done
+pass "the macOS profile sets client minimize only on titlebars that have it"
 
 # Every floating window gets a titlebar, so titlebars are on with no workspace
 # floating, and keyed to a tag every window carries rather than the mode's. A

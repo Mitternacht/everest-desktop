@@ -20,3 +20,5 @@ Merge these fields into the existing shell configuration. Omitting `appearance` 
 Floating mode must be applied through `o.workspace_mode` and recorded in the usual workspace-layout state files so the dock, minimize command and compositor agree. In a fresh development guest, `omarchy hyprland workspace layout default floating` establishes that saved default. Existing busy workspaces retain their previous layout and can be changed with the workspace layout command.
 
 Validate in the development VM with a pinned application closed, one and two running windows, a minimized window, application focus switching, hover labels, drag ordering, auto-hide, fullscreen, fractional display scaling and reduced motion. Test all four dock edges if changing its geometry.
+
+With the matching experimental Hyprland material package, `materials.layerGeometry: true` enables native material geometry for the glass body. The ordinary Dock appearance and compositor remain unchanged unless that flag and matching package are explicitly selected.

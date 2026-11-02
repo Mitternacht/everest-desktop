@@ -7,16 +7,27 @@ import qs.Ui
 BarWidget {
   id: root
   moduleName: "omarchy.active-window"
-
-
-  readonly property var toplevel: ToplevelManager.activeToplevel
-  readonly property string title: toplevel ? (toplevel.title || toplevel.appId || "") : ""
+  readonly property bool applicationMode: setting("display", "title") === "application"
+  readonly property var currentToplevel: ToplevelManager.activeToplevel
+  property var lastApplicationToplevel: null
+  onCurrentToplevelChanged: if (currentToplevel) lastApplicationToplevel = currentToplevel
+  readonly property var toplevel: currentToplevel || (applicationMode && ToplevelManager.toplevels.values.indexOf(lastApplicationToplevel) >= 0 ? lastApplicationToplevel : null)
+  readonly property var desktopEntry: toplevel ? DesktopEntries.heuristicLookup(toplevel.appId || "") : null
+  readonly property string title: applicationMode
+    ? (desktopEntry ? desktopEntry.name : toplevel ? (toplevel.appId || Commons.I18n.t("bar.desktop")) : Commons.I18n.t("bar.desktop"))
+    : toplevel ? (toplevel.title || toplevel.appId || "") : ""
   readonly property int maxLabelWidth: Number(setting("maxWidth", 280))
   readonly property bool tooltipHovered: visible && opacity > 0 && mouseArea.containsMouse
 
   visible: title !== "" && !vertical
-  implicitWidth: visible ? Math.min(maxLabelWidth, labelText.implicitWidth) + Style.spacing.controlPaddingX * 2 : 0
+  implicitWidth: visible ? Math.min(maxLabelWidth, labelMetrics.width) + Style.spacing.controlPaddingX * 2 : 0
   implicitHeight: barSize
+
+  TextMetrics {
+    id: labelMetrics
+    font: labelText.font
+    text: root.title
+  }
 
   Behavior on implicitWidth {
     NumberAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic }
@@ -38,8 +49,9 @@ BarWidget {
       color: root.bar ? root.bar.barForeground : Commons.Color.foreground
       font.family: root.bar ? root.bar.fontFamily : Style.font.family
       font.pixelSize: Style.font.body
+      font.weight: root.applicationMode ? Font.DemiBold : Font.Normal
       elide: Text.ElideRight
-      opacity: 0.85
+      opacity: root.applicationMode ? 1 : 0.85
     }
   }
 
@@ -47,7 +59,7 @@ BarWidget {
     id: mouseArea
     anchors.fill: parent
     hoverEnabled: true
-    acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+    acceptedButtons: root.applicationMode ? Qt.LeftButton : Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
     cursorShape: Qt.PointingHandCursor
 
     onClicked: function(mouse) {

@@ -214,6 +214,11 @@ Item {
   }
 
   function iconIndexScanCommand() {
+    // The Everest profile draws its own icon theme, which has to win over
+    // Adwaita: its scanner follows the selected GTK theme and the themes it
+    // inherits, before anything else.
+    var everest = 'profile="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/everest-toolkit";'
+      + ' if [[ -f $profile && $(<"$profile") == "enabled" ]]; then exec python3 "$OMARCHY_PATH/shell/services/app-icon-scan.py"; fi;'
     // List one winning app/device icon per basename across the XDG icon dirs
     // and /usr/share/pixmaps as "<path>" lines. Some desktop entries, such as
     // Print Settings, use device icons like "printer" instead of app icons,
@@ -224,7 +229,7 @@ Item {
     // precedence, prefers Adwaita/AdwaitaLegacy/hicolor over unrelated themes
     // within a directory, picks the largest PNG size, and avoids streaming
     // thousands of shadowed duplicates into QML.
-    return [
+    return everest + ' ' + [
       'dirs=("$HOME/.icons" "${XDG_DATA_HOME:-$HOME/.local/share}/icons");',
       'IFS=":" read -ra xdg_dirs <<< "${XDG_DATA_DIRS:-/usr/local/share:/usr/share}";',
       'for d in "${xdg_dirs[@]}"; do [[ -n $d ]] && dirs+=("$d/icons"); done;',
@@ -388,6 +393,24 @@ Item {
         root.refreshIcons()
       }
     }
+  }
+
+  // The Everest profile switches icon themes with its light and dark themes,
+  // through GTK's settings, so the Dock and app switcher follow those too.
+  FileView {
+    path: (Quickshell.env("XDG_CONFIG_HOME") || root.home + "/.config") + "/gtk-3.0/settings.ini"
+    preload: true
+    watchChanges: true
+    printErrors: false
+    onFileChanged: { reload(); iconIndexDebounce.restart() }
+  }
+
+  FileView {
+    path: (Quickshell.env("XDG_CONFIG_HOME") || root.home + "/.config") + "/gtk-4.0/settings.ini"
+    preload: true
+    watchChanges: true
+    printErrors: false
+    onFileChanged: { reload(); iconIndexDebounce.restart() }
   }
 
   FileView {

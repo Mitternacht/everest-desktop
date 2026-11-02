@@ -1,0 +1,454 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Quickshell.Networking
+import Quickshell.Bluetooth
+import Quickshell.Services.UPower
+import Quickshell.Wayland
+import qs.Commons
+import qs.Commons as Commons
+import qs.Ui
+import "../power/Model.js" as PowerModel
+
+Panel {
+  id: root
+  moduleName: "everest.control-center"
+  ipcTarget: "everest.control-center"
+  readonly property bool opticalMaterial: !Style.reduceMotion && !!bar && !!bar.shell && !!bar.shell.shellConfig && !!bar.shell.shellConfig.materials && bar.shell.shellConfig.materials.layerGeometry === true
+
+  readonly property var idleService: bar?.shell?.firstPartyServiceFor("omarchy.idle")
+  readonly property var nightlightService: bar?.shell?.firstPartyServiceFor("omarchy.nightlight")
+  readonly property var notificationService: bar?.shell?.firstPartyServiceFor("omarchy.notifications")
+  readonly property var batteryService: bar?.shell?.firstPartyServiceFor("omarchy.battery")
+
+  // Reuse the existing device resolution, DSP volume routing, serialized
+  // writes and hardware availability. A lazy adapter covers layouts that
+  // remove the separate Audio or Display icon after enabling this widget.
+  readonly property var primaryAudioPanel: bar && bar.findPanelWidget ? bar.findPanelWidget("omarchy.audio") : null
+  readonly property var primaryMonitorPanel: bar && bar.findPanelWidget ? bar.findPanelWidget("omarchy.monitor") : null
+  readonly property var audioPanel: primaryAudioPanel || audioAdapter.item
+  readonly property var monitorPanel: primaryMonitorPanel || monitorAdapter.item
+  property bool adaptersReady: false
+
+  Loader {
+    id: audioAdapter
+    active: root.adaptersReady && !root.primaryAudioPanel
+    visible: false
+    // A URL load keeps the existing panel's inline component types local to
+    // its own document. Importing the directory with an alias breaks those
+    // inline types on Qt 6.12 even when this fallback is never instantiated.
+    source: Qt.resolvedUrl("../audio/Panel.qml")
+    onLoaded: {
+      item.bar = Qt.binding(function() { return root.bar })
+      item.manageIpc = false
+      item.visible = false
+    }
+  }
+
+  Loader {
+    id: monitorAdapter
+    active: root.adaptersReady && !root.primaryMonitorPanel
+    visible: false
+    source: Qt.resolvedUrl("../monitor/Panel.qml")
+    onLoaded: {
+      item.bar = Qt.binding(function() { return root.bar })
+      item.visible = false
+      if (root.opened) item.refresh()
+    }
+  }
+
+  Component.onCompleted: Qt.callLater(function() { root.adaptersReady = true })
+
+  readonly property var devices: Networking.devices ? Networking.devices.values : []
+  readonly property var wifiDevice: {
+    var fallback = null
+    for (var i = 0; i < devices.length; i++) {
+      if (!devices[i] || devices[i].type !== DeviceType.Wifi) continue
+      if (devices[i].connected) return devices[i]
+      if (!fallback) fallback = devices[i]
+    }
+    return fallback
+  }
+  readonly property bool wifiAvailable: Networking.backend === NetworkBackendType.NetworkManager && !!wifiDevice
+  readonly property string wifiStatus: {
+    if (!wifiAvailable) return Commons.I18n.t("network.noWifiAdapter")
+    if (!Networking.wifiEnabled) return Commons.I18n.t("common.off")
+    var networks = wifiDevice.networks ? wifiDevice.networks.values : []
+    for (var i = 0; i < networks.length; i++) {
+      if (networks[i] && networks[i].connected) return networks[i].ssid || Commons.I18n.t("network.connected")
+    }
+    return Commons.I18n.t("network.noConnection")
+  }
+  readonly property var bluetoothAdapter: Bluetooth.defaultAdapter
+  readonly property string bluetoothStatus: {
+    if (!bluetoothAdapter) return Commons.I18n.t("bluetooth.noAdapter")
+    if (!bluetoothAdapter.enabled) return Commons.I18n.t("common.off")
+    var devices = Bluetooth.devices ? Bluetooth.devices.values : []
+    var connected = []
+    for (var i = 0; i < devices.length; i++) {
+      if (devices[i] && devices[i].connected) connected.push(devices[i].name || devices[i].deviceName || Commons.I18n.t("bluetooth.device"))
+    }
+    return connected.length > 0 ? connected.join(", ") : Commons.I18n.t("common.on")
+  }
+
+  readonly property bool outputAvailable: !!audioPanel && audioPanel.hasOutput
+  readonly property real outputVolume: outputAvailable ? audioPanel.outputVolume : 0
+  readonly property bool outputMuted: outputAvailable && audioPanel.outputMuted
+  readonly property bool brightnessAvailable: !!monitorPanel && monitorPanel.brightnessAvailable
+  readonly property int brightness: brightnessAvailable ? monitorPanel.brightnessPercent : 0
+  property int pendingBrightness: 0
+  property string pendingBrightnessMonitor: ""
+
+  function previewBrightness(value) {
+    if (!brightnessAvailable) return
+    root.pendingBrightness = Math.max(0, Math.min(100, Math.round(value)))
+    root.pendingBrightnessMonitor = monitorPanel.focusedMonitor
+    monitorPanel.showBrightness(pendingBrightnessMonitor, pendingBrightness)
+    brightnessWrite.restart()
+  }
+
+  function commitBrightness(value) {
+    brightnessWrite.stop()
+    if (brightnessAvailable) monitorPanel.setDisplayBrightness(pendingBrightnessMonitor || monitorPanel.focusedMonitor, value)
+    pendingBrightnessMonitor = ""
+  }
+
+  Timer {
+    id: brightnessWrite
+    interval: 180
+    onTriggered: root.commitBrightness(root.pendingBrightness)
+  }
+
+  property var profiles: []
+  property string profileReadback: ""
+  readonly property string activeProfile: batteryService && batteryService.activePowerProfile
+    ? batteryService.activePowerProfile : profileReadback
+  property int profileIndex: 0
+
+  function refreshProfiles() {
+    if (!profilesProc.running) profilesProc.running = true
+  }
+
+  function setProfile(profile) {
+    if (profiles.indexOf(profile) < 0 || profileWrite.running) return
+    profileWrite.command = ["omarchy-powerprofiles-set", UPower.onBattery ? "battery" : "ac", profile]
+    profileWrite.running = true
+  }
+
+  Process {
+    id: profilesProc
+    command: ["omarchy-powerprofiles-list", "--active-state"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        var parsed = PowerModel.parseProfiles(text, root.profileIndex)
+        root.profiles = parsed.profiles
+        root.profileReadback = parsed.activeProfile
+        var current = root.profiles.indexOf(root.activeProfile)
+        root.profileIndex = current >= 0 ? current : parsed.profileIndex
+      }
+    }
+  }
+
+  Process {
+    id: profileWrite
+    onExited: root.refreshProfiles()
+  }
+
+  Connections {
+    target: UPower
+    function onOnBatteryChanged() { if (root.opened) root.refreshProfiles() }
+  }
+
+  property bool cursorActive: false
+  property int cursorIndex: 0
+
+  function pointAt(index) { cursorActive = true; cursorIndex = index }
+
+  function moveCursor(dx, dy) {
+    if (!cursorActive) { pointAt(0); return }
+    if (dx !== 0 && cursorIndex === 5 && outputAvailable) {
+      audioPanel.setOutputVolume(outputVolume + dx * 0.05)
+    } else if (dx !== 0 && cursorIndex === 6 && brightnessAvailable) {
+      commitBrightness(brightness + dx * 5)
+    } else if (dx !== 0 && cursorIndex === 7 && profiles.length > 0) {
+      profileIndex = Math.max(0, Math.min(profiles.length - 1, profileIndex + dx))
+    } else {
+      cursorIndex = Math.max(0, Math.min(8, cursorIndex + (dy !== 0 ? dy : dx)))
+    }
+  }
+
+  function toggleBluetooth() {
+    if (bluetoothAdapter) Quickshell.execDetached(["omarchy-bluetooth-power", bluetoothAdapter.enabled ? "off" : "on"])
+  }
+
+  function activateCursor() {
+    if (!cursorActive) { pointAt(0); return }
+    if (cursorIndex === 0 && wifiAvailable) Networking.wifiEnabled = !Networking.wifiEnabled
+    else if (cursorIndex === 1) toggleBluetooth()
+    else if (cursorIndex === 2 && nightlightService) nightlightService.toggle()
+    else if (cursorIndex === 3 && idleService) idleService.setIdleEnabled(idleService.stayAwake)
+    else if (cursorIndex === 4 && notificationService) notificationService.setDoNotDisturb(!notificationService.doNotDisturb)
+    else if (cursorIndex === 5 && outputAvailable) audioPanel.toggleOutputMute()
+    else if (cursorIndex === 7 && profiles.length > 0) setProfile(profiles[profileIndex])
+    else if (cursorIndex === 8) showNotifications()
+  }
+
+  function showDetails(id) {
+    if (!bar || !bar.shell || !bar.findPanelWidget(id)) return
+    close()
+    bar.shell.summon(id, "{}")
+  }
+
+  function showNotifications() {
+    if (!notificationService) return
+    close()
+    notificationService.replayHistory()
+  }
+
+  onOpenedChanged: {
+    if (!opened) return
+    cursorActive = false
+    cursorIndex = 0
+    if (monitorPanel) monitorPanel.refresh()
+    if (nightlightService) nightlightService.refresh()
+    refreshProfiles()
+  }
+
+  implicitWidth: button.implicitWidth
+  implicitHeight: button.implicitHeight
+
+  BarIconButton {
+    id: button
+    anchors.fill: parent
+    bar: root.bar
+    tooltipText: Commons.I18n.t("controlCenter.title")
+    onPressed: root.toggle()
+    iconComponent: Item {
+      implicitWidth: 20
+      implicitHeight: 20
+      Rectangle { x: 1; y: 5; width: 18; height: 2; radius: 1; color: root.barForeground }
+      Rectangle { x: 1; y: 13; width: 18; height: 2; radius: 1; color: root.barForeground }
+      Rectangle { x: 5; y: 2; width: 5; height: 8; radius: 2.5; color: root.barForeground }
+      Rectangle { x: 12; y: 10; width: 5; height: 8; radius: 2.5; color: root.barForeground }
+    }
+  }
+
+  KeyboardPanel {
+    id: panel
+    anchorItem: button
+    owner: root
+    bar: root.bar
+    open: root.opened
+    focusTarget: panel.loadedContent
+    contentWidth: panel.fittedContentWidth(Style.space(360))
+    contentHeight: panel.fittedContentHeight(panel.loadedContentHeight)
+    cardBackground: Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), root.opticalMaterial ? Commons.Color.pickAlpha("glass.panel-alpha", 0.86) : 0.92)
+    cardRadius: Style.space(20)
+    materialRim: root.opticalMaterial
+    borderSpec: Border.flat(Util.alpha(Commons.Color.foreground, 0.09), 1)
+    padding: Style.space(18)
+    WlrLayershell.namespace: "everest-control-center"
+
+    content: PanelKeyCatcher {
+      anchors.fill: parent
+      implicitHeight: column.implicitHeight
+      onMoveRequested: function(dx, dy) { root.moveCursor(dx, dy) }
+      onActivateRequested: root.activateCursor()
+      onCloseRequested: root.close()
+      onTabRequested: function(direction) { root.moveCursor(0, direction) }
+
+      Column {
+        id: column
+        width: parent.width
+        spacing: Style.space(10)
+
+        Row {
+          spacing: Style.space(10)
+          bottomPadding: Style.space(4)
+
+          MountainMark {
+            anchors.verticalCenter: parent.verticalCenter
+            width: Style.space(20)
+            height: width
+          }
+
+          Text {
+            anchors.verticalCenter: parent.verticalCenter
+            text: Commons.I18n.t("controlCenter.heading")
+            color: Commons.Color.foreground
+            font.family: Style.font.family
+            font.pixelSize: Style.font.title
+            font.weight: Font.DemiBold
+          }
+        }
+
+        Row {
+          width: parent.width
+          spacing: Style.space(10)
+          ControlTile {
+            width: (parent.width - parent.spacing) / 2
+            title: Commons.I18n.t("network.wifiTitle")
+            subtitle: root.wifiStatus
+            icon: "󰤨"
+            available: root.wifiAvailable
+            checked: root.wifiAvailable && Networking.wifiEnabled
+            hasCursor: root.cursorActive && root.cursorIndex === 0
+            onPointed: root.pointAt(0)
+            onTriggered: Networking.wifiEnabled = !Networking.wifiEnabled
+            onDetailRequested: root.showDetails("omarchy.network")
+          }
+          ControlTile {
+            width: (parent.width - parent.spacing) / 2
+            title: Commons.I18n.t("bluetooth.title")
+            subtitle: root.bluetoothStatus
+            icon: "󰂯"
+            available: !!root.bluetoothAdapter
+            checked: !!root.bluetoothAdapter && root.bluetoothAdapter.enabled
+            hasCursor: root.cursorActive && root.cursorIndex === 1
+            onPointed: root.pointAt(1)
+            onTriggered: root.toggleBluetooth()
+            onDetailRequested: root.showDetails("omarchy.bluetooth")
+          }
+        }
+
+        Row {
+          width: parent.width
+          spacing: Style.space(8)
+          ControlTile {
+            width: (parent.width - parent.spacing * 2) / 3
+            compact: true
+            title: Commons.I18n.t("bar.nightLight")
+            subtitle: !root.nightlightService ? Commons.I18n.t("common.unavailable") : Commons.I18n.t(root.nightlightService.enabled ? "common.on" : "common.off")
+            icon: "󰔎"
+            available: !!root.nightlightService
+            checked: !!root.nightlightService && root.nightlightService.enabled
+            hasCursor: root.cursorActive && root.cursorIndex === 2
+            onPointed: root.pointAt(2)
+            onTriggered: root.nightlightService.toggle()
+          }
+          ControlTile {
+            width: (parent.width - parent.spacing * 2) / 3
+            compact: true
+            title: Commons.I18n.t("bar.stayAwake")
+            subtitle: !root.idleService ? Commons.I18n.t("common.unavailable") : Commons.I18n.t(root.idleService.stayAwake ? "common.on" : "common.off")
+            icon: ""
+            available: !!root.idleService && root.idleService.stayAwakeStateLoaded
+            checked: !!root.idleService && root.idleService.stayAwake
+            hasCursor: root.cursorActive && root.cursorIndex === 3
+            onPointed: root.pointAt(3)
+            onTriggered: root.idleService.setIdleEnabled(root.idleService.stayAwake)
+          }
+          ControlTile {
+            width: (parent.width - parent.spacing * 2) / 3
+            compact: true
+            title: Commons.I18n.t("controlCenter.doNotDisturb")
+            subtitle: !root.notificationService ? Commons.I18n.t("common.unavailable") : Commons.I18n.t(root.notificationService.doNotDisturb ? "common.on" : "common.off")
+            tooltipText: Commons.I18n.t("controlCenter.doNotDisturb")
+            icon: "󰂛"
+            available: !!root.notificationService
+            checked: !!root.notificationService && root.notificationService.doNotDisturb
+            hasCursor: root.cursorActive && root.cursorIndex === 4
+            onPointed: root.pointAt(4)
+            onTriggered: root.notificationService.setDoNotDisturb(!root.notificationService.doNotDisturb)
+          }
+        }
+
+        SliderCard {
+          width: parent.width
+          bar: root.bar
+          title: Commons.I18n.t("audio.title")
+          icon: root.outputMuted ? "" : "󰕾"
+          reading: root.outputMuted ? Commons.I18n.t("audio.level.muted") : Commons.I18n.formatNumber(Math.round(root.outputVolume * 100)) + "%"
+          value: root.outputVolume
+          available: root.outputAvailable
+          canToggle: true
+          toggleHint: root.outputMuted ? Commons.I18n.t("audio.unmute") : Commons.I18n.t("audio.mute")
+          hasCursor: root.cursorActive && root.cursorIndex === 5
+          onPointed: root.pointAt(5)
+          onMoved: function(value) { if (root.outputAvailable) root.audioPanel.setOutputVolume(value) }
+          onToggled: if (root.outputAvailable) root.audioPanel.toggleOutputMute()
+        }
+
+        SliderCard {
+          width: parent.width
+          bar: root.bar
+          title: Commons.I18n.t("monitor.display")
+          icon: "󰃠"
+          reading: Commons.I18n.formatNumber(root.brightness) + "%"
+          value: root.brightness
+          maximum: 100
+          step: 5
+          available: root.brightnessAvailable
+          hasCursor: root.cursorActive && root.cursorIndex === 6
+          onPointed: root.pointAt(6)
+          onMoved: function(value) { root.previewBrightness(value) }
+          onReleased: function(value) { root.commitBrightness(value) }
+        }
+
+        BorderSurface {
+          width: parent.width
+          height: powerColumn.implicitHeight + Style.space(24)
+          radius: Style.space(12)
+          color: "transparent"
+          borderSpec: Border.flat(Util.alpha(Commons.Color.accent, root.cursorActive && root.cursorIndex === 7 ? 0.8 : 0), root.cursorActive && root.cursorIndex === 7 ? 1 : 0)
+
+          Column {
+            id: powerColumn
+            anchors.fill: parent
+            anchors.margins: Style.space(12)
+            spacing: Style.space(8)
+
+            Text {
+              textFormat: Text.PlainText
+              text: Commons.I18n.t("power.powerProfile")
+              color: Commons.Color.foreground
+              opacity: 0.65
+              font.family: Style.font.family
+              font.pixelSize: Style.font.caption
+            }
+
+            Row {
+              width: parent.width
+              spacing: Style.space(5)
+              Repeater {
+                model: root.profiles
+                delegate: Button {
+                  required property string modelData
+                  required property int index
+                  width: (parent.width - parent.spacing * Math.max(0, root.profiles.length - 1)) / Math.max(1, root.profiles.length)
+                  text: PowerModel.profileLabel(modelData, Commons.I18n.t)
+                  fontSize: Style.font.bodySmall
+                  active: root.activeProfile === modelData
+                  hasCursor: root.cursorActive && root.cursorIndex === 7 && root.profileIndex === index
+                  radius: Style.space(8)
+                  enabled: !profileWrite.running
+                  onHovered: function(hovered) { if (hovered) { root.pointAt(7); root.profileIndex = index } }
+                  onClicked: root.setProfile(modelData)
+                }
+              }
+              Text {
+                visible: root.profiles.length === 0
+                text: Commons.I18n.t("common.unavailable")
+                color: Commons.Color.foreground
+                opacity: 0.5
+                font.family: Style.font.family
+                font.pixelSize: Style.font.bodySmall
+              }
+            }
+          }
+        }
+
+        Button {
+          width: parent.width
+          text: Commons.I18n.t("controlCenter.notificationHistory")
+          iconText: "󰂚"
+          radius: Style.space(10)
+          enabled: !!root.notificationService
+          hasCursor: root.cursorActive && root.cursorIndex === 8
+          onHovered: function(hovered) { if (hovered) root.pointAt(8) }
+          onClicked: root.showNotifications()
+        }
+      }
+    }
+  }
+}

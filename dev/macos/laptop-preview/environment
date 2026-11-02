@@ -1,0 +1,17 @@
+# POSIX syntax: sourced last by the preview user's UWSM environment loader.
+export OMARCHY_MACOS_PREFIX="@@PREFIX@@"
+export OMARCHY_PATH="$OMARCHY_MACOS_PREFIX/source/omarchy"
+export PATH="$OMARCHY_MACOS_PREFIX/session/bin:$OMARCHY_PATH/bin:$HOME/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/bin"
+export XDG_CONFIG_HOME="$HOME/.config"
+export XDG_STATE_HOME="$HOME/.local/state"
+export XDG_DATA_HOME="$HOME/.local/share"
+export XDG_CACHE_HOME="$HOME/.cache"
+export XDG_DATA_DIRS="$OMARCHY_MACOS_PREFIX/usr/share:/usr/local/share:/usr/share"
+export XKB_CONFIG_EXTRA_PATH="$OMARCHY_MACOS_PREFIX/etc/xkb"
+export HYPRLAND_NO_RT=1
+export TERMINAL=xdg-terminal-exec
+export EDITOR="omarchy-launch-editor --inline"
+export OMARCHY_UI_FONT=sans-serif
+export OMARCHY_MENU_FONT=sans-serif
+# Private libraries belong only to native ELF invocations, never this environment.
+unset LD_LIBRARY_PATH

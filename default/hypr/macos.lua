@@ -5,12 +5,23 @@
 -- After personal overrides and default.hypr.toggles, load this module with:
 --   require("default.hypr.macos-plugins")
 --   require("default.hypr.macos")
--- Save o.workspace_mode({ default = "floating" }) in the usual workspace-layouts
--- state directory as well, so the dock and minimize helpers share the choice.
+-- The floating default lives in the usual workspace-layouts state directory,
+-- seeded below on first use, so the Dock and minimize helpers read the same
+-- choice the compositor applies.
 
 local M = { enabled = _G.omarchy_macos_desktop == true, overview_available = false }
 if not M.enabled then
   return M
+end
+local paths = require("default.hypr.paths")
+local effects_enabled = hl.get_config("animations.enabled") ~= false
+
+hl.env("OMARCHY_UI_FONT", "sans-serif")
+hl.env("OMARCHY_MENU_FONT", "sans-serif")
+if (os.getenv("OMARCHY_MACOS_PREFIX") or "") ~= "" then
+  -- The compositor's launcher has already resolved its private native stack.
+  -- Ordinary applications keep the system library search path.
+  hl.env("LD_LIBRARY_PATH", "")
 end
 
 hl.config({
@@ -42,7 +53,7 @@ hl.config({
     rounding = 12,
     rounding_power = 2,
     shadow = {
-      enabled = true,
+      enabled = effects_enabled,
       range = 28,
       render_power = 3,
       color = "rgba(00000055)",
@@ -50,7 +61,7 @@ hl.config({
       offset = { 0, 6 },
     },
     blur = {
-      enabled = true,
+      enabled = effects_enabled,
       size = 6,
       passes = 2,
       noise = 0.015,
@@ -74,26 +85,53 @@ hl.config({
   },
 })
 
-hl.curve("macos-settle", { type = "bezier", points = { { 0.22, 1 }, { 0.36, 1 } } })
-hl.animation({ leaf = "workspaces", enabled = true, speed = 4, bezier = "macos-settle", style = "slide" })
-hl.animation({ leaf = "windows", enabled = true, speed = 3.5, bezier = "macos-settle" })
+-- Corners and gaps chosen under Appearance override the profile's look the way
+-- they override a theme's. Their toggles loaded before this module, so apply
+-- them again on top, in the order toggles.lua loads them.
+local toggles_dir = paths.state_home .. "/omarchy/toggles/hypr"
+for _, toggle in ipairs({ "corners-rounded", "corners-sharp", "no-animations", "window-no-gaps" }) do
+  local file = io.open(toggles_dir .. "/" .. toggle .. ".lua", "r")
+  if file then
+    file:close()
+    dofile(toggles_dir .. "/" .. toggle .. ".lua")
+  end
+end
+effects_enabled = hl.get_config("animations.enabled") ~= false
+
+require("default.hypr.macos-motion")
 
 hl.layer_rule({ name = "macos-dock-material", match = { namespace = "^omarchy-dock$" }, blur = true, ignore_alpha = 0.2 })
 
 -- Reuse the fork's first-frame placement, dialog exclusions, cascade, window
 -- tags, titlebars and restoration when a workspace returns to a tiled mode.
+-- A default chosen under Appearance > Workspace Layout has already loaded with
+-- the toggles and wins; only a session without one is seeded with floating.
 local workspace_modes = require("default.hypr.workspace-modes")
-o.workspace_mode({ default = "floating" })
+local layouts_dir = paths.state_home .. "/omarchy/workspace-layouts"
+local saved_default = io.open(layouts_dir .. "/default.lua", "r")
+if saved_default then
+  saved_default:close()
+else
+  os.execute("mkdir -p " .. o.shell_quote(layouts_dir))
+  local seed = io.open(layouts_dir .. "/default.lua", "w")
+  if seed then
+    seed:write('o.workspace_mode({ default = "floating" })\n')
+    seed:close()
+  end
+  o.workspace_mode({ default = "floating" })
+end
 workspace_modes.apply()
 
 o.rebind("SUPER + CTRL + F", "Toggle full screen", hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" }))
 o.rebind("SUPER + ALT + F", "Toggle maximize", hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" }))
+require("default.hypr.macos-keys")
 
 -- Package/runtime guards belong in the session's loader, before dlopen. This
 -- module only uses a matching, already-loaded plugin; it never loads a DSO.
 local hymission
+local required_overview = hl.version() == "0.56.2" and "0.11.0" or hl.version() == "0.57.0" and "0.12.0"
 for _, plugin in ipairs(hl.get_loaded_plugins()) do
-  if plugin.name == "hymission" and plugin.version == "0.11.0" and hl.version() == "0.56.2" then
+  if plugin.name == "hymission" and plugin.version == required_overview then
     hymission = hl.plugin and hl.plugin.hymission
     break
   end
@@ -124,7 +162,8 @@ if package.loaded["default.hypr.macos-plugins"] == true and hymission and hymiss
         selected_expand_scale = 1,
         hover_expand_scale = 1,
         backdrop_color = "rgba(10142038)",
-        backdrop_blur = 1,
+        -- Hymission blurs its backdrop whatever decoration.blur.enabled says.
+        backdrop_blur = effects_enabled and 1 or 0,
       },
     },
   })

@@ -26,12 +26,42 @@ set_if_changed() {
 }
 
 if [[ $mode == "light" ]]; then
-  set_if_changed color-scheme "prefer-light"
-  set_if_changed gtk-theme "Adwaita"
+  gtk_theme="Adwaita"
 else
-  set_if_changed color-scheme "prefer-dark"
-  set_if_changed gtk-theme "Adwaita-dark"
+  mode="dark"
+  gtk_theme="Adwaita-dark"
 fi
 
-# Every theme uses the Adwaita icons, which GTK brings along.
-set_if_changed icon-theme "Adwaita"
+# Every theme uses the Adwaita icons, which GTK brings along. The Everest
+# profile below draws its own.
+icon_theme="Adwaita"
+
+# This data-only opt-in belongs to the separate experimental profile. Themes
+# cannot name executable hooks or arbitrary GTK imports through this policy.
+toolkit_profile="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/everest-toolkit"
+if [[ -f $toolkit_profile && $(<"$toolkit_profile") == "enabled" ]]; then
+  toolkit_mode="stock-$mode"
+  theme_name=$(cat "$HOME/.local/state/omarchy/current/theme.name" 2>/dev/null || true)
+  case "$theme_name" in
+    everest)
+      toolkit_mode="light"
+      mode="light"
+      gtk_theme="Everest-Light"
+      ;;
+    everest-dark)
+      toolkit_mode="dark"
+      mode="dark"
+      gtk_theme="Everest-Dark"
+      ;;
+  esac
+  python3 "$OMARCHY_PATH/default/gtk/everest-toolkit.py" "$toolkit_mode" || exit 1
+  set_if_changed font-name "Sans 10"
+  gsettings set org.gnome.desktop.wm.preferences button-layout "close,minimize,maximize:"
+  if [[ -f $THEME_DIR/icons.theme ]]; then
+    icon_theme=$(<"$THEME_DIR/icons.theme")
+  fi
+fi
+
+set_if_changed color-scheme "prefer-$mode"
+set_if_changed gtk-theme "$gtk_theme"
+set_if_changed icon-theme "$icon_theme"

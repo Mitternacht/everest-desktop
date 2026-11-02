@@ -1,0 +1,279 @@
+diff --git a/src/main.cpp b/src/main.cpp
+index 5fbf499..ce20e90 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -477,6 +477,8 @@ static void registerConfigValues() {
+     INT_CONF("bar_single_mission_control", 0);
+     INT_CONF("show_focus_indicator", 0);
+     INT_CONF("vim_keys", 0);
++    INT_CONF("search_auto_open", 1);
++    INT_CONF("search_top_margin", 28);
+     INT_CONF("pick_labels_enabled", 0);
+     INT_CONF("pick_labels_show", 1);
+     STRING_CONF("pick_labels_mode", "sequential");
+diff --git a/src/overview_controller.cpp b/src/overview_controller.cpp
+index 23b1fe2..9e4e4cb 100644
+--- a/src/overview_controller.cpp
++++ b/src/overview_controller.cpp
+@@ -4,6 +4,7 @@
+ #include "numeric_config.hpp"
+ #include "overview_expansion.hpp"
+ #include "search_geometry.hpp"
++#include "search_behavior.hpp"
+ #include "snapshot_framebuffer.hpp"
+ #include "stage_controller.hpp"
+ #include "tiles_controller.hpp"
+@@ -115,6 +116,24 @@ bool sessionLocked() {
+ namespace {
+ void searchHelperAnchor() {}
+ 
++// Interactive shell layers above overview own keyboard input while focused.
++// The overview's own search helper remains on its existing routing path.
++bool shellLayerHasKeyboardFocus() {
++    if (!g_pSeatManager)
++        return false;
++    const auto focus = g_pSeatManager->m_state.keyboardFocus.lock();
++    if (!focus)
++        return false;
++    for (const auto& layer : Desktop::viewState()->layers()) {
++        if (!layer || !layer->mapped() || layer->m_namespace == "hymission-search" || layer->m_layer < ZWLR_LAYER_SHELL_V1_LAYER_TOP)
++            continue;
++        const auto resource = layer->m_layerSurface.lock();
++        if (resource && resource->m_surface.lock() == focus)
++            return resource->m_current.keyboardInteractivity != ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_NONE;
++    }
++    return false;
++}
++
+ std::size_t inputGeneration = 0;
+ 
+ std::string searchHelperPath() {
+@@ -2620,7 +2639,7 @@ bool OverviewController::isSwitchReleaseEvent(const IKeyboard::SKeyEvent& event,
+ }
+ 
+ void OverviewController::updateToggleSwitchSessionReleaseTracking(const char* source) {
+-    if (sessionLocked())
++    if (sessionLocked() || shellLayerHasKeyboardFocus())
+         return;
+ 
+     if (!m_toggleSwitchSessionActive || m_beginCloseInProgress || m_state.phase == Phase::Inactive || m_state.phase == Phase::Closing ||
+@@ -3519,7 +3538,7 @@ bool OverviewController::handleMouseAxis(const IPointer::SAxisEvent& event) {
+ }
+ 
+ void OverviewController::handleKeyboard(const IKeyboard::SKeyEvent& event, Event::SCallbackInfo& info) {
+-    if (sessionLocked())
++    if (sessionLocked() || shellLayerHasKeyboardFocus())
+         return;
+ 
+     if (m_draggedWindowIndex && event.keycode==KEY_ESC && event.state==WL_KEYBOARD_KEY_STATE_PRESSED) {
+@@ -3594,17 +3613,33 @@ void OverviewController::handleKeyboard(const IKeyboard::SKeyEvent& event, Event
+         }
+     }
+ 
++    const bool manualSearch = getConfigInt(m_handle, "plugin:hymission:search_auto_open", 1) == 0;
++    const bool textInputAllowed = overviewTextInputAllowed(static_cast<uint32_t>(keyboard->getModifiers()),
++        static_cast<uint32_t>(Input::HL_MODIFIER_CTRL | Input::HL_MODIFIER_ALT | Input::HL_MODIFIER_META));
++    const uint32_t unicode = xkb_keysym_to_utf32(keysym);
++    const bool printable = unicode >= 0x20 && unicode != 0x7f;
++    const bool navigation = keysym == XKB_KEY_Left || keysym == XKB_KEY_Right || keysym == XKB_KEY_Up || keysym == XKB_KEY_Down ||
++        keysym == XKB_KEY_Tab || keysym == XKB_KEY_ISO_Left_Tab || keysym == XKB_KEY_Return || keysym == XKB_KEY_KP_Enter ||
++        keysym == XKB_KEY_Escape || keysym == XKB_KEY_BackSpace || keysym == XKB_KEY_Delete || keysym == XKB_KEY_Home ||
++        keysym == XKB_KEY_End || keysym == XKB_KEY_Page_Up || keysym == XKB_KEY_Page_Down;
++    // Consume only presses: cancelling a previously delivered release leaves
++    // the client's key held and Hyprland's pressed-key state uncleared. Releases
++    // of presses never delivered are already filtered by the compositor.
++    if (manualSearch && event.state == WL_KEYBOARD_KEY_STATE_PRESSED && textInputAllowed && (printable || navigation))
++        info.cancelled = true;
++
+     if (event.state != WL_KEYBOARD_KEY_STATE_PRESSED)
+         return;
+ 
+-    if (!overviewTextInputAllowed(static_cast<uint32_t>(keyboard->getModifiers()), static_cast<uint32_t>(Input::HL_MODIFIER_CTRL | Input::HL_MODIFIER_ALT | Input::HL_MODIFIER_META))) {
++    if (!textInputAllowed) {
+         clearPickLabelPrefixState();
+         return;
+     }
+ 
+-    if ((pickLabelsEnabled() || vimKeysEnabled()) && (keysym == XKB_KEY_slash || keysym == XKB_KEY_KP_Divide)) {
+-        if (startSearchInput())
+-            info.cancelled = true;
++    if ((manualSearch || pickLabelsEnabled() || vimKeysEnabled()) && (keysym == XKB_KEY_slash || keysym == XKB_KEY_KP_Divide)) {
++        // Start with an empty query and consume the trigger even on failure.
++        info.cancelled = true;
++        (void)startSearchInput();
+         return;
+     }
+ 
+@@ -3677,6 +3712,13 @@ bool OverviewController::ensureSearchInputFocus() {
+     if (!m_searchActive || m_searchInputPid <= 0)
+         return false;
+ 
++    if (shellLayerHasKeyboardFocus()) {
++        // A prompt can map while the helper is starting. Pause acquisition;
++        // the next overview key resumes it after that prompt relinquishes focus.
++        m_searchFocusWait.reset();
++        return false;
++    }
++
+     const auto now = SearchFocusWait::Clock::now();
+     m_searchFocusWait.begin(now);
+     if (m_searchFocusWait.expired(now)) {
+@@ -3751,6 +3793,12 @@ bool OverviewController::startSearchInput() {
+         posix_spawn_file_actions_addclose(&actions, sockets[1]);
+     const std::string placement = searchInputPlacement();
+     char* argv[] = {const_cast<char*>(helper.c_str()), const_cast<char*>(placement.c_str()), nullptr};
++    auto childEnvironment = searchChildEnvironment(environ, getConfigInt(m_handle, "plugin:hymission:search_top_margin", SEARCH_TOP_MARGIN_DEFAULT));
++    std::vector<char*> envp;
++    envp.reserve(childEnvironment.size() + 1);
++    for (auto& entry : childEnvironment)
++        envp.push_back(entry.data());
++    envp.push_back(nullptr);
+     pid_t pid = -1;
+     posix_spawnattr_t attributes;
+     const int attrError = posix_spawnattr_init(&attributes);
+@@ -3758,7 +3806,7 @@ bool OverviewController::startSearchInput() {
+     if (!spawnError)
+         spawnError = configureSearchChildSignals(attributes);
+     if (!spawnError)
+-        spawnError = posix_spawn(&pid, helper.c_str(), &actions, &attributes, argv, environ);
++        spawnError = posix_spawn(&pid, helper.c_str(), &actions, &attributes, argv, envp.data());
+     if (!attrError)
+         posix_spawnattr_destroy(&attributes);
+     posix_spawn_file_actions_destroy(&actions);
+@@ -3792,6 +3840,12 @@ bool OverviewController::startSearchInput() {
+     }
+     m_searchFocusTimer = wl_event_loop_add_timer(loop, [](void* data) {
+         auto* controller = static_cast<OverviewController*>(data);
++        if (!sessionLocked() && shellLayerHasKeyboardFocus()) {
++            // Disarm this one-shot retry while another shell surface owns the
++            // keys. Do not poll it or steal focus behind an interactive prompt.
++            controller->m_searchFocusWait.reset();
++            return 0;
++        }
+         if (controller->m_searchActive && !controller->ensureSearchInputFocus() && controller->m_searchFocusTimer)
+             wl_event_source_timer_update(controller->m_searchFocusTimer, SearchFocusWait::RETRY_MS);
+         return 0;
+@@ -11658,7 +11712,7 @@ void OverviewController::beginOpen(const PHLMONITOR& monitor, ScopeOverride requ
+     m_state = std::move(next);
+     sendSearchResultCount();
+     warnAboutVimLabels();
+-    if (!pickLabelsEnabled() && !vimKeysEnabled())
++    if (getConfigInt(m_handle, "plugin:hymission:search_auto_open", 1) != 0 && !pickLabelsEnabled() && !vimKeysEnabled())
+         (void)startSearchInput();
+     armOverviewRenderState(m_state);
+     m_hoverSelectionAnchorValid = false;
+diff --git a/src/search_behavior.hpp b/src/search_behavior.hpp
+new file mode 100644
+index 0000000..b18856d
+--- /dev/null
++++ b/src/search_behavior.hpp
+@@ -0,0 +1,38 @@
++#pragma once
++
++#include <algorithm>
++#include <charconv>
++#include <string>
++#include <string_view>
++#include <vector>
++
++namespace hymission {
++
++constexpr int SEARCH_TOP_MARGIN_DEFAULT = 28;
++constexpr int SEARCH_TOP_MARGIN_MAX = 4096;
++constexpr std::string_view SEARCH_TOP_MARGIN_ENV = "HYMISSION_SEARCH_TOP_MARGIN=";
++
++inline int searchTopMarginFromEnvironment(const char* text) {
++    if (!text)
++        return SEARCH_TOP_MARGIN_DEFAULT;
++    const std::string_view value{text};
++    int margin = 0;
++    const auto result = std::from_chars(value.data(), value.data() + value.size(), margin);
++    if (result.ec != std::errc{} || result.ptr != value.data() + value.size() || margin < 0 || margin > SEARCH_TOP_MARGIN_MAX)
++        return SEARCH_TOP_MARGIN_DEFAULT;
++    return margin;
++}
++
++// Give this helper its own value without changing the compositor's process
++// environment or inheriting an older override from its launcher.
++inline std::vector<std::string> searchChildEnvironment(char* const* inherited, long topMargin) {
++    std::vector<std::string> values;
++    for (auto entry = inherited; entry && *entry; ++entry) {
++        if (!std::string_view(*entry).starts_with(SEARCH_TOP_MARGIN_ENV))
++            values.emplace_back(*entry);
++    }
++    values.emplace_back(std::string(SEARCH_TOP_MARGIN_ENV) + std::to_string(std::clamp(topMargin, 0L, static_cast<long>(SEARCH_TOP_MARGIN_MAX))));
++    return values;
++}
++
++} // namespace hymission
+diff --git a/src/search_input.cpp b/src/search_input.cpp
+index 03533f7..ba3e6dd 100644
+--- a/src/search_input.cpp
++++ b/src/search_input.cpp
+@@ -2,6 +2,9 @@
+ #include <adwaita.h>
+ #include <gtk4-layer-shell.h>
+ 
++#include "search_behavior.hpp"
++#include <cstdlib>
++
+ #include <algorithm>
+ #include <cmath>
+ #include <sstream>
+@@ -22,6 +25,7 @@ struct AppState {
+     std::string    query;
+     std::string    preedit;
+     std::size_t    cursor = 0;
++    int            topMargin = hymission::searchTopMarginFromEnvironment(std::getenv("HYMISSION_SEARCH_TOP_MARGIN"));
+     bool           placed = false;
+     double         x = 0, y = 0, width = 0, height = 0;
+     std::string    monitor;
+@@ -31,7 +35,7 @@ void positionWindow(AppState* state, int width, int height) {
+     if (!state->placed || !state->window)
+         return;
+     const int left = std::lround(state->x + std::max(0.0, (state->width - width) / 2.0));
+-    const int top = std::lround(state->y + std::max(0.0, (state->height - height) / 2.0));
++    const int top = std::max(state->topMargin, static_cast<int>(std::lround(state->y + std::max(0.0, (state->height - height) / 2.0))));
+     if (gtk_layer_get_margin(state->window, GTK_LAYER_SHELL_EDGE_LEFT) != left)
+         gtk_layer_set_margin(state->window, GTK_LAYER_SHELL_EDGE_LEFT, left);
+     if (gtk_layer_get_margin(state->window, GTK_LAYER_SHELL_EDGE_TOP) != top)
+@@ -199,7 +203,7 @@ void activate(GtkApplication* app, gpointer data) {
+     gtk_layer_set_layer(state->window, GTK_LAYER_SHELL_LAYER_OVERLAY);
+     gtk_layer_set_namespace(state->window, "hymission-search");
+     gtk_layer_set_anchor(state->window, GTK_LAYER_SHELL_EDGE_TOP, TRUE);
+-    gtk_layer_set_margin(state->window, GTK_LAYER_SHELL_EDGE_TOP, 28);
++    gtk_layer_set_margin(state->window, GTK_LAYER_SHELL_EDGE_TOP, state->topMargin);
+     gtk_layer_set_keyboard_mode(state->window, GTK_LAYER_SHELL_KEYBOARD_MODE_EXCLUSIVE);
+ 
+     auto* box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
+diff --git a/tools/search_child_process_test.cpp b/tools/search_child_process_test.cpp
+index 24d8b39..4fd77a2 100644
+--- a/tools/search_child_process_test.cpp
++++ b/tools/search_child_process_test.cpp
+@@ -1,4 +1,5 @@
+ #include "search_child_process.hpp"
++#include "search_behavior.hpp"
+ #include <iostream>
+ #include <stdexcept>
+ #include <string_view>
+@@ -55,6 +56,20 @@ int main(int argc, char** argv) {
+         return sigismember(&mask, SIGTERM) || action.sa_handler != SIG_DFL;
+     }
+     try {
++        check(hymission::searchTopMarginFromEnvironment(nullptr) == 28, "missing search margin default");
++        for (const auto invalid : {"", "-1", "4097", "99999999999999999999999", "160px", " 160", "+160"})
++            check(hymission::searchTopMarginFromEnvironment(invalid) == 28, "invalid search margin default");
++        check(hymission::searchTopMarginFromEnvironment("0") == 0, "zero search margin");
++        check(hymission::searchTopMarginFromEnvironment("180") == 180, "explicit search margin");
++        check(hymission::searchTopMarginFromEnvironment("4096") == 4096, "maximum search margin");
++        char originalMargin[] = "HYMISSION_SEARCH_TOP_MARGIN=999";
++        char display[] = "WAYLAND_DISPLAY=wayland-test";
++        char* inherited[] = {originalMargin, display, nullptr};
++        const auto childEnvironment = hymission::searchChildEnvironment(inherited, 180);
++        check(childEnvironment == std::vector<std::string>{display, "HYMISSION_SEARCH_TOP_MARGIN=180"}, "child-only search margin override");
++        check(std::string_view(originalMargin) == "HYMISSION_SEARCH_TOP_MARGIN=999", "parent environment changed");
++        check(hymission::searchChildEnvironment(nullptr, -1).back() == "HYMISSION_SEARCH_TOP_MARGIN=0", "negative config margin clamp");
++        check(hymission::searchChildEnvironment(nullptr, 10000).back() == "HYMISSION_SEARCH_TOP_MARGIN=4096", "large config margin clamp");
+         sigset_t blocked, original;
+         sigemptyset(&blocked);
+         sigaddset(&blocked, SIGTERM);

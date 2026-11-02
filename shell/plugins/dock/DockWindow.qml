@@ -26,7 +26,12 @@ PanelWindow {
   readonly property string position: dock ? dock.position : "bottom"
   readonly property bool vertical: dock ? dock.vertical : false
   readonly property bool glass: !!dock && dock.glass
-  readonly property int surfaceInset: glass ? Style.space(6) : 0
+  readonly property bool materialConfigured: !!dock && !!dock.shell && !!dock.shell.shellConfig && !!dock.shell.shellConfig.materials && dock.shell.shellConfig.materials.layerGeometry === true
+  readonly property bool opticalMaterial: !Style.reduceMotion && materialConfigured
+  readonly property var appearanceConfig: dock && dock.dockConfig ? dock.dockConfig : ({})
+  readonly property int surfaceInset: glass ? Math.max(0, Number(appearanceConfig.padding ?? Style.space(6))) : 0
+  readonly property int surfaceRadius: Math.max(Style.cornerRadius, Number(appearanceConfig.radius ?? Style.space(22)))
+  readonly property bool showApps: appearanceConfig.showApps !== false
   readonly property var monitor: Hyprland.monitorFor(screen)
   readonly property var workspace: monitor ? monitor.activeWorkspace : null
   readonly property int workspaceId: workspace ? workspace.id : -1
@@ -79,12 +84,12 @@ PanelWindow {
   readonly property bool tucked: autohide && !(revealed || menuOpen || dragging || movingDock || holdOpen || insertIndex >= 0)
   readonly property bool contentShown: shown && !tucked
 
-  readonly property int gap: glass ? Style.space(8) : Style.spacing.xs
-  readonly property int iconSize: Math.round(36 * Style.fontScale)
+  readonly property int gap: glass ? Math.max(0, Number(appearanceConfig.margin ?? Style.space(8))) : Style.spacing.xs
+  readonly property int iconSize: Math.max(16, Math.min(96, Math.round(Number(appearanceConfig.iconSize) || 36 * Style.fontScale)))
   // Each app has a square slot with its icon in the middle, and the slots run
   // straight to the edge of the dock.
-  readonly property int iconInset: Style.spacing.md
-  readonly property int slotSize: iconSize + iconInset * 2
+  readonly property int slotSize: Math.max(iconSize, Math.round(Number(appearanceConfig.slotSize) || iconSize + Style.spacing.md * 2))
+  readonly property int iconInset: Math.round((slotSize - iconSize) / 2)
   // An app that is starting pulses down to this.
   readonly property real pulseOpacity: 0.7
   // Room inward of the dock for its menus: the tallest, the apps button's,
@@ -217,7 +222,7 @@ PanelWindow {
   // which comes after the apps button.
   function slotIndexAt(point) {
     var along = (window.vertical ? point.y : point.x) - window.surfaceInset
-    var first = window.slotSize
+    var first = window.showApps ? window.slotSize : 0
     var count = window.dock ? window.dock.itemModel.count : 0
     return Math.max(0, Math.min(count, Math.round((along - first) / window.slotSize)))
   }
@@ -231,6 +236,7 @@ PanelWindow {
   // Whether the submenu opens on the near side of the menu, for the rows'
   // marks to point that way.
   readonly property bool submenuBefore: submenu.x < menu.x
+  property int visibleTooltips: 0
 
   onWorkspaceIdChanged: if (dock) dock.readMode(workspaceId)
   onShownChanged: {
@@ -364,6 +370,19 @@ PanelWindow {
     onTriggered: {
       if (!bodyHover.hovered && !edgeHover.hovered && !window.menuOpen && !window.dragging && !window.movingDock && !window.holdOpen) window.revealed = false
     }
+  }
+
+  LayerMaterial {
+    layerWindow: window
+    regionItem: body
+    shell: window.dock ? window.dock.shell : null
+    radius: window.surfaceRadius
+    // Qt ToolTip and the context menu paint into this same layer outside body.
+    // Keep their existing blur while the pointer/menu owns that extra area.
+    clipToRegion: !bodyHover.hovered && !window.menuOpen && window.visibleTooltips === 0
+    // Keep the native shape attached until the existing tuck animation has
+    // carried the body fully off screen. Workspace changes hide it at once.
+    active: window.glass && window.shown && body.tuck < window.slotSize + window.surfaceInset * 2 + window.gap
   }
 
   // The zone that brings an auto-hidden dock back and keeps it out. Tucked, it
@@ -533,11 +552,11 @@ PanelWindow {
     BorderSurface {
       anchors.fill: parent
       visible: window.glass
-      radius: Math.max(Style.cornerRadius, Style.space(22))
+      radius: window.surfaceRadius
       borderSpec: Border.flat(Util.alpha(Commons.Color.foreground, 0.22), 1)
       gradient: Gradient {
-        GradientStop { position: 0; color: Util.alpha(Commons.Color.background, 0.76) }
-        GradientStop { position: 1; color: Util.alpha(Commons.Color.background, 0.58) }
+        GradientStop { position: 0; color: Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), window.opticalMaterial ? Commons.Color.pickAlpha("glass.dock-top-alpha", 0.64) : window.materialConfigured ? 0.94 : 0.76) }
+        GradientStop { position: 1; color: Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), window.opticalMaterial ? Commons.Color.pickAlpha("glass.dock-bottom-alpha", 0.84) : window.materialConfigured ? 0.94 : 0.58) }
       }
 
       Rectangle {
@@ -548,6 +567,8 @@ PanelWindow {
         border.width: 1
         border.color: Util.alpha(Commons.Color.foreground, 0.08)
       }
+
+      Loader { anchors.fill: parent; active: window.opticalMaterial; sourceComponent: GlassRim { radius: window.surfaceRadius } }
     }
 
     HoverHandler {
@@ -564,9 +585,9 @@ PanelWindow {
     Grid {
       id: slots
       anchors.centerIn: parent
-      columns: window.vertical ? 1 : appRepeater.count + 1
+      columns: window.vertical ? 1 : Math.max(1, appRepeater.count + (window.showApps ? 1 : 0))
 
-      AppsSlot {}
+      AppsSlot { visible: window.showApps }
 
       Repeater {
         id: appRepeater
@@ -600,6 +621,17 @@ PanelWindow {
 
     PanelToolTip {
       id: appTooltip
+      property bool countedVisible: false
+      onVisibleChanged: {
+        if (visible === countedVisible) return
+        window.visibleTooltips += visible ? 1 : -1
+        countedVisible = visible
+      }
+      Component.onDestruction: {
+        if (!countedVisible) return
+        countedVisible = false
+        window.visibleTooltips--
+      }
       visible: window.glass && slot.hovered && !window.menuOpen && window.contentShown && slot.label.length > 0
       text: slot.label
       x: window.popupX(slot, appTooltip) - slot.mapToItem(window.contentItem, 0, 0).x

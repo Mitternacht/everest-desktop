@@ -1,0 +1,245 @@
+--- a/main.cpp
++++ b/main.cpp
+@@ -15,10 +15,17 @@
+ #include <hyprland/src/config/lua/bindings/LuaBindingsInternal.hpp>
+ #include <hyprland/src/config/lua/types/LuaConfigColor.hpp>
+ #include <hyprland/src/state/MonitorState.hpp>
++#include <hyprland/src/config/supplementary/executor/Executor.hpp>
++#include <hyprland/src/protocols/XDGShell.hpp>
++#include <hyprland/src/protocols/core/Compositor.hpp>
+ 
+ #include <hyprutils/string/VarList.hpp>
+ 
+ #include <algorithm>
++#include <array>
++#include <string_view>
++
++#include "clientMinimizePolicy.hpp"
+ 
+ #include "barDeco.hpp"
+ #include "globals.hpp"
+@@ -31,7 +38,104 @@
+ // Do NOT change this function.
+ APICALL EXPORT std::string PLUGIN_API_VERSION() { return HYPRLAND_API_VERSION; }
+ 
++struct SClientMinimizeBinding {
++  PHLWINDOWREF window;
++  CHyprSignalListener request;
++  bool advertised = false;
++};
++
++static std::vector<SClientMinimizeBinding> clientMinimizeBindings;
++static CHyprSignalListener clientMinimizeCloseListener;
++
++// Public protocol resources and generated wrapper API only. No private field
++// access or native hooks. This pinned 0.57 compositor advertises full/max only.
++static bool advertiseClientMinimize(PHLWINDOW window, bool enabled) {
++  const auto surface = window ? window->backend().surface() : nullptr;
++  if (!surface || window->backend().isX11())
++    return false;
++
++  struct SContext { PHLWINDOW window; bool enabled; bool sent = false; } context{window, enabled};
++  wl_client_for_each_resource(surface->client(), [](wl_resource* resource, void* data) {
++    auto& context = *static_cast<SContext*>(data);
++    if (std::string_view(wl_resource_get_class(resource)) != "xdg_toplevel" ||
++        wl_resource_get_version(resource) < 5 || !wl_resource_get_user_data(resource))
++      return WL_ITERATOR_CONTINUE;
++    const auto toplevel = CXDGToplevelResource::fromResource(resource);
++    if (!toplevel || toplevel->m_window.lock() != context.window)
++      return WL_ITERATOR_CONTINUE;
++    const auto owner = toplevel->m_owner.lock();
++    if (!owner)
++      return WL_ITERATOR_STOP;
++    std::array<uint32_t, 3> capabilities{XDG_TOPLEVEL_WM_CAPABILITIES_FULLSCREEN,
++                                       XDG_TOPLEVEL_WM_CAPABILITIES_MAXIMIZE,
++                                       XDG_TOPLEVEL_WM_CAPABILITIES_MINIMIZE};
++    wl_array array{.size = sizeof(uint32_t) * (context.enabled ? 3 : 2), .alloc = 0, .data = capabilities.data()};
++    static_cast<CXdgToplevel*>(wl_resource_get_user_data(resource))->sendWmCapabilities(&array);
++    // xdg-shell v5 requires a configure after a capability change. Preserve the
++    // pending native state and let its normal serial/ack machinery apply it.
++    owner->scheduleConfigure();
++    context.sent = true;
++    return WL_ITERATOR_STOP;
++  }, &context);
++  return context.sent;
++}
++
++static void forgetClientMinimize(PHLWINDOW window) {
++  std::erase_if(clientMinimizeBindings, [&](const auto& binding) {
++    const auto owner = binding.window.lock();
++    if (!owner || owner == window) {
++      if (owner && binding.advertised)
++        advertiseClientMinimize(owner, false);
++      return true;
++    }
++    return false;
++  });
++}
++
++static void clearClientMinimize() {
++  for (const auto& binding : clientMinimizeBindings) {
++    if (const auto window = binding.window.lock(); window && binding.advertised)
++      advertiseClientMinimize(window, false);
++  }
++  clientMinimizeBindings.clear();
++}
++
++static bool onFloatingWorkspace(PHLWINDOW window) {
++  const auto tag = g_pOmarchyFloatingGlobalState->config.workspaceTag->value();
++  return window && !tag.empty() && window->m_ruleApplicator->m_tagKeeper.isTagged(tag);
++}
++
++static void watchClientMinimize(PHLWINDOW window) {
++  if (!g_pOmarchyFloatingGlobalState->config.handleClientMinimize->value() || !validMapped(window) || !onFloatingWorkspace(window)) {
++    forgetClientMinimize(window);
++    return;
++  }
++  if (std::ranges::any_of(clientMinimizeBindings, [&](const auto& binding) { return binding.window.lock() == window; }))
++    return;
++  const PHLWINDOWREF weakWindow = window;
++  auto listener = window->backend().m_events.stateRequest.listen([weakWindow](const Desktop::View::SBackendStateRequest& request) {
++    const auto window = weakWindow.lock();
++    if (!window || !OmarchyClientMinimize::shouldHandle(
++        g_pOmarchyFloatingGlobalState->config.handleClientMinimize->value(), validMapped(window), onFloatingWorkspace(window), request.minimized))
++      return;
++    // Resolve the requesting window synchronously. The shell helper must never
++    // target whichever unrelated window happens to be focused when it starts.
++    Config::Supplementary::executor()->spawn(OmarchyClientMinimize::command(reinterpret_cast<uintptr_t>(window.get())));
++  });
++  clientMinimizeBindings.push_back({weakWindow, std::move(listener), advertiseClientMinimize(window, true)});
++}
++
++static void syncClientMinimize() {
++  if (!g_pOmarchyFloatingGlobalState->config.handleClientMinimize->value()) {
++    clearClientMinimize();
++    return;
++  }
++  for (const auto& window : Desktop::windowState()->windows())
++    watchClientMinimize(window);
++}
++
+ static void onNewWindow(PHLWINDOW window) {
++  watchClientMinimize(window);
+   if (std::ranges::any_of(window->presentation().decorations(), [](const auto &d) { return d->getDisplayName() == "Hyprbar"; }))
+     return;
+ 
+@@ -46,6 +150,7 @@
+ }
+ 
+ static void onConfigReloaded() {
++  syncClientMinimize();
+   for (auto &b : g_pOmarchyFloatingGlobalState->bars) {
+     if (!b)
+       continue;
+@@ -55,6 +160,7 @@
+ }
+ 
+ static void onUpdateWindowRules(PHLWINDOW window) {
++  watchClientMinimize(window);
+   const auto BARIT = std::find_if(g_pOmarchyFloatingGlobalState->bars.begin(), g_pOmarchyFloatingGlobalState->bars.end(),
+                                   [window](const auto &bar) { return bar->getOwner() == window; });
+ 
+@@ -194,6 +300,8 @@
+   g_pOmarchyFloatingGlobalState->config.buttonBorderColor =
+       makeShared<Config::Values::CColorValue>("plugin:hyprbars:button_border_color", "Color of the button border", 0x00000000);
+   g_pOmarchyFloatingGlobalState->config.enabled = makeShared<Config::Values::CBoolValue>("plugin:hyprbars:enabled", "Whether bars are enabled", false);
++  g_pOmarchyFloatingGlobalState->config.handleClientMinimize = makeShared<Config::Values::CBoolValue>(
++      "plugin:hyprbars:handle_client_minimize", "Route client minimize requests to the Omarchy Dock", false);
+   g_pOmarchyFloatingGlobalState->config.iconOnHover =
+       makeShared<Config::Values::CBoolValue>("plugin:hyprbars:icon_on_hover", "Whether to use an icon on hover of the buttons", false);
+   g_pOmarchyFloatingGlobalState->config.onDoubleClick =
+@@ -221,6 +329,7 @@
+   HyprlandAPI::addConfigValueV2(OMARCHY_FLOATING_PHANDLE, g_pOmarchyFloatingGlobalState->config.buttonBorderSize);
+   HyprlandAPI::addConfigValueV2(OMARCHY_FLOATING_PHANDLE, g_pOmarchyFloatingGlobalState->config.buttonBorderColor);
+   HyprlandAPI::addConfigValueV2(OMARCHY_FLOATING_PHANDLE, g_pOmarchyFloatingGlobalState->config.enabled);
++  HyprlandAPI::addConfigValueV2(OMARCHY_FLOATING_PHANDLE, g_pOmarchyFloatingGlobalState->config.handleClientMinimize);
+   HyprlandAPI::addConfigValueV2(OMARCHY_FLOATING_PHANDLE, g_pOmarchyFloatingGlobalState->config.workspaceTag);
+   HyprlandAPI::addConfigValueV2(OMARCHY_FLOATING_PHANDLE, g_pOmarchyFloatingGlobalState->config.iconOnHover);
+   HyprlandAPI::addConfigValueV2(OMARCHY_FLOATING_PHANDLE, g_pOmarchyFloatingGlobalState->config.onDoubleClick);
+@@ -228,6 +337,8 @@
+   HyprlandAPI::addLuaFunction(OMARCHY_FLOATING_PHANDLE, "hyprbars", "add_button", ::newOmarchyFloatingLuaButton);
+   static auto P4 = Event::bus()->m_events.config.preReload.listen([&] { onPreConfigReload(); });
+   static auto P5 = Event::bus()->m_events.config.reloaded.listen([&] { onConfigReloaded(); });
++
++  clientMinimizeCloseListener = Event::bus()->m_events.window.close.listen([](PHLWINDOW window) { forgetClientMinimize(window); });
+ 
+   // add deco to existing windows
+   for (auto &w : Desktop::windowState()->windows()) {
+@@ -243,6 +354,8 @@
+ }
+ 
+ static void exitOmarchyFloating() {
++  clientMinimizeCloseListener.reset();
++  clearClientMinimize();
+   for (auto &m : State::monitorState()->monitors())
+     m->m_scheduledRecalc = true;
+ 
+--- a/globals.hpp
++++ b/globals.hpp
+@@ -38,7 +38,7 @@
+     SP<Config::Values::CIntValue> barButtonPadding;
+     SP<Config::Values::CIntValue> buttonRounding;
+     SP<Config::Values::CIntValue> buttonBorderSize;
+-    SP<Config::Values::CBoolValue> barBlur, barTitleEnabled, barPartOfWindow, barPrecedenceOverBorder, enabled, iconOnHover;
++    SP<Config::Values::CBoolValue> barBlur, barTitleEnabled, barPartOfWindow, barPrecedenceOverBorder, enabled, iconOnHover, handleClientMinimize;
+     SP<Config::Values::CStringValue> barTextFont, barTextAlign, barButtonsAlignment, onDoubleClick, workspaceTag;
+   } config;
+ };
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -32,3 +32,10 @@
+ target_link_libraries(titlebars PRIVATE rt PkgConfig::deps)
+ 
+ install(TARGETS titlebars LIBRARY DESTINATION lib/omarchy-hyprland-titlebars)
++
++include(CTest)
++if(BUILD_TESTING)
++  add_executable(titlebars-client-minimize-test tools/client_minimize_test.cpp)
++  target_include_directories(titlebars-client-minimize-test PRIVATE .)
++  add_test(NAME titlebars-client-minimize-test COMMAND titlebars-client-minimize-test)
++endif()
+--- /dev/null
++++ b/clientMinimizePolicy.hpp
+@@ -0,0 +1,18 @@
++#pragma once
++
++#include <cstdint>
++#include <format>
++#include <optional>
++#include <string>
++
++namespace OmarchyClientMinimize {
++
++inline bool shouldHandle(bool enabled, bool mapped, bool floatingWorkspace, std::optional<bool> requested) {
++  return enabled && mapped && floatingWorkspace && requested.value_or(false);
++}
++
++inline std::string command(uintptr_t address) {
++  return std::format("omarchy-hyprland-window-minimize 0x{:x}", address);
++}
++
++} // namespace OmarchyClientMinimize
+--- /dev/null
++++ b/tools/client_minimize_test.cpp
+@@ -0,0 +1,21 @@
++#include "clientMinimizePolicy.hpp"
++
++#include <iostream>
++#include <stdexcept>
++
++static void check(bool passed, const char* message) {
++  if (!passed)
++    throw std::runtime_error(message);
++}
++
++int main() {
++  using namespace OmarchyClientMinimize;
++  check(shouldHandle(true, true, true, true), "explicit client minimize request is handled");
++  check(!shouldHandle(true, true, true, false), "an explicit unminimize request must not minimize");
++  check(!shouldHandle(true, true, true, std::nullopt), "fullscreen/maximize-only events must not minimize");
++  check(!shouldHandle(false, true, true, true), "the integration is opt-in");
++  check(!shouldHandle(true, false, true, true), "unmapped windows must not spawn commands");
++  check(!shouldHandle(true, true, false, true), "tiled workspaces without Dock must not promise minimize");
++  check(command(0x1234) == "omarchy-hyprland-window-minimize 0x1234", "command targets the requesting address, not focus");
++  std::cout << "PASS: client request tri-state, opt-in, floating workspace, mapped guard and explicit window target\n";
++}

@@ -1,0 +1,301 @@
+diff --git a/src/ipc/s1/Commands.cpp b/src/ipc/s1/Commands.cpp
+index fb12ee2..b79a34e 100644
+--- a/src/ipc/s1/Commands.cpp
++++ b/src/ipc/s1/Commands.cpp
+@@ -72,6 +72,7 @@ using namespace Hyprutils::String;
+ #include "../../animation/AnimationManager.hpp"
+ #include "../../notification/NotificationOverlay.hpp"
+ #include "../../render/Renderer.hpp"
++#include "../../render/LayerMaterialShape.hpp"
+ #include "../../render/OpenGL.hpp"
+ #include "../../layout/space/Space.hpp"
+ #include "../../layout/algorithm/Algorithm.hpp"
+@@ -1333,6 +1334,53 @@ static std::string dispatchRequest(eHyprCtlOutputFormat format, std::string in)
+     // get rid of the dispatch keyword
+     in = in.substr(in.find_first_of(' ') + 1);
+ 
++    // Private opt-in shell material geometry. Handle before Lua expression parsing.
++    constexpr std::string_view MATERIAL_PREFIX = "everest:material_shape ";
++    if (in.starts_with(MATERIAL_PREFIX)) {
++        const std::string_view args = std::string_view(in).substr(MATERIAL_PREFIX.size());
++        if (args == "list")
++            return Render::LayerMaterial::list();
++        const auto update = Render::LayerMaterial::parse(args);
++        if (!update)
++            return "invalid material shape: expected "
++                   "namespace,monitor,x,y,width,height,radius,power[,clip]";
++        const auto monitor = State::monitorState()->query().name(update->monitor).run();
++        // A clear must also work after an output disappears.
++        if (!monitor && update->shape.width != 0)
++            return "material shape monitor not found";
++        const auto previous = Render::LayerMaterial::find(update->layerNamespace, update->monitor);
++        if (!Render::LayerMaterial::update(*update))
++            return "material shape limit reached";
++        if (monitor) {
++            const auto next = Render::LayerMaterial::find(update->layerNamespace, update->monitor);
++            const Render::LayerMaterial::SShape viewport{0, 0, monitor->m_transformedSize.x, monitor->m_transformedSize.y};
++            for (const auto& layers : monitor->m_layerSurfaceLayers) {
++                for (const auto& reference : layers) {
++                    const auto layer = reference.lock();
++                    if (!layer || layer->m_namespace != update->layerNamespace || !layer->wlSurface() || !layer->wlSurface()->resource())
++                        continue;
++                    const auto position = (layer->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT) - monitor->m_position) * monitor->m_scale;
++                    const auto size = layer->size(Desktop::View::IGeometric::GEOMETRIC_CURRENT) * monitor->m_scale;
++                    const auto logical = layer->wlSurface()->resource()->m_current.size;
++                    const Render::LayerMaterial::SShape textureBox{position.x, position.y, size.x, size.y};
++                    for (const auto& shape : {previous, next}) {
++                        if (!shape)
++                            continue;
++                        const auto projected = Render::LayerMaterial::toTexture(*shape, textureBox, logical.x, logical.y);
++                        if (!projected)
++                            continue;
++                        // An unrestricted client may also paint a menu outside
++                        // its optical card; cover that layer, never the monitor.
++                        const auto bounds = Render::LayerMaterial::rasterBounds(shape->clip ? *projected : textureBox, viewport);
++                        if (bounds)
++                            monitor->addDamage(CBox{bounds->x, bounds->y, bounds->width, bounds->height});
++                    }
++                }
++            }
++        }
++        return "ok";
++    }
++
+     if (Config::mgr()->type() == Config::CONFIG_LUA) {
+         // For lua, this is just a wrapper for `eval("hl.dispatch(in)")
+         std::string evalStr = std::format("return hl.dispatch({})", in);
+diff --git a/src/render/ElementRenderer.cpp b/src/render/ElementRenderer.cpp
+index e6ffe0f..ed46d8b 100644
+--- a/src/render/ElementRenderer.cpp
++++ b/src/render/ElementRenderer.cpp
+@@ -1,6 +1,8 @@
+ #include "ElementRenderer.hpp"
+ #include "SceneResources.hpp"
+ #include "Renderer.hpp"
++#include "LayerMaterialShape.hpp"
++#include "../desktop/view/LayerSurface.hpp"
+ #include "../layout/LayoutManager.hpp"
+ #include "../desktop/view/window/Window.hpp"
+ #include "../desktop/view/window/WindowEffectsController.hpp"
+@@ -518,6 +520,7 @@ void IElementRenderer::drawTex(CRenderContext& ctx, WP<CTexPassElement> element,
+             auto patternBox = element->m_data.blurPatternBox.value_or(box);
+             m_renderData.renderModif.applyToBox(patternBox);
+             std::optional<SBlurShape> shape;
++            bool boundedMaterial = false;
+             if (!element->m_data.blurShapeInvalid) {
+                 auto shapeBox = box;
+                 m_renderData.renderModif.applyToBox(shapeBox);
+@@ -528,6 +531,52 @@ void IElementRenderer::drawTex(CRenderContext& ctx, WP<CTexPassElement> element,
+                         .roundingPower = element->m_data.roundingPower,
+                     };
+             }
++            // Refraction follows the client card, while texture/clip geometry
++            // remains the full layer surface (outside-click regions included).
++            if (const auto layer = element->m_data.currentLS.lock(); layer && element->m_data.surface == layer->wlSurface()->resource()) {
++                const auto monitor = layer->m_monitor.lock();
++                if (const auto local = LayerMaterial::find(layer->m_namespace, monitor ? monitor->m_name : m_renderData.pMonitor->m_name)) {
++                    const auto surfaceSize = element->m_data.surface->m_current.size;
++                    // Match the actual texture draw: a center scale belongs to
++                    // the whole layer, not independently to the smaller card.
++                    auto textureBox = box;
++                    m_renderData.renderModif.applyToBox(textureBox);
++                    if (std::abs(textureBox.rot) < 0.0001F) {
++                        if (const auto projected = LayerMaterial::toTexture(*local, {textureBox.x, textureBox.y, textureBox.w, textureBox.h}, surfaceSize.x, surfaceSize.y)) {
++                            const CBox materialBox{projected->x, projected->y, projected->width, projected->height};
++                            shape              = SBlurShape{
++                                .box           = materialBox,
++                                .radius        = sc<float>(projected->radius),
++                                .roundingPower = sc<float>(projected->power),
++                            };
++                            const bool centerScale = std::ranges::any_of(m_renderData.renderModif.modifs, [](const auto& modif) {
++                                return modif.first == SRenderModifData::RMOD_TYPE_SCALECENTER;
++                            });
++                            const bool rotation = std::ranges::any_of(m_renderData.renderModif.modifs, [](const auto& modif) {
++                                return modif.first == SRenderModifData::RMOD_TYPE_ROTATE || modif.first == SRenderModifData::RMOD_TYPE_ROTATECENTER;
++                            });
++                            if (LayerMaterial::canClip(projected->clip, m_renderData.renderModif.enabled, centerScale, rotation)) {
++                                boundedMaterial = true;
++                                const auto bounds = LayerMaterial::rasterBounds(
++                                    {materialBox.x, materialBox.y, materialBox.w, materialBox.h},
++                                    {0, 0, m_renderData.pMonitor->m_transformedSize.x, m_renderData.pMonitor->m_transformedSize.y});
++                                if (bounds)
++                                    inverseOpaque.intersect(CBox{bounds->x, bounds->y, bounds->width, bounds->height});
++                                else
++                                    inverseOpaque.clear();
++                            }
++                        }
++                    }
++                }
++            }
++            if (boundedMaterial && inverseOpaque.empty()) {
++                // Damage outside a bounded material still draws the original
++                // texture, but must not allocate/run an empty blur pipeline.
++                element->m_data.blur = false;
++                transformClipRegion();
++                draw(ctx, element, damage);
++                return;
++            }
+             blurredFB = g_pHyprRenderer->blurMainFramebuffer(
+                 ctx, element->m_data.a, inverseOpaque,
+                 {.patternBox = patternBox, .owner = element->m_data.blurOwner, .shape = shape, .workspacePresentation = element->m_data.workspacePresentation});
+diff --git a/src/render/LayerMaterialShape.hpp b/src/render/LayerMaterialShape.hpp
+new file mode 100644
+index 0000000..5f1ddbd
+--- /dev/null
++++ b/src/render/LayerMaterialShape.hpp
+@@ -0,0 +1,155 @@
++#pragma once
++
++#include <algorithm>
++#include <array>
++#include <charconv>
++#include <cmath>
++#include <map>
++#include <optional>
++#include <sstream>
++#include <string>
++#include <string_view>
++
++// Opt-in client geometry, kept outside compositor classes to preserve their
++// ABI. All access occurs on the compositor event/render thread.
++namespace Render::LayerMaterial {
++    struct SShape {
++        double x = 0, y = 0, width = 0, height = 0, radius = 0, power = 2;
++        bool   clip = false;
++    };
++
++    struct SUpdate {
++        std::string layerNamespace, monitor;
++        SShape      shape;
++    };
++
++    struct SKeyLess {
++        using is_transparent = void;
++        template <typename A, typename B>
++        bool operator()(const A& a, const B& b) const {
++            const std::string_view an = a.first, bn = b.first;
++            return an == bn ? std::string_view(a.second) < std::string_view(b.second) : an < bn;
++        }
++    };
++
++    inline std::map<std::pair<std::string, std::string>, SShape, SKeyLess> shapes;
++
++    inline bool                                                            validName(std::string_view value) {
++        return !value.empty() && value.size() <= 128 && std::ranges::all_of(value, [](unsigned char c) {
++            return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '.' || c == ':';
++        });
++    }
++
++    inline std::optional<SUpdate> parse(std::string_view input) {
++        if (input.size() > 1024)
++            return std::nullopt;
++        std::array<std::string_view, 9> fields;
++        size_t count = 0;
++        while (true) {
++            if (count == fields.size())
++                return std::nullopt;
++            const auto comma = input.find(',');
++            fields[count++] = input.substr(0, comma);
++            if (comma == std::string_view::npos)
++                break;
++            input.remove_prefix(comma + 1);
++        }
++        if ((count != 8 && count != 9) || (count == 9 && fields[8] != "0" && fields[8] != "1"))
++            return std::nullopt;
++        if (!validName(fields[0]) || !validName(fields[1]))
++            return std::nullopt;
++        std::array<double, 6> values;
++        for (size_t i = 0; i < values.size(); ++i) {
++            const auto field        = fields[i + 2];
++            const auto [end, error] = std::from_chars(field.data(), field.data() + field.size(), values[i]);
++            if (error != std::errc{} || end != field.data() + field.size() || !std::isfinite(values[i]))
++                return std::nullopt;
++        }
++        const auto [x, y, width, height, radius, power] = values;
++        if (std::abs(x) > 32768 || std::abs(y) > 32768 || width < 0 || height < 0 || width > 32768 || height > 32768 || radius < 0 || radius > 16384 || power < 1 || power > 16 ||
++            ((width == 0) != (height == 0)))
++            return std::nullopt;
++        return SUpdate{std::string(fields[0]), std::string(fields[1]), {x, y, width, height, std::min(radius, std::min(width, height) / 2), power, count == 9 && fields[8] == "1"}};
++    }
++
++    inline bool update(const SUpdate& value) {
++        const auto key = std::pair{value.layerNamespace, value.monitor};
++        if (value.shape.width == 0 && value.shape.height == 0) {
++            shapes.erase(key);
++            return true;
++        }
++        if (shapes.size() >= 128 && !shapes.contains(key))
++            return false;
++        shapes.insert_or_assign(key, value.shape);
++        return true;
++    }
++
++    inline std::optional<SShape> find(std::string_view layerNamespace, std::string_view monitor) {
++        const auto entry = shapes.find(std::pair{layerNamespace, monitor});
++        if (entry == shapes.end())
++            return std::nullopt;
++        return entry->second;
++    }
++
++    // box is the monitor-relative texture box in physical pixels. Its ratio to
++    // the root surface's logical size also accounts for native layer animations.
++    inline std::optional<SShape> toTexture(const SShape& local, const SShape& box, double logicalWidth, double logicalHeight) {
++        for (const double value : {box.x, box.y, box.width, box.height, logicalWidth, logicalHeight}) {
++            if (!std::isfinite(value))
++                return std::nullopt;
++        }
++        if (logicalWidth <= 0 || logicalHeight <= 0 || box.width <= 0 || box.height <= 0)
++            return std::nullopt;
++        const double sx = box.width / logicalWidth, sy = box.height / logicalHeight;
++        SShape       result{box.x + local.x * sx, box.y + local.y * sy, local.width * sx, local.height * sy, local.radius * std::min(sx, sy), local.power, local.clip};
++        if (!std::isfinite(result.x) || !std::isfinite(result.y) || !std::isfinite(result.width) || !std::isfinite(result.height) || !std::isfinite(result.radius))
++            return std::nullopt;
++        return result;
++    }
++
++    // Bound only the blur's output pixels. The selected native blur provider
++    // expands its working region by its own blur/refraction sampling radius.
++    // Outward rounding plus two physical pixels retain the antialiased edge.
++    inline std::optional<SShape> rasterBounds(const SShape& rect, const SShape& viewport, double fringe = 2) {
++        for (const double value : {rect.x, rect.y, rect.width, rect.height, viewport.x, viewport.y, viewport.width, viewport.height, fringe}) {
++            if (!std::isfinite(value))
++                return std::nullopt;
++        }
++        if (rect.width <= 0 || rect.height <= 0 || viewport.width <= 0 || viewport.height <= 0 || fringe < 0)
++            return std::nullopt;
++        const double rectRight = rect.x + rect.width + fringe, rectBottom = rect.y + rect.height + fringe;
++        const double viewportRight = viewport.x + viewport.width, viewportBottom = viewport.y + viewport.height;
++        if (!std::isfinite(rectRight) || !std::isfinite(rectBottom) || !std::isfinite(viewportRight) || !std::isfinite(viewportBottom))
++            return std::nullopt;
++        const double left = std::max(viewport.x, std::floor(rect.x - fringe));
++        const double top = std::max(viewport.y, std::floor(rect.y - fringe));
++        const double right = std::min(viewportRight, std::ceil(rectRight));
++        const double bottom = std::min(viewportBottom, std::ceil(rectBottom));
++        if (!std::isfinite(right) || !std::isfinite(bottom) || right <= left || bottom <= top)
++            return std::nullopt;
++        return SShape{left, top, right - left, bottom - top};
++    }
++
++    // Native applyToRegion scales SCALECENTER about the origin, unlike the
++    // full texture box. Keep that existing path unrestricted until its region
++    // transform is fixed; a clipped request must never amplify the mismatch.
++    inline bool canClip(bool requested, bool transformEnabled, bool centerScale, bool rotation) {
++        return requested && (!transformEnabled || (!centerScale && !rotation));
++    }
++
++    inline std::string list() {
++        std::ostringstream out;
++        out.precision(12);
++        out << '[';
++        bool first = true;
++        for (const auto& [key, shape] : shapes) {
++            if (!first)
++                out << ',';
++            first = false;
++            out << "{\"namespace\":\"" << key.first << "\",\"monitor\":\"" << key.second << "\",\"space\":\"layer-local-logical\",\"x\":" << shape.x << ",\"y\":" << shape.y
++                << ",\"width\":" << shape.width << ",\"height\":" << shape.height << ",\"radius\":" << shape.radius << ",\"power\":" << shape.power << ",\"clip\":" << (shape.clip ? "true" : "false") << '}';
++        }
++        out << ']';
++        return out.str();
++    }
++} // namespace Render::LayerMaterial

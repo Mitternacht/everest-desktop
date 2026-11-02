@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "bar": {
+    "position": "top",
+    "background": "opaque",
+    "layout": {
+      "left": [
+        { "id": "omarchy.menu", "icon": "everest-peak" },
+        { "id": "omarchy.active-window", "display": "application", "maxWidth": 240 }
+      ],
+      "centerBegin": [],
+      "center": [],
+      "centerEnd": [],
+      "right": [
+        { "id": "omarchy.indicators" },
+        { "id": "omarchy.network" },
+        { "id": "omarchy.audio" },
+        { "id": "omarchy.power" },
+        { "id": "everest.control-center" },
+        { "id": "omarchy.clock", "format": "ddd d MMM  HH:mm", "formatAlt": "dddd, d MMMM yyyy" }
+      ]
+    }
+  },
+  "dock": {
+    "appearance": "glass",
+    "position": "bottom",
+    "iconSize": 48,
+    "slotSize": 64,
+    "padding": 8,
+    "margin": 12,
+    "radius": 20,
+    "showApps": false,
+    "pinned": ["org.gnome.Nautilus", "chromium", "foot", "omacalc", "omawrite"]
+  },
+  "plugins": [{ "id": "everest.app-switcher" }],
+  "menu": { "appearance": "command" },
+  "materials": { "layerGeometry": true }
+}

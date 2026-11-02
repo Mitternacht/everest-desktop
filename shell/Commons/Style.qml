@@ -279,8 +279,9 @@ QtObject {
   // `fontFamily` defaults to "monospace" so the bar and every qs.Ui
   // component follows the fontconfig alias `omarchy-font-set` writes.
   // Themes can override per-token via [font] in shell.toml, but the
-  // family stays system-wide.
-  property string fontFamily: "monospace"
+  // family stays system-wide unless a separate desktop session selects an
+  // explicit OMARCHY_UI_FONT without changing application/terminal aliases.
+  property string fontFamily: Quickshell.env("OMARCHY_UI_FONT") || "monospace"
 
   // The concrete family `monospace` resolves to right now, e.g.
   // "JetBrainsMono Nerd Font". Bind `font.family` to `fontFamily` (so the
@@ -541,7 +542,7 @@ QtObject {
 
   property Process fcMatchProc: Process {
     id: fcMatchProc
-    command: ["fc-match", "-f", "%{family[0]}", "monospace"]
+    command: ["fc-match", "-f", "%{family[0]}", root.fontFamily]
     stdout: StdioCollector {
       waitForEnd: true
       onStreamFinished: {

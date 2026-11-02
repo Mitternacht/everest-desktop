@@ -300,6 +300,10 @@ Item {
     appGrid.open()
   }
 
+  function closeApps() {
+    if (appGrid.opened) appGrid.close()
+  }
+
   readonly property var pinnedKeys: root.pendingPins || DockModel.pinnedIds(root.dockConfig, root.defaultDockConfig)
 
   function isPinned(key) {

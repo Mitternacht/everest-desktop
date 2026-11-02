@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "everest.control-center",
+  "name": "Control Center",
+  "version": "0.1.0",
+  "author": "Everest Desktop",
+  "description": "Unified connectivity, sound, display and power controls",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "ControlCenter.qml" },
+  "barWidget": {
+    "displayName": "Control Center",
+    "description": "Unified connectivity, sound, display and power controls",
+    "category": "System",
+    "allowMultiple": false
+  }
+}
