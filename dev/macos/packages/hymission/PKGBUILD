@@ -1,0 +1,65 @@
+# Build only in the development environment. Never load into the daily session.
+pkgname=omarchy-hymission
+pkgver=0.11.0
+pkgrel=3
+pkgdesc='Pinned Mission Control overview for the experimental Omarchy macOS session'
+arch=('x86_64' 'aarch64')
+url='https://github.com/gfhdhytghd/hymission'
+license=('GPL-3.0-only')
+_commit=91326b304b165b5aa54d98c06baa186c6851de82
+_hyprland_pkgver=${MACOS_HYPRLAND_PKGVER:-0.56.2-4}
+case $_hyprland_pkgver in
+  0.56.2-4 | 0.56.2-4.1) ;;
+  *)
+    printf 'Unsupported compositor package target: %s\n' "$_hyprland_pkgver" >&2
+    return 1
+    ;;
+esac
+_hyprland_commit=efb50993780079460b0cbed1363e2166a2de1d9f
+depends=("hyprland=$_hyprland_pkgver" 'lua' 'glib2' 'gtk4' 'libadwaita' 'gtk4-layer-shell')
+makedepends=('cmake' 'pkgconf')
+provides=("hymission=$pkgver")
+conflicts=('hymission' 'hymission-git')
+source=("hymission-$_commit.tar.gz::$url/archive/$_commit.tar.gz" 'abi-guard.patch' 'omarchy-titlebars.patch' 'search-behavior.patch')
+sha256sums=('7884a94da2edaa611e465b5a36f6d351afc08f2aefda6d6bca4474a298b14e76'
+            '70da3e3ff098f0488e23248c82198a0c2dfd74b65faafc57ab4843cb643f0582'
+            'e41516d5decac73f13b1a4d7ae14db53fea3c446911341f884262d7670b8ca8f'
+            '10430bd0a87c160d0797664578cd2b78e44da3d6d8513f6ed30795a2183ccd16')
+
+prepare() {
+  patch -d "hymission-$_commit" -Np1 -i "$srcdir/abi-guard.patch"
+  patch -d "hymission-$_commit" -Np1 -i "$srcdir/omarchy-titlebars.patch"
+  patch -d "hymission-$_commit" -Np1 -i "$srcdir/search-behavior.patch"
+}
+
+build() {
+  # A matching generic plugin API does not establish native hook/inline ABI.
+  # Refuse to compile against headers from a different packaged compositor.
+  local installed headers_commit
+  installed=$(pacman -Q hyprland) || return 1
+  headers_commit=$(sed -n 's/^#define GIT_COMMIT_HASH *"\([^"]*\)".*/\1/p' /usr/include/hyprland/src/version.h)
+  if [[ $installed != "hyprland $_hyprland_pkgver" ]] || [[ $(pkg-config --modversion hyprland) != "0.56.2" ]] || [[ $headers_commit != "$_hyprland_commit" ]]; then
+    printf 'Build requires hyprland %s and its matching development headers.\n' "$_hyprland_pkgver" >&2
+    return 1
+  fi
+
+  cmake -S "hymission-$_commit" -B build \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DBUILD_TESTING=ON
+  cmake --build build --parallel 2
+}
+
+check() {
+  ctest --test-dir build --output-on-failure
+}
+
+package() {
+  install -Dm755 build/libhymission.so "$pkgdir/usr/lib/omarchy-hymission/hymission.so"
+  # Upstream resolves a sibling helper before the user-local/global locations.
+  install -Dm755 build/hymission-search-input "$pkgdir/usr/lib/omarchy-hymission/hymission-search-input"
+  install -Dm644 "hymission-$_commit/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 "hymission-$_commit/README.md" "$pkgdir/usr/share/doc/$pkgname/README.md"
+  printf 'hyprland=%s\nhyprland_commit=%s\nhymission=%s\nsource=%s\nprofile_api=1\n' "$_hyprland_pkgver" "$_hyprland_commit" "$pkgver" "$_commit" >"$srcdir/compatibility"
+  install -Dm644 "$srcdir/compatibility" "$pkgdir/usr/share/omarchy-hymission/compatibility"
+}

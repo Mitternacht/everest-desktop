@@ -25,6 +25,8 @@ PanelWindow {
 
   readonly property string position: dock ? dock.position : "bottom"
   readonly property bool vertical: dock ? dock.vertical : false
+  readonly property bool glass: !!dock && dock.glass
+  readonly property int surfaceInset: glass ? Style.space(6) : 0
   readonly property var monitor: Hyprland.monitorFor(screen)
   readonly property var workspace: monitor ? monitor.activeWorkspace : null
   readonly property int workspaceId: workspace ? workspace.id : -1
@@ -77,7 +79,7 @@ PanelWindow {
   readonly property bool tucked: autohide && !(revealed || menuOpen || dragging || movingDock || holdOpen || insertIndex >= 0)
   readonly property bool contentShown: shown && !tucked
 
-  readonly property int gap: Style.spacing.xs
+  readonly property int gap: glass ? Style.space(8) : Style.spacing.xs
   readonly property int iconSize: Math.round(36 * Style.fontScale)
   // Each app has a square slot with its icon in the middle, and the slots run
   // straight to the edge of the dock.
@@ -214,7 +216,7 @@ PanelWindow {
   // The slot a point along the dock falls before, counting from the first app,
   // which comes after the apps button.
   function slotIndexAt(point) {
-    var along = window.vertical ? point.y : point.x
+    var along = (window.vertical ? point.y : point.x) - window.surfaceInset
     var first = window.slotSize
     var count = window.dock ? window.dock.itemModel.count : 0
     return Math.max(0, Math.min(count, Math.round((along - first) / window.slotSize)))
@@ -342,8 +344,8 @@ PanelWindow {
     right: window.position !== "left"
   }
 
-  implicitWidth: window.vertical ? window.gap + window.slotSize + window.popupRoom + window.submenuRoom : 0
-  implicitHeight: window.vertical ? 0 : window.gap + window.slotSize + window.popupRoom
+  implicitWidth: window.vertical ? window.gap + window.slotSize + window.surfaceInset * 2 + window.popupRoom + window.submenuRoom : 0
+  implicitHeight: window.vertical ? 0 : window.gap + window.slotSize + window.surfaceInset * 2 + window.popupRoom
 
   mask: Region {
     item: window.contentShown ? body : null
@@ -434,7 +436,7 @@ PanelWindow {
       function onGlassyChanged() { Qt.callLater(shelf.place) }
     }
 
-    visible: on && window.present && body.tuck < window.slotSize + window.gap
+    visible: !window.glass && on && window.present && body.tuck < window.slotSize + window.gap
     opacity: body.opacity
     color: Util.alpha(Commons.Color.background, 0.35)
     radius: Math.round(window.slotSize * 0.2)
@@ -456,14 +458,14 @@ PanelWindow {
     LayoutMirroring.enabled: false
     LayoutMirroring.childrenInherit: true
 
-    width: slots.implicitWidth
-    height: slots.implicitHeight
+    width: slots.implicitWidth + window.surfaceInset * 2
+    height: slots.implicitHeight + window.surfaceInset * 2
     // How far the dock is tucked past its edge. Auto-hide slides it, but only
     // on the workspace it was already out on: a dock that was not shown, or
     // one arriving with a switch of workspace, is where it belongs at once.
     // Switching happens all day, and a dock sliding off as the windows come
     // in says nothing about where either went.
-    readonly property real tuckTarget: window.tucked ? window.slotSize + window.gap : 0
+    readonly property real tuckTarget: window.tucked ? window.slotSize + window.surfaceInset * 2 + window.gap : 0
     property real tuck: 0
     // The workspace the dock has been placed on. It follows a switch only
     // once everything the switch changes has settled, so whatever comes of
@@ -526,6 +528,28 @@ PanelWindow {
       : window.position === "bottom" ? window.height - height - window.gap + tuck
       : Math.round((window.height - height) / 2)
 
+    // The translucent tint lets the compositor's layer blur supply the
+    // background material. The highlight is shell chrome, not refraction.
+    BorderSurface {
+      anchors.fill: parent
+      visible: window.glass
+      radius: Math.max(Style.cornerRadius, Style.space(22))
+      borderSpec: Border.flat(Util.alpha(Commons.Color.foreground, 0.22), 1)
+      gradient: Gradient {
+        GradientStop { position: 0; color: Util.alpha(Commons.Color.background, 0.76) }
+        GradientStop { position: 1; color: Util.alpha(Commons.Color.background, 0.58) }
+      }
+
+      Rectangle {
+        anchors.fill: parent
+        anchors.margins: 1
+        radius: Math.max(0, parent.radius - 1)
+        color: "transparent"
+        border.width: 1
+        border.color: Util.alpha(Commons.Color.foreground, 0.08)
+      }
+    }
+
     HoverHandler {
       id: bodyHover
       onHoveredChanged: if (!hovered && window.autohide) hideTimer.restart()
@@ -560,6 +584,7 @@ PanelWindow {
     // pop as it passes over them.
     property bool hovered: mouse.containsMouse && !window.hoverStale && !window.dragging
     property bool pressed: mouse.pressed
+    property string label: ""
     property alias mouse: mouse
 
     width: window.slotSize
@@ -572,11 +597,20 @@ PanelWindow {
       cursorShape: Qt.PointingHandCursor
       acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
     }
+
+    PanelToolTip {
+      id: appTooltip
+      visible: window.glass && slot.hovered && !window.menuOpen && window.contentShown && slot.label.length > 0
+      text: slot.label
+      x: window.popupX(slot, appTooltip) - slot.mapToItem(window.contentItem, 0, 0).x
+      y: window.popupY(slot, appTooltip) - slot.mapToItem(window.contentItem, 0, 0).y
+    }
   }
 
   component AppsSlot: Slot {
     id: appsSlot
 
+    label: Commons.I18n.t("dock.searchApps")
     property real displayedShift: window.insertIndex >= 0 ? -window.slotSize / 2 : 0
     property point pressPoint
     property bool dragged: false
@@ -699,6 +733,18 @@ PanelWindow {
     readonly property bool lifted: window.dragIndex === index
     property point pressPoint
     property bool dragged: false
+    readonly property int windowCount: modelData ? modelData.windows.length : 0
+    readonly property bool active: {
+      var windows = modelData ? modelData.windows : []
+      for (var i = 0; i < windows.length; i++) {
+        if (windows[i].toplevel.activated) return true
+      }
+      return false
+    }
+    label: {
+      var entry = window.dock ? window.dock.entryFor(modelData) : null
+      return entry ? entry.name : key
+    }
     property real pulse: 1
 
     // Slots between where the dragged app was and where it would land step
@@ -795,6 +841,21 @@ PanelWindow {
       transformOrigin: window.popOrigin
 
       Behavior on scale { NumberAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic } }
+    }
+
+    Rectangle {
+      visible: window.glass && appSlot.windowCount > 0
+      width: Style.space(4)
+      height: width
+      radius: width / 2
+      x: window.vertical
+        ? (window.position === "left" ? Style.space(3) : appSlot.width - width - Style.space(3))
+        : (appSlot.width - width) / 2 + appSlot.displayedShift
+      y: window.vertical
+        ? (appSlot.height - height) / 2 + appSlot.displayedShift
+        : (window.position === "top" ? Style.space(3) : appSlot.height - height - Style.space(3))
+      color: appSlot.active ? Commons.Color.accent : Commons.Color.foreground
+      opacity: appSlot.active ? 1 : 0.7
     }
 
     // With animations off it holds still rather than spinning through

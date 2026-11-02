@@ -1,0 +1,35 @@
+# Temporary development add-on for the fixed XKB files absent in Omarchy4.0.6.
+# Build with OMARCHY_SRC pointing at the reviewed Omarchy fork checkout.
+# Remove before installing a full omarchy-settings build that owns these paths.
+pkgname=omarchy-macos-xkb
+pkgver=0.1
+pkgrel=1
+pkgdesc='Source-derived XKB option for the isolated macOS desktop development VM'
+arch=('any')
+url='https://github.com/Mitternacht/everest-desktop'
+license=('MIT')
+depends=('libxkbcommon')
+makedepends=('git')
+source=()
+sha256sums=()
+
+prepare() {
+  if [[ -z ${OMARCHY_SRC:-} || ! -f $OMARCHY_SRC/etc/xkb/rules/evdev || ! -f $OMARCHY_SRC/etc/xkb/symbols/omarchy ]]; then
+    printf 'Set OMARCHY_SRC to the reviewed Omarchy fork checkout.\n' >&2
+    return 1
+  fi
+  install -Dm644 "$OMARCHY_SRC/etc/xkb/rules/evdev" "$srcdir/xkb/rules/evdev"
+  install -Dm644 "$OMARCHY_SRC/etc/xkb/symbols/omarchy" "$srcdir/xkb/symbols/omarchy"
+  (
+    cd "$OMARCHY_SRC"
+    git rev-parse HEAD
+    sha256sum etc/xkb/rules/evdev etc/xkb/symbols/omarchy
+  ) >"$srcdir/source-provenance"
+}
+
+package() {
+  install -Dm644 "$srcdir/xkb/rules/evdev" "$pkgdir/etc/xkb/rules/evdev"
+  install -Dm644 "$srcdir/xkb/symbols/omarchy" "$pkgdir/etc/xkb/symbols/omarchy"
+  install -Dm644 "$srcdir/source-provenance" "$pkgdir/usr/share/doc/$pkgname/source-provenance"
+  install -Dm644 "$OMARCHY_SRC/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

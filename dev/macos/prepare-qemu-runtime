@@ -1,0 +1,56 @@
+#!/bin/bash
+
+# Stage signed distribution graphics modules without changing host packages.
+set -euo pipefail
+
+if (( $# != 1 )); then
+  echo "Usage: prepare-qemu-runtime <workspace-runtime-directory>" >&2
+  exit 2
+fi
+mkdir -p "$1"
+runtime=$(realpath "$1")
+python3 - "$runtime" <<'PY'
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+import sys
+import urllib.request
+
+runtime = Path(sys.argv[1])
+packages = runtime / 'packages'
+root = runtime / 'root'
+packages.mkdir(exist_ok=True)
+root.mkdir(exist_ok=True)
+installed = subprocess.check_output(['pacman', '-Q', 'qemu-common'], text=True).split()[1]
+requested = ['virglrenderer', 'qemu-hw-display-virtio-gpu-gl', 'qemu-hw-display-virtio-vga-gl', 'qemu-ui-egl-headless', 'qemu-ui-opengl']
+# Print requested packages even when they are installed on the host.
+lines = subprocess.check_output(['pacman', '-Sddp', '--print-format', '%n %v %l', *requested], text=True).splitlines()
+manifest = []
+for line in lines:
+    name, version, url = line.split(' ', 2)
+    if name not in requested:
+        raise SystemExit('Unexpected dependency: ' + name)
+    if name.startswith('qemu-') and version != installed:
+        raise SystemExit(f'{name} {version} differs from installed qemu-common {installed}; use matching packages.')
+    archive = packages / url.rsplit('/', 1)[1]
+    signature = archive.with_name(archive.name + '.sig')
+    for location, target in [(url, archive), (url + '.sig', signature)]:
+        if not target.exists():
+            temporary = target.with_name(target.name + '.partial')
+            urllib.request.urlretrieve(location, temporary)
+            temporary.replace(target)
+    subprocess.run(['pacman-key', '--verify', str(signature), str(archive)], check=True)
+    subprocess.run(['bsdtar', '-xf', str(archive), '-C', str(root)], check=True)
+    manifest.append({'name': name, 'version': version, 'url': url, 'sha256': hashlib.sha256(archive.read_bytes()).hexdigest()})
+
+modules = root / 'usr/lib/qemu'
+for name in ['hw-display-virtio-gpu.so', 'hw-display-virtio-vga.so']:
+    target = modules / name
+    if not target.exists():
+        target.symlink_to(Path('/usr/lib/qemu') / name)
+(runtime / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
+print('Graphics runtime:', root)
+print('Set MACOS_VM_QEMU_MODULE_DIR to', modules)
+print('Set MACOS_VM_LIBRARY_PATH to', root / 'usr/lib')
+PY

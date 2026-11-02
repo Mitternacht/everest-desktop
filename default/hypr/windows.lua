@@ -1,6 +1,10 @@
 -- See https://wiki.hypr.land/Configuring/Basics/Window-Rules/
 
-o.window(".*", { suppress_event = "maximize" })
+-- Floating desktop sessions let applications use their own maximize controls.
+-- This must be selected before defaults load: suppress_event rules accumulate.
+if _G.omarchy_macos_desktop ~= true then
+  o.window(".*", { suppress_event = "maximize" })
+end
 
 -- Fix some dragging issues with XWayland.
 o.window(

@@ -1,0 +1,7 @@
+__pycache__/
+gesture-probe/*.so
+packages/*/src/
+packages/*/pkg/
+packages/*/*.pkg.tar.*
+packages/*/*.tar.gz
+packages/*/*.tar.zst

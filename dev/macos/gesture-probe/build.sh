@@ -1,0 +1,17 @@
+#!/bin/bash
+set -euo pipefail
+
+source_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+output=${1:-$source_dir/macos-gesture-probe.so}
+
+if [[ $(pkg-config --modversion hyprland) != "0.56.2" ]]; then
+  printf 'Gesture probe requires Hyprland 0.56.2 development headers.\n' >&2
+  exit 1
+fi
+
+read -r -a compiler_flags <<<"$(pkg-config --cflags hyprland lua)"
+read -r -a linker_flags <<<"$(pkg-config --libs hyprland lua)"
+c++ -std=c++23 -O2 -fPIC -shared -fno-gnu-unique \
+  "${compiler_flags[@]}" "$source_dir/main.cpp" \
+  "${linker_flags[@]}" -o "$output"
+printf '%s\n' "$output"

@@ -37,6 +37,9 @@ Item {
   property string moveEdge: ""
   property real moveLength: 0
   property real moveThickness: 0
+  // The Everest glass appearance: a rounded frosted surface in place of the
+  // shelf, app-name tooltips and running dots.
+  readonly property bool glass: dockConfig.appearance === "glass"
 
   // The dock's order for the session, as desktop ids, set when the user moves
   // an app: a drag moves it, and keeping it in the dock puts it at the end. An

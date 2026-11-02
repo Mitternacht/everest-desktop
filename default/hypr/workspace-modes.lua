@@ -28,7 +28,8 @@ local OPEN_RULE = "omarchy-floating-open-"
 local LAST_WORKSPACE = 2147483647
 local TITLEBARS = "/usr/lib/omarchy-hyprland-titlebars/titlebars.so"
 local TITLEBAR_TAG = "omarchy-titlebar"
-local TITLEBAR_HEIGHT = 30
+-- The macOS desktop draws a taller titlebar, as on a Mac.
+local TITLEBAR_HEIGHT = _G.omarchy_macos_desktop == true and 32 or 30
 local CASCADE_STEP = 36
 local CASCADE_SLOTS = 4
 local IN_PLACE_INSET = 10
@@ -505,6 +506,7 @@ local function titlebars()
   local colors = theme_colors()
   local window = [[window = "address:%WINDOW%"]]
   local has_app_icon = hl.get_config("plugin.hyprbars.bar_app_icon") ~= nil
+  local macos = _G.omarchy_macos_desktop == true
 
   hl.config({
     plugin = {
@@ -514,24 +516,31 @@ local function titlebars()
         bar_height = TITLEBAR_HEIGHT,
         bar_color = colors.titlebar,
         col = { text = colors.foreground },
-        bar_text_font = "monospace",
+        bar_text_font = macos and "sans-serif" or "monospace",
         bar_text_size = 12,
         bar_text_weight = "normal",
-        bar_text_align = "left",
-        bar_title_enabled = not has_app_icon,
+        bar_text_align = macos and "center" or "left",
+        -- A Mac titlebar names the window in the middle, without an app icon.
+        bar_title_enabled = macos or not has_app_icon,
         -- During an upgrade the loaded plugin can predate this option.
-        bar_app_icon = has_app_icon or nil,
-        bar_buttons_alignment = "right",
+        bar_app_icon = (has_app_icon or nil) and not macos,
+        bar_buttons_alignment = macos and "left" or "right",
         bar_part_of_window = true,
         bar_precedence_over_border = true,
         bar_padding = 10,
         bar_button_padding = 8,
-        button_rounding = 0,
-        icon_on_hover = false,
+        button_rounding = macos and 6 or 0,
+        icon_on_hover = macos,
         on_double_click = "hyprctl dispatch 'hl.dsp.window.fullscreen({ mode = \"maximized\", action = \"toggle\", " .. window .. " })'",
       },
     },
   })
+
+  -- Traffic lights dim to grey in a window that isn't focused. Only plugin
+  -- builds that still have the option take it.
+  if macos and hl.get_config("plugin.hyprbars.inactive_button_color") ~= nil then
+    hl.config({ plugin = { hyprbars = { inactive_button_color = "rgba(9a9a9a80)" } } })
+  end
 
   hl.window_rule({ match = { class = ".*" }, tag = "+" .. TITLEBAR_TAG })
 
@@ -550,18 +559,31 @@ local function titlebars()
   -- icon is the text a plugin from before the shapes shows in its place. A
   -- button has no face of its own: one in the bar's color is a second layer of
   -- it, which shows as a box wherever the window isn't fully opaque.
-  for _, button in ipairs({
+  local buttons = {
     { icon = "×", shape = "close", action = "hyprctl dispatch 'hl.dsp.window.close({ " .. window .. " })'" },
     -- Tiling takes the titlebar away, so Super + T is the way back.
     { icon = "◫", shape = "tile", action = "omarchy-hyprland-window-tile %WINDOW%" },
     { icon = "□", shape = "maximize", action = "hyprctl dispatch 'hl.dsp.window.fullscreen({ mode = \"maximized\", action = \"toggle\", " .. window .. " })'" },
     -- Minimized windows wait in the dock, which brings them back.
     { icon = "−", shape = "minimize", action = "omarchy-hyprland-window-minimize %WINDOW%" },
-  }) do
+  }
+
+  if macos then
+    -- Left-aligned buttons are rendered in insertion order, as traffic lights
+    -- with a face of their own. Keep a double click on the titlebar for
+    -- maximize; the green button enters fullscreen.
+    buttons = {
+      { icon = "×", shape = "close", color = "rgb(ff5f57)", action = "hyprctl dispatch 'hl.dsp.window.close({ " .. window .. " })'" },
+      { icon = "−", shape = "minimize", color = "rgb(febc2e)", action = "omarchy-hyprland-window-minimize %WINDOW%" },
+      { icon = "+", shape = "maximize", color = "rgb(28c840)", action = "hyprctl dispatch 'hl.dsp.window.fullscreen({ mode = \"fullscreen\", action = \"toggle\", " .. window .. " })'" },
+    }
+  end
+
+  for _, button in ipairs(buttons) do
     hl.plugin.hyprbars.add_button({
-      bg_color = "rgba(00000000)",
-      fg_color = colors.foreground,
-      size = 20,
+      bg_color = button.color or "rgba(00000000)",
+      fg_color = macos and "rgba(000000aa)" or colors.foreground,
+      size = macos and 12 or 20,
       icon = button.icon,
       shape = button.shape,
       action = button.action,

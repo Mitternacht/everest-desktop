@@ -1,0 +1,88 @@
+#!/bin/bash
+
+# Opt in to the experimental desktop inside the isolated development VM.
+# The VM checkpoint is the system rollback; this also versions user configs.
+set -euo pipefail
+
+repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+if [[ $(systemd-detect-virt) != "kvm" && $(systemd-detect-virt) != "qemu" ]]; then
+  echo "guest-setup only runs in a QEMU/KVM guest. Use a separate test login for laptop validation." >&2
+  exit 1
+fi
+if (( EUID == 0 )); then
+  echo "Run guest-setup as the desktop user." >&2
+  exit 1
+fi
+if [[ ! -t 0 || ! -t 1 ]]; then
+  echo "guest-setup needs a guest terminal for sudo; use vm ssh -- -tt '<checkout>/dev/macos/guest-setup'." >&2
+  exit 1
+fi
+sudo -v
+version=$(pacman -Q hyprland | cut -d ' ' -f 2)
+expected_version=${MACOS_HYPRLAND_PKGVER:-0.56.2-4}
+if [[ $expected_version != "0.56.2-4" && $expected_version != "0.56.2-4.1" ]]; then
+  echo "Unsupported experimental compositor revision: $expected_version." >&2
+  exit 1
+fi
+if [[ $version != "$expected_version" ]]; then
+  echo "This profile expects Hyprland $expected_version; found $version." >&2
+  exit 1
+fi
+
+python3 - "$repo" <<'PY'
+import datetime
+import json
+import os
+from pathlib import Path
+import shutil
+import sys
+
+home = Path.home()
+state = Path(os.environ.get('XDG_STATE_HOME', home / '.local/state'))
+config = Path(os.environ.get('XDG_CONFIG_HOME', home / '.config'))
+backup = state / 'everest-desktop/backups' / datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%S.%fZ')
+backup.mkdir(parents=True)
+targets = [config / 'hypr/hyprland.lua', config / 'omarchy/shell.json', state / 'omarchy/workspace-layouts']
+manifest = []
+for index, target in enumerate(targets):
+    record = {'path': str(target), 'existed': target.exists(), 'backup': str(index)}
+    if target.is_dir():
+        shutil.copytree(target, backup / str(index))
+    elif target.exists():
+        shutil.copy2(target, backup / str(index))
+    manifest.append(record)
+(backup / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
+
+loader = targets[0]
+original = loader.read_text()
+begin, end = '-- BEGIN EVEREST DESKTOP', '-- END EVEREST DESKTOP'
+if begin in original:
+    raise SystemExit('Profile is already installed; backup captured, nothing changed.')
+shell = json.loads(targets[1].read_text())
+if not isinstance(shell, dict):
+    raise SystemExit('shell.json must contain an object; nothing changed.')
+for key in ['dock', 'bar', 'idle']:
+    if key in shell and not isinstance(shell[key], dict):
+        raise SystemExit('shell.json ' + key + ' must contain an object; nothing changed.')
+shell.setdefault('dock', {})['appearance'] = 'glass'
+shell['dock']['position'] = 'bottom'
+shell.setdefault('bar', {})['position'] = 'top'
+shell['bar']['background'] = 'glassy'
+# The isolated test machine must stay available while tests and builds run.
+shell.setdefault('idle', {}).update({'screensaver': 0, 'lock': 0})
+
+# Parse and validate every input before changing the first live configuration.
+loader.write_text(begin + '\nomarchy_macos_desktop = true\nomarchy_default_gestures = false\n' + end + '\n' + original + '\n' + begin + '\nrequire("default.hypr.macos-plugins")\nrequire("default.hypr.macos")\n' + end + '\n')
+targets[1].write_text(json.dumps(shell, indent=2) + '\n')
+layouts = targets[2]
+layouts.mkdir(parents=True, exist_ok=True)
+# On a fresh VM there are no saved workspace exceptions. Preserve and remove
+# any left by an earlier guest experiment so each test starts consistently.
+for file in layouts.glob('*.lua'):
+    file.unlink()
+(layouts / 'default.lua').write_text('o.workspace_mode({ default = "floating" })\n')
+print('User configuration backup:', backup)
+PY
+
+"$repo/bin/omarchy-dev-link" "$repo" --no-reboot
+echo "Profile staged. Reboot this VM to activate the source checkout consistently."
