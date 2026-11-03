@@ -55,7 +55,7 @@ if [[ -f $toolkit_profile && $(<"$toolkit_profile") == "enabled" ]]; then
       ;;
   esac
   python3 "$OMARCHY_PATH/default/gtk/everest-toolkit.py" "$toolkit_mode" || exit 1
-  set_if_changed font-name "Sans 10"
+  set_if_changed font-name "Adwaita Sans 10"
   gsettings set org.gnome.desktop.wm.preferences button-layout "close,minimize,maximize:"
   if [[ -f $THEME_DIR/icons.theme ]]; then
     icon_theme=$(<"$THEME_DIR/icons.theme")

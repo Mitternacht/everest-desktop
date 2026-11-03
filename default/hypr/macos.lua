@@ -16,8 +16,9 @@ end
 local paths = require("default.hypr.paths")
 local effects_enabled = hl.get_config("animations.enabled") ~= false
 
-hl.env("OMARCHY_UI_FONT", "sans-serif")
-hl.env("OMARCHY_MENU_FONT", "sans-serif")
+-- Adwaita Sans is the Inter-derived UI face Omarchy already installs.
+hl.env("OMARCHY_UI_FONT", "Adwaita Sans")
+hl.env("OMARCHY_MENU_FONT", "Adwaita Sans")
 if (os.getenv("OMARCHY_MACOS_PREFIX") or "") ~= "" then
   -- The compositor's launcher has already resolved its private native stack.
   -- Ordinary applications keep the system library search path.
@@ -45,8 +46,9 @@ hl.config({
     extend_border_grab_area = 6,
     gaps_workspaces = 0,
     col = {
-      active_border = "rgba(ffffff38)",
-      inactive_border = "rgba(00000030)",
+      -- Hairline edges: the shadow separates windows, the border only defines them.
+      active_border = "rgba(ffffff1c)",
+      inactive_border = "rgba(ffffff0a)",
     },
   },
   decoration = {
@@ -54,11 +56,11 @@ hl.config({
     rounding_power = 2,
     shadow = {
       enabled = effects_enabled,
-      range = 28,
+      range = 34,
       render_power = 3,
-      color = "rgba(00000055)",
-      color_inactive = "rgba(00000030)",
-      offset = { 0, 6 },
+      color = "rgba(00000088)",
+      color_inactive = "rgba(00000048)",
+      offset = { 0, 10 },
     },
     blur = {
       enabled = effects_enabled,
@@ -68,7 +70,15 @@ hl.config({
       contrast = 1,
       brightness = 1,
       vibrancy = 0.18,
+      new_optimizations = true,
+      popups = false,
     },
+  },
+  render = {
+    -- Lets the Intel iGPU keep 240Hz frame pacing when a frame runs long, and
+    -- hands fullscreen video and games straight to the display.
+    new_render_scheduling = true,
+    direct_scanout = 2,
   },
   gestures = {
     workspace_swipe_distance = 300,
@@ -161,7 +171,7 @@ if package.loaded["default.hypr.macos-plugins"] == true and hymission and hymiss
         overview_focus_follows_mouse = 0,
         selected_expand_scale = 1,
         hover_expand_scale = 1,
-        backdrop_color = "rgba(10142038)",
+        backdrop_color = "rgba(07080a52)",
         -- Hymission blurs its backdrop whatever decoration.blur.enabled says.
         backdrop_blur = effects_enabled and 1 or 0,
       },

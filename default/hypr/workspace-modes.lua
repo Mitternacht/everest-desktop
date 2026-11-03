@@ -530,7 +530,7 @@ local function titlebars()
         bar_height = TITLEBAR_HEIGHT,
         bar_color = colors.titlebar,
         col = { text = colors.foreground },
-        bar_text_font = macos and "sans-serif" or "monospace",
+        bar_text_font = macos and "Adwaita Sans" or "monospace",
         bar_text_size = macos and 13 or 12,
         bar_text_weight = "normal",
         bar_text_align = macos and "center" or "left",
