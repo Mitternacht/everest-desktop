@@ -2,7 +2,7 @@
 # Geometry stays fixed when font size changes; display scaling remains compositor-owned.
 [bar]
 background = "#121316"
-background-alpha = 0.58
+background-alpha = 0.0
 text = "#ECEDEF"
 active = "#FF8F70"
 scale-with-font = false
@@ -68,35 +68,35 @@ icon = 16
 icon-large = 20
 
 [popups]
-background = "#121316"
-background-alpha = 0.68
+background = "#0E0F13"
+background-alpha = 0.30
 text = "#ECEDEF"
 border = "#FFFFFF"
-border-alpha = 0.09
+border-alpha = 0.16
 border-width = 1
 
 [tooltip]
 background = "#121316"
-background-alpha = 0.90
+background-alpha = 0.62
 text = "#ECEDEF"
 border = "#FFFFFF"
 border-alpha = 0.10
 
 [notifications]
-background = "#121316"
-background-alpha = 0.68
+background = "#0E0F13"
+background-alpha = 0.30
 text = "#ECEDEF"
 border = "#FFFFFF"
-border-alpha = 0.09
+border-alpha = 0.16
 border-width = 1
 countdown = "#6CB6FF"
 
 [launcher]
-background = "#121316"
-background-alpha = 0.68
+background = "#0E0F13"
+background-alpha = 0.30
 text = "#ECEDEF"
 border = "#FFFFFF"
-border-alpha = 0.09
+border-alpha = 0.16
 scrim = "#000000"
 scrim-alpha = 0.16
 selected-background = "#FFFFFF"
@@ -106,11 +106,11 @@ selected-border = "#6CB6FF"
 selected-border-alpha = 0.0
 
 [menu]
-background = "#121316"
-background-alpha = 0.68
+background = "#0E0F13"
+background-alpha = 0.30
 text = "#ECEDEF"
 border = "#FFFFFF"
-border-alpha = 0.09
+border-alpha = 0.16
 scrim = "#000000"
 scrim-alpha = 0.16
 selected-background = "#FFFFFF"
@@ -153,10 +153,10 @@ unselected-border-alpha = 0.20
 
 # Liquid glass: native acrylic optics behind a low tint; GlassRim draws the snowline edge light.
 [glass]
-tint = "#141518"
+tint = "#0E0F13"
 highlight = "#FFFFFF"
-panel-alpha = 0.62
-dock-top-alpha = 0.50
-dock-bottom-alpha = 0.68
+panel-alpha = 0.22
+dock-top-alpha = 0.16
+dock-bottom-alpha = 0.26
 alpenglow = "#FF8F70"
 

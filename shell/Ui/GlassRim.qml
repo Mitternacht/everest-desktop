@@ -16,12 +16,12 @@ Item {
     anchors.fill: parent
     radius: root.radius
     gradient: Gradient {
-      GradientStop { position: 0; color: Util.alpha(root.highlight, 0.055) }
-      GradientStop { position: 0.32; color: "transparent" }
-      GradientStop { position: 1; color: Qt.rgba(0, 0, 0, 0.05) }
+      GradientStop { position: 0; color: Util.alpha(root.highlight, 0.07) }
+      GradientStop { position: 0.28; color: "transparent" }
+      GradientStop { position: 1; color: Util.alpha(root.highlight, 0.025) }
     }
     border.width: 1
-    border.color: Util.alpha(root.highlight, 0.085)
+    border.color: Util.alpha(root.highlight, 0.16)
   }
 
   Rectangle {
@@ -30,7 +30,7 @@ Item {
     radius: Math.max(0, root.radius - 1)
     color: "transparent"
     border.width: 1
-    border.color: Util.alpha(root.highlight, 0.025)
+    border.color: Util.alpha(root.highlight, 0.05)
   }
 
   Rectangle {
@@ -41,8 +41,8 @@ Item {
     gradient: Gradient {
       orientation: Gradient.Horizontal
       GradientStop { position: 0; color: "transparent" }
-      GradientStop { position: 0.34; color: Util.alpha(root.highlight, 0.34) }
-      GradientStop { position: 0.72; color: Util.alpha(root.alpenglow, 0.20) }
+      GradientStop { position: 0.3; color: Util.alpha(root.highlight, 0.55) }
+      GradientStop { position: 0.74; color: Util.alpha(root.alpenglow, 0.28) }
       GradientStop { position: 1; color: "transparent" }
     }
   }

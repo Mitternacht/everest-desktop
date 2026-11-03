@@ -28,7 +28,7 @@
     "slotSize": 64,
     "padding": 8,
     "margin": 12,
-    "radius": 20,
+    "radius": 26,
     "showApps": false,
     "pinned": ["org.gnome.Nautilus", "chromium", "foot", "omacalc", "omawrite"]
   },

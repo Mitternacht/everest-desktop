@@ -200,7 +200,7 @@ Item {
       anchors.centerIn: parent
       width: Math.min(panel.width - Style.space(64), Math.max(Style.space(176), list.contentWidth + Style.space(32)))
       height: Style.space(156)
-      radius: Math.max(Style.space(12), Style.cornerRadius)
+      radius: Style.space(24)
       color: Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), root.opticalMaterial ? Commons.Color.pickAlpha("glass.panel-alpha", 0.86) : 0.94)
       borderSpec: Border.surfaceSpec("menu", "border", Commons.Color.menu.border, Math.max(1, Style.space(1)))
 

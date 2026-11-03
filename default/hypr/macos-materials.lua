@@ -14,18 +14,23 @@ hl.config({
   decoration = {
     blur = {
       enabled = hl.get_config("animations.enabled") ~= false,
+      -- Liquid glass: a frosted body that lets colour through, a thin lensing
+      -- edge that bends what is behind it, and the shader's rim light and
+      -- fresnel on that edge. The shell adds only a light tint for legibility.
       variant = "acrylic",
-      size = 5,
-      passes = 2,
-      noise = 0.008,
-      contrast = 1,
+      size = 9,
+      passes = 3,
+      noise = 0.01,
+      contrast = 0.95,
       brightness = 1,
+      vibrancy = 0.45,
+      vibrancy_darkness = 0.2,
       acrylic = {
         refraction = 22,
-        bulb = 20,
-        clarity = 0.04,
-        aberration = 0.014,
-        tint = "rgba(ffffff08)",
+        bulb = 18,
+        clarity = 0,
+        aberration = 0.03,
+        tint = "rgba(0c0d1259)",
       },
     },
   },
