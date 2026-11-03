@@ -243,7 +243,7 @@ Panel {
     contentWidth: panel.fittedContentWidth(Style.space(360))
     contentHeight: panel.fittedContentHeight(panel.loadedContentHeight)
     cardBackground: Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), root.opticalMaterial ? Commons.Color.pickAlpha("glass.panel-alpha", 0.86) : 0.92)
-    cardRadius: Style.space(20)
+    cardRadius: Style.space(26)
     materialRim: root.opticalMaterial
     borderSpec: Border.flat(Util.alpha(Commons.Color.foreground, 0.09), 1)
     padding: Style.space(18)
