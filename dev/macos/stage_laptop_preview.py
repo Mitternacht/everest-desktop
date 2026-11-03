@@ -374,7 +374,7 @@ def stage(args):
     seed_profile(private, fork_copy, prefix, values, args.materials)
     required_assets = ("usr/share/icons/Everest/index.theme", "usr/share/icons/Everest/icon-theme.cache",
                        "usr/share/themes/Everest-Light/gtk-4.0/gtk.css", "usr/share/themes/Everest-Dark/gtk-4.0/gtk.css",
-                       "source/omarchy/themes/everest-dark/backgrounds/00-nocturne.png")
+                       "source/omarchy/themes/everest-dark/backgrounds/00-alpenglow.png")
     for relative in required_assets:
       if not (private / relative).is_file():
         raise RuntimeError("private appearance asset is missing: " + relative)
@@ -403,7 +403,7 @@ def stage(args):
     manifest = {"format": 1, "bundle_id": uuid.uuid4().hex, "created_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
                 "prefix": prefix, "test_user": args.user, "daily_uid": os.getuid(), "materials_opt_in": args.materials,
                 "appearance": {"theme": "everest-dark", "gtk_theme": "Everest-Dark", "icon_theme": "Everest",
-                               "wallpaper": "source/omarchy/themes/everest-dark/backgrounds/00-nocturne.png",
+                               "wallpaper": "source/omarchy/themes/everest-dark/backgrounds/00-alpenglow.png",
                                "required_assets": list(required_assets), "system_icon_inheritance": inherited_icons},
                 "source_commit": command(["git", "-C", fork, "rev-parse", "HEAD"]), "source_tree_sha256": source_digest(fork_copy),
                 "source_dirty": bool(source_changes), "source_changes": source_changes,

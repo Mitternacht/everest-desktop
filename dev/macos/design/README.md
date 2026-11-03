@@ -12,7 +12,7 @@ The critical second review is material legibility. A thin transparent rectangle 
 
 ## Source assets and palette
 
-`themes/everest-dark/backgrounds/00-nocturne.png` is the original generated mountain wallpaper, also used by the daylight companion. It is a generated cinematic landscape, not a documentary photograph. Its native size is 1672×941; it is not labelled as native4K. The exact prompt, tool mode, original generation path, image hash and provenance are saved in `assets/nocturne.prompt.txt` and `assets/nocturne.json`. The old ribbon images are no longer in the active theme background selectors.
+`themes/everest-dark/backgrounds/00-alpenglow.png` is the dark theme's default: layered night ridgelines with an alpenglow rim, drawn as SVG by `render-alpenglow-wallpaper.py` (fixed seed, native 2560×1440) and rastered with grain so the gradients do not band. `themes/everest-dark/backgrounds/00-nocturne.png` is the original generated mountain wallpaper, also used by the daylight companion. It is a generated cinematic landscape, not a documentary photograph. Its native size is 1672×941; it is not labelled as native4K. The exact prompt, tool mode, original generation path, image hash and provenance are saved in `assets/nocturne.prompt.txt` and `assets/nocturne.json`. The old ribbon images are no longer in the active theme background selectors.
 
 Color analysis of the actual wallpaper found deep blue-black/slate families around `#081818`, `#081828`, `#182838`, `#283848`, `#384858`, and `#485868`. Shell surfaces shift those blue shadows toward neutral graphite so blue belongs to the landscape and interaction, rather than tinting every control. Snow/ice inform the foreground and highlight, and the small sunlit ridge informs the restrained warm accent.
 
