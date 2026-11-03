@@ -555,8 +555,10 @@ PanelWindow {
       radius: window.surfaceRadius
       borderSpec: Border.flat(Util.alpha(Commons.Color.foreground, 0.10), 1)
       gradient: Gradient {
-        GradientStop { position: 0; color: Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), window.opticalMaterial ? Commons.Color.pickAlpha("glass.dock-top-alpha", 0.64) : window.materialConfigured ? 0.94 : 0.76) }
-        GradientStop { position: 1; color: Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), window.opticalMaterial ? Commons.Color.pickAlpha("glass.dock-bottom-alpha", 0.84) : window.materialConfigured ? 0.94 : 0.58) }
+        // Over native glass the Dock is a light frost, so it reads as glass
+        // rather than a dark hole on a dark wallpaper.
+        GradientStop { position: 0; color: window.opticalMaterial ? Util.alpha(Commons.Color.pick("glass.highlight", Commons.Color.foreground), Commons.Color.pickAlpha("glass.dock-top-alpha", 0.1)) : Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), window.materialConfigured ? 0.94 : 0.76) }
+        GradientStop { position: 1; color: window.opticalMaterial ? Util.alpha(Commons.Color.pick("glass.highlight", Commons.Color.foreground), Commons.Color.pickAlpha("glass.dock-bottom-alpha", 0.05)) : Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), window.materialConfigured ? 0.94 : 0.58) }
       }
 
       Rectangle {
