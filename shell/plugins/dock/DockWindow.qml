@@ -317,7 +317,7 @@ PanelWindow {
       anchors.fill: parent
       visible: window.glass
       radius: window.surfaceRadius
-      borderSpec: Border.flat(Util.alpha(Commons.Color.foreground, 0.22), 1)
+      borderSpec: Border.flat(Util.alpha(Commons.Color.foreground, 0.10), 1)
       gradient: Gradient {
         GradientStop { position: 0; color: Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), window.opticalMaterial ? Commons.Color.pickAlpha("glass.dock-top-alpha", 0.64) : window.materialConfigured ? 0.94 : 0.76) }
         GradientStop { position: 1; color: Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), window.opticalMaterial ? Commons.Color.pickAlpha("glass.dock-bottom-alpha", 0.84) : window.materialConfigured ? 0.94 : 0.58) }
@@ -329,7 +329,7 @@ PanelWindow {
         radius: Math.max(0, parent.radius - 1)
         color: "transparent"
         border.width: 1
-        border.color: Util.alpha(Commons.Color.foreground, 0.08)
+        border.color: Util.alpha(Commons.Color.foreground, 0.03)
       }
 
       Loader { anchors.fill: parent; active: window.opticalMaterial; sourceComponent: GlassRim { radius: window.surfaceRadius } }
@@ -599,8 +599,8 @@ PanelWindow {
       y: window.vertical
         ? (appSlot.height - height) / 2 + appSlot.displayedShift
         : (window.position === "top" ? Style.space(3) : appSlot.height - height - Style.space(3))
-      color: appSlot.active ? Commons.Color.accent : Commons.Color.foreground
-      opacity: appSlot.active ? 1 : 0.7
+      color: appSlot.active ? Commons.Color.pick("glass.alpenglow", Commons.Color.accent) : Commons.Color.foreground
+      opacity: appSlot.active ? 1 : 0.55
     }
 
     // With animations off it holds still rather than spinning through

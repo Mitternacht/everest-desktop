@@ -3,9 +3,21 @@ if _G.omarchy_macos_desktop ~= true then
   return
 end
 
--- The reserved strip has only wallpaper behind it. A quiet tinted surface
--- keeps status legible without an ornamental full-width optical lens.
+-- The reserved strip has only wallpaper behind it. A low tint over it reads as
+-- glass at no cost; a full-width acrylic lens bends light along the bar's
+-- edges into a bright band.
 hl.layer_rule({ name = "everest-quiet-bar", match = { namespace = "^omarchy-bar$" }, blur = false, no_anim = true })
+
+hl.layer_rule({ name = "everest-osd-material", match = { namespace = "^omarchy-osd$" }, blur = true, ignore_alpha = 0.2, no_anim = true })
+
+-- Toasts own their slide in QML; the compositor only supplies the glass.
+hl.layer_rule({
+  name = "everest-notification-material",
+  match = { namespace = "^omarchy-notifications$" },
+  blur = true,
+  ignore_alpha = 0.2,
+  no_anim = true,
+})
 
 hl.layer_rule({
   name = "everest-control-center-material",
