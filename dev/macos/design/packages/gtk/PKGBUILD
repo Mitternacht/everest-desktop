@@ -1,7 +1,7 @@
 # Compile the reviewed GTK leaf directly. Do not run upstream install/tweaks scripts.
 pkgname=everest-gtk-theme
 pkgver=20261102
-pkgrel=3
+pkgrel=4
 pkgdesc='Everest alpine graphite GTK3/GTK4 application chrome using the MacTahoe GTK engine'
 arch=('any')
 url='https://github.com/vinceliuice/MacTahoe-gtk-theme'
@@ -12,7 +12,7 @@ _commit=1e45e19f510edb8cde18fa84d6cd5319f60b086b
 source=("MacTahoe-gtk-theme-$_commit.tar.gz::https://github.com/vinceliuice/MacTahoe-gtk-theme/archive/$_commit.tar.gz"
         'everest-tokens.py')
 sha256sums=('8cc38bb4e19a9dcf6246f43e1210c949c691e00f692ff162a1cff743e409f589'
-            '92aa2c13b6b8bd5456a7b7090feea62f73aff8edb4a8f1dd999a50a3fd98d05f')
+            '33a71ac7561dbcf87cc73f90ce1dd4bb08eb8b9afe4bdf51e6c2c2f094c56308')
 
 prepare() {
   cd "MacTahoe-gtk-theme-$_commit"
