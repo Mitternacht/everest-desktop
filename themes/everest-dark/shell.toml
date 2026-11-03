@@ -1,40 +1,40 @@
-# Everest: neutral content, restrained blue interaction, native frosted shell chrome.
+# Everest Summit: near-black glass chrome, hairline edges, glacier focus, alpenglow kept for brand moments.
 # Geometry stays fixed when font size changes; display scaling remains compositor-owned.
 [bar]
-background = "#14191F"
-background-alpha = 0.88
-text = "#E8EDF1"
-active = "#D8837D"
+background = "#121316"
+background-alpha = 0.58
+text = "#ECEDEF"
+active = "#FF8F70"
 scale-with-font = false
 size-horizontal = 28
 size-vertical = 32
 
 [hyprland]
-active-border = "#F7FAFC"
-active-border-foreground = "#E8EDF1"
+active-border = "#FFFFFF"
+active-border-foreground = "#ECEDEF"
 
 [controls]
-normal-color = "#E8EDF1"
-normal-fill-alpha = 0.045
-normal-border = "#F7FAFC"
+normal-color = "#ECEDEF"
+normal-fill-alpha = 0.05
+normal-border = "#FFFFFF"
 normal-border-width = 0
-normal-border-alpha = 0.10
-hover-cursor-color = "#E8EDF1"
-hover-cursor-fill-alpha = 0.08
-hover-cursor-border = "#F7FAFC"
+normal-border-alpha = 0.08
+hover-cursor-color = "#ECEDEF"
+hover-cursor-fill-alpha = 0.09
+hover-cursor-border = "#FFFFFF"
 hover-cursor-border-width = 0
 hover-cursor-border-alpha = 0.10
-focus-color = "#A8CEDF"
+focus-color = "#6CB6FF"
 focus-fill-alpha = 0.10
-focus-border = "#A8CEDF"
+focus-border = "#6CB6FF"
 focus-border-width = 2
-focus-border-alpha = 0.75
-selected-color = "#A8CEDF"
-selected-fill-alpha = 0.16
-selected-border = "#A8CEDF"
+focus-border-alpha = 0.55
+selected-color = "#6CB6FF"
+selected-fill-alpha = 0.18
+selected-border = "#6CB6FF"
 selected-border-width = 0
 selected-border-alpha = 0.0
-pressed-fill-alpha = 0.20
+pressed-fill-alpha = 0.14
 selection-fill-alpha = 0.24
 
 [spacing]
@@ -68,93 +68,95 @@ icon = 16
 icon-large = 20
 
 [popups]
-background = "#14191F"
-background-alpha = 0.86
-text = "#E8EDF1"
-border = "#F7FAFC"
-border-alpha = 0.16
+background = "#121316"
+background-alpha = 0.68
+text = "#ECEDEF"
+border = "#FFFFFF"
+border-alpha = 0.09
 border-width = 1
 
 [tooltip]
-background = "#14191F"
-background-alpha = 0.96
-text = "#E8EDF1"
-border = "#F7FAFC"
-border-alpha = 0.12
+background = "#121316"
+background-alpha = 0.90
+text = "#ECEDEF"
+border = "#FFFFFF"
+border-alpha = 0.10
 
 [notifications]
-background = "#14191F"
-background-alpha = 0.86
-text = "#E8EDF1"
-border = "#F7FAFC"
-border-alpha = 0.16
+background = "#121316"
+background-alpha = 0.68
+text = "#ECEDEF"
+border = "#FFFFFF"
+border-alpha = 0.09
 border-width = 1
-countdown = "#A8CEDF"
+countdown = "#6CB6FF"
 
 [launcher]
-background = "#14191F"
-background-alpha = 0.86
-text = "#E8EDF1"
-border = "#F7FAFC"
-border-alpha = 0.14
-scrim = "#040A14"
+background = "#121316"
+background-alpha = 0.68
+text = "#ECEDEF"
+border = "#FFFFFF"
+border-alpha = 0.09
+scrim = "#000000"
 scrim-alpha = 0.16
-selected-background = "#A8CEDF"
-selected-background-alpha = 0.14
-selected-text = "#E8EDF1"
-selected-border = "#A8CEDF"
+selected-background = "#FFFFFF"
+selected-background-alpha = 0.09
+selected-text = "#ECEDEF"
+selected-border = "#6CB6FF"
 selected-border-alpha = 0.0
 
 [menu]
-background = "#14191F"
-background-alpha = 0.86
-text = "#E8EDF1"
-border = "#F7FAFC"
-border-alpha = 0.14
-scrim = "#040A14"
+background = "#121316"
+background-alpha = 0.68
+text = "#ECEDEF"
+border = "#FFFFFF"
+border-alpha = 0.09
+scrim = "#000000"
 scrim-alpha = 0.16
-selected-background = "#A8CEDF"
-selected-background-alpha = 0.14
-selected-text = "#E8EDF1"
-selected-border = "#A8CEDF"
+selected-background = "#FFFFFF"
+selected-background-alpha = 0.09
+selected-text = "#ECEDEF"
+selected-border = "#6CB6FF"
 selected-border-alpha = 0.0
 
 [polkit]
-background = "#14191F"
+background = "#121316"
 background-alpha = 0.96
-text = "#E8EDF1"
-text-error = "#D8837D"
-border = "#F7FAFC"
-border-error = "#D8837D"
-border-alpha = 0.16
-scrim = "#040A14"
-scrim-alpha = 0.30
-accent = "#A8CEDF"
+text = "#ECEDEF"
+text-error = "#FF6B6B"
+border = "#FFFFFF"
+border-error = "#FF6B6B"
+border-alpha = 0.10
+scrim = "#000000"
+scrim-alpha = 0.40
+accent = "#6CB6FF"
 
 [lock]
-background = "#14191F"
-background-alpha = 0.92
-text = "#E8EDF1"
-placeholder = "#99A6B1"
-text-error = "#D8837D"
-border = "#F7FAFC"
-border-active = "#A8CEDF"
-border-error = "#D8837D"
-border-alpha = 0.40
-selection = "#A8CEDF"
-selection-alpha = 0.25
+background = "#121316"
+background-alpha = 0.72
+text = "#ECEDEF"
+placeholder = "#8E9096"
+text-error = "#FF6B6B"
+border = "#FFFFFF"
+border-active = "#6CB6FF"
+border-error = "#FF6B6B"
+border-alpha = 0.14
+selection = "#6CB6FF"
+selection-alpha = 0.22
 
 [image-picker]
-text = "#E8EDF1"
-selected-border = "#A8CEDF"
+text = "#ECEDEF"
+selected-border = "#6CB6FF"
 selected-border-alpha = 1.0
-unselected-border = "#E8EDF1"
+unselected-border = "#ECEDEF"
 unselected-border-alpha = 0.20
 
-# Native liquid material optics; finite static edge treatment owns the shine.
+# Liquid glass: native acrylic optics behind a low tint; GlassRim draws the snowline edge light.
 [glass]
-tint = "#151A21"
-highlight = "#D9EBF3"
-panel-alpha = 0.78
-dock-top-alpha = 0.64
-dock-bottom-alpha = 0.84
+tint = "#141518"
+highlight = "#FFFFFF"
+panel-alpha = 0.62
+dock-top-alpha = 0.50
+dock-bottom-alpha = 0.68
+alpenglow = "#FF8F70"
+
