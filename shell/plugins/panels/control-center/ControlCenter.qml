@@ -246,7 +246,7 @@ Panel {
     cardRadius: Style.space(26)
     materialRim: root.opticalMaterial
     borderSpec: Border.flat(Util.alpha(Commons.Color.foreground, 0.09), 1)
-    padding: Style.space(18)
+    padding: Style.space(14)
     WlrLayershell.namespace: "everest-control-center"
 
     content: PanelKeyCatcher {
@@ -387,47 +387,85 @@ Panel {
 
         BorderSurface {
           width: parent.width
-          height: powerColumn.implicitHeight + Style.space(24)
-          radius: Style.space(12)
-          color: "transparent"
-          borderSpec: Border.flat(Util.alpha(Commons.Color.accent, root.cursorActive && root.cursorIndex === 7 ? 0.8 : 0), root.cursorActive && root.cursorIndex === 7 ? 1 : 0)
+          height: powerColumn.implicitHeight + Style.space(28)
+          radius: Style.space(18)
+          color: Util.alpha(Commons.Color.foreground, 0.065)
+          borderSpec: Border.flat(root.cursorActive && root.cursorIndex === 7 ? Util.alpha(Commons.Color.accent, 0.8) : Util.alpha(Commons.Color.foreground, 0.08), 1)
 
           Column {
             id: powerColumn
             anchors.fill: parent
-            anchors.margins: Style.space(12)
-            spacing: Style.space(8)
+            anchors.margins: Style.space(14)
+            spacing: Style.space(10)
 
             Text {
               textFormat: Text.PlainText
               text: Commons.I18n.t("power.powerProfile")
               color: Commons.Color.foreground
-              opacity: 0.65
               font.family: Style.font.family
-              font.pixelSize: Style.font.caption
+              font.pixelSize: Style.font.bodySmall
+              font.weight: Font.DemiBold
+            }
+
+            // A segmented capsule: the active profile is a raised pill.
+            Rectangle {
+              width: parent.width
+              height: Style.space(30)
+              radius: height / 2
+              color: Util.alpha(Commons.Color.foreground, 0.08)
+              visible: root.profiles.length > 0
+
+              Row {
+                anchors.fill: parent
+                anchors.margins: Style.space(2)
+                Repeater {
+                  model: root.profiles
+                  delegate: Rectangle {
+                    id: segment
+                    required property string modelData
+                    required property int index
+                    readonly property bool selected: root.activeProfile === modelData
+                    readonly property bool cursor: root.cursorActive && root.cursorIndex === 7 && root.profileIndex === index
+                    width: parent.width / Math.max(1, root.profiles.length)
+                    height: parent.height
+                    radius: height / 2
+                    color: selected ? Util.alpha("#FFFFFF", 0.18) : segmentMouse.containsMouse ? Util.alpha("#FFFFFF", 0.06) : "transparent"
+                    border.width: cursor || selected ? 1 : 0
+                    border.color: cursor ? Util.alpha(Commons.Color.accent, 0.8) : Util.alpha("#FFFFFF", 0.14)
+
+                    Behavior on color {
+                      ColorAnimation { duration: Style.duration(160); easing.type: Easing.OutCubic }
+                    }
+
+                    Text {
+                      anchors.centerIn: parent
+                      textFormat: Text.PlainText
+                      text: PowerModel.profileLabel(segment.modelData, Commons.I18n.t)
+                      color: Commons.Color.foreground
+                      opacity: segment.selected ? 1 : 0.7
+                      font.family: Style.font.family
+                      font.pixelSize: Style.font.bodySmall
+                      font.weight: segment.selected ? Font.DemiBold : Font.Normal
+                    }
+
+                    MouseArea {
+                      id: segmentMouse
+                      anchors.fill: parent
+                      hoverEnabled: true
+                      enabled: !profileWrite.running
+                      cursorShape: Qt.PointingHandCursor
+                      onEntered: { root.pointAt(7); root.profileIndex = segment.index }
+                      onClicked: root.setProfile(segment.modelData)
+                    }
+                  }
+                }
+              }
             }
 
             Row {
               width: parent.width
-              spacing: Style.space(5)
-              Repeater {
-                model: root.profiles
-                delegate: Button {
-                  required property string modelData
-                  required property int index
-                  width: (parent.width - parent.spacing * Math.max(0, root.profiles.length - 1)) / Math.max(1, root.profiles.length)
-                  text: PowerModel.profileLabel(modelData, Commons.I18n.t)
-                  fontSize: Style.font.bodySmall
-                  active: root.activeProfile === modelData
-                  hasCursor: root.cursorActive && root.cursorIndex === 7 && root.profileIndex === index
-                  radius: Style.space(8)
-                  enabled: !profileWrite.running
-                  onHovered: function(hovered) { if (hovered) { root.pointAt(7); root.profileIndex = index } }
-                  onClicked: root.setProfile(modelData)
-                }
-              }
+              visible: root.profiles.length === 0
               Text {
-                visible: root.profiles.length === 0
                 text: Commons.I18n.t("common.unavailable")
                 color: Commons.Color.foreground
                 opacity: 0.5
@@ -442,7 +480,7 @@ Panel {
           width: parent.width
           text: Commons.I18n.t("controlCenter.notificationHistory")
           iconText: "󰂚"
-          radius: Style.space(10)
+          radius: Style.space(18)
           enabled: !!root.notificationService
           hasCursor: root.cursorActive && root.cursorIndex === 8
           onHovered: function(hovered) { if (hovered) root.pointAt(8) }

@@ -156,7 +156,10 @@ unselected-border-alpha = 0.20
 tint = "#0E0F13"
 highlight = "#FFFFFF"
 panel-alpha = 0.22
-dock-top-alpha = 0.16
-dock-bottom-alpha = 0.26
+# The Dock's frost: white over native glass.
+dock-top-alpha = 0.11
+dock-bottom-alpha = 0.06
 alpenglow = "#FF8F70"
+# Fill for controls that are on: deep enough for a white glyph.
+active = "#2F80ED"
 
