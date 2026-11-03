@@ -11,7 +11,7 @@ export XKB_CONFIG_EXTRA_PATH="$OMARCHY_MACOS_PREFIX/etc/xkb"
 export HYPRLAND_NO_RT=1
 export TERMINAL=xdg-terminal-exec
 export EDITOR="omarchy-launch-editor --inline"
-export OMARCHY_UI_FONT=sans-serif
-export OMARCHY_MENU_FONT=sans-serif
+export OMARCHY_UI_FONT="Adwaita Sans"
+export OMARCHY_MENU_FONT="Adwaita Sans"
 # Private libraries belong only to native ELF invocations, never this environment.
 unset LD_LIBRARY_PATH
