@@ -54,6 +54,37 @@ Item {
   function ping() { return "ok" }
 
   property string fontFamily: Style.font.menuFamily
+
+  // A key chip for the command footer: a raised key with a lit top edge.
+  component Keycap: Rectangle {
+    property alias label: keyLabel.text
+    property string family
+    implicitWidth: Math.max(implicitHeight, keyLabel.implicitWidth + Style.space(10))
+    implicitHeight: Style.space(20)
+    radius: Style.space(5)
+    color: Util.alpha(Commons.Color.foreground, 0.07)
+    border.width: 1
+    border.color: Util.alpha(Commons.Color.foreground, 0.1)
+
+    Rectangle {
+      x: parent.radius
+      y: 1
+      width: Math.max(0, parent.width - parent.radius * 2)
+      height: 1
+      color: Util.alpha(Commons.Color.foreground, 0.14)
+    }
+
+    Text {
+      id: keyLabel
+      anchors.centerIn: parent
+      textFormat: Text.PlainText
+      color: Commons.Color.foreground
+      opacity: 0.82
+      font.family: parent.family
+      font.pixelSize: Style.font.caption
+      font.weight: Font.Medium
+    }
+  }
   // JSONC menu definitions. The shell parses both at startup and merges
   // the user file on top of the defaults, so the keybind → IPC → visible
   // path doesn't have to shell out to bash + jq on every open.
@@ -2005,23 +2036,50 @@ Item {
             anchors.top: parent.top
             width: parent.width
             height: 1
-            color: Util.alpha(Commons.Color.foreground, 0.1)
+            color: Util.alpha(Commons.Color.foreground, 0.07)
           }
-          Text {
+          Row {
             anchors.left: parent.left
             anchors.bottom: parent.bottom
-            text: Commons.I18n.t("menu.navigateHint")
-            color: Commons.Color.muted
-            font.family: root.fontFamily
-            font.pixelSize: Style.font.caption
+            spacing: Style.space(4)
+            Keycap { label: "↑"; family: root.fontFamily }
+            Keycap { label: "↓"; family: root.fontFamily }
+            Text {
+              anchors.verticalCenter: parent.verticalCenter
+              leftPadding: Style.space(4)
+              text: Commons.I18n.t("menu.navigateLabel")
+              color: Commons.Color.muted
+              font.family: root.fontFamily
+              font.pixelSize: Style.font.caption
+            }
           }
-          Text {
+          Row {
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            text: Commons.I18n.t("menu.openCloseHint")
-            color: Commons.Color.muted
-            font.family: root.fontFamily
-            font.pixelSize: Style.font.caption
+            spacing: Style.space(6)
+            Text {
+              anchors.verticalCenter: parent.verticalCenter
+              text: Commons.I18n.t("menu.openLabel")
+              color: Commons.Color.foreground
+              font.family: root.fontFamily
+              font.pixelSize: Style.font.caption
+              font.weight: Font.Medium
+            }
+            Keycap { label: "↵"; family: root.fontFamily }
+            Rectangle {
+              anchors.verticalCenter: parent.verticalCenter
+              width: 1
+              height: Style.space(14)
+              color: Util.alpha(Commons.Color.foreground, 0.12)
+            }
+            Text {
+              anchors.verticalCenter: parent.verticalCenter
+              text: Commons.I18n.t("menu.closeLabel")
+              color: Commons.Color.muted
+              font.family: root.fontFamily
+              font.pixelSize: Style.font.caption
+            }
+            Keycap { label: "esc"; family: root.fontFamily }
           }
         }
       }
