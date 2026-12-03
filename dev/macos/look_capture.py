@@ -311,10 +311,10 @@ def label(path, text):
 
 def montage(images, columns, destination):
   destination.parent.mkdir(parents=True, exist_ok=True)
-  command = ["magick", "montage", "-font", "Adwaita-Sans", "-pointsize", "22", "-background", "#202024", "-fill", "#ffffff"]
+  command = ["magick", "montage", "-depth", "8", "-font", "Adwaita-Sans", "-pointsize", "22", "-background", "#202024", "-fill", "#ffffff"]
   for path, text in images:
     command += label(path, text)
-  command += ["-tile", f"{columns}x", "-geometry", "960x540+8+8", str(destination)]
+  command += ["-tile", f"{columns}x", "-geometry", "960x540+8+8", f"PNG24:{destination}"]
   run(command, check=True)
 
 
