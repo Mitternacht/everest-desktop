@@ -21,4 +21,8 @@ Floating mode must be applied through `o.workspace_mode` and recorded in the usu
 
 Validate in the development VM with a pinned application closed, one and two running windows, a minimized window, application focus switching, hover labels, drag ordering, auto-hide, fullscreen, fractional display scaling and reduced motion. Test all four dock edges if changing its geometry.
 
+The glass Dock ends with a divider, a Downloads stack and the Trash; `dock.downloads` and `dock.trash` turn either on or off by name. Both folders (`~/Downloads` and `$XDG_DATA_HOME/Trash/files`) are followed by directory watches. Clicking Downloads shows the newest twelve files in a glass grid; clicking the Trash opens it in Files; its right-click menu empties it after asking; files dropped on it move to the trash with `gio trash`. Right-clicking the divider opens the Dock's settings, including Magnification (`omarchy dock magnification on|off`, stored as `dock.magnification`; `dock.magnifiedSize` sets the largest icon).
+
+App icons carry a red count of unread notifications: cards on screen and ones that timed out or were silenced, until their app is in front. A notification is matched to an app by its desktop entry, its name, or for a web app its site.
+
 With the matching experimental Hyprland material package, `materials.layerGeometry: true` enables native material geometry for the glass body. The ordinary Dock appearance and compositor remain unchanged unless that flag and matching package are explicitly selected.

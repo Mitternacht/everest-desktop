@@ -35,6 +35,15 @@ hl.layer_rule({
   no_anim = true,
 })
 
+-- The Downloads stack, the Trash's menu and its question: they fade in QML.
+hl.layer_rule({
+  name = "everest-dock-popup-material",
+  match = { namespace = "^everest-dock-popup$" },
+  blur = true,
+  ignore_alpha = 0.2,
+  no_anim = true,
+})
+
 hl.layer_rule({
   name = "everest-command-material",
   match = { namespace = "^omarchy-menu$" },

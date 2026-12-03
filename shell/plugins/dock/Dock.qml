@@ -4,6 +4,7 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import qs.Commons
 import "DockModel.js" as DockModel
+import "DockExtrasModel.js" as Extras
 
 // An app dock: pinned apps, running apps, and a grid of every app. A floating
 // workspace has no tiles to hand the apps out, so the dock is a place to find
@@ -40,6 +41,57 @@ Item {
   // The Everest glass appearance: a rounded frosted surface in place of the
   // shelf, app-name tooltips and running dots.
   readonly property bool glass: dockConfig.appearance === "glass"
+
+  readonly property bool magnification: dockConfig.magnification === true
+  // The Trash and the Downloads stack at the end of the dock.
+  readonly property bool showTrash: Extras.showsFolder(dockConfig, "trash", glass)
+  readonly property bool showDownloads: Extras.showsFolder(dockConfig, "downloads", glass)
+  property alias folders: folders
+
+  DockFolders {
+    id: folders
+    enabled: root.visibility !== "off" && (root.showTrash || root.showDownloads)
+  }
+
+  function themedIcon(names) {
+    if (root.appLibrary) return root.appLibrary.iconSource(names)
+    for (var i = 0; i < names.length; i++) {
+      var themed = Quickshell.iconPath(names[i], true)
+      if (themed.length > 0) return themed
+    }
+    return ""
+  }
+
+  // Unread notifications, counted on the icons of the apps they came from.
+  readonly property var notifications: shell && typeof shell.firstPartyServiceFor === "function" ? shell.firstPartyServiceFor("omarchy.notifications") : null
+  readonly property var unread: notifications && notifications.unread ? notifications.unread : []
+  readonly property var badges: {
+    if (root.unread.length === 0) return ({})
+    return Extras.badges(root.items.map(function(item) {
+      var entry = root.entryFor(item)
+      return { key: item.key, name: entry ? entry.name : "", icon: entry ? entry.icon : "", startupClass: entry ? entry.startupClass : "" }
+    }), root.unread)
+  }
+
+  function badgeCount(key) {
+    return root.badges[key] ? root.badges[key].length : 0
+  }
+
+  // What an app in front of the user has to say has been seen.
+  readonly property var seen: {
+    var keys = []
+    for (var key in root.badges) {
+      var item = root.itemsByKey[key]
+      if (item && item.windows.some(function(window) { return window.toplevel.activated })) keys = keys.concat(root.badges[key])
+    }
+    return keys
+  }
+
+  onSeenChanged: if (seen.length > 0) Qt.callLater(markSeen)
+
+  function markSeen() {
+    if (root.notifications && root.seen.length > 0) root.notifications.markSeen(root.seen)
+  }
 
   // The dock's order for the session, as desktop ids, set when the user moves
   // an app: a drag moves it, and keeping it in the dock puts it at the end. An
