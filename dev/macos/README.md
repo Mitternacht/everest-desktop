@@ -50,10 +50,14 @@ Three-finger horizontal gestures track Spaces directly, including reversal and c
 | Super+Alt+W | Close the window, for applications without Ctrl+W | same | (none) |
 | Super+Tab / Super+Shift+Tab | Application switcher, release commits | same | Next / previous Space |
 | Super+M | Minimize to the Dock | same | (same) |
+| Super+Shift+A | [Ask the default agent about this window](../../docs/everest-actions.md#asking-the-agent-from-the-keyboard) | same | ChatGPT web app (in China, DeepSeek), still in the app launcher |
+| Super+Shift+Alt+A | Explain the clipboard with the default agent | same | Grok web app, still in the app launcher |
 | Super+Ctrl+F / Super+Alt+F | Fullscreen / zoom | same | Tiled fullscreen / full width |
 | F3, three-finger swipe up | Mission Control | same | (none) |
 
-Terminals read Control+letter as a control character (^S stops output, ^Z suspends the job), so Command chords without a terminal action do nothing there rather than reach the shell. The displaced actions move only while `omarchy_default_bindings` is on. Super+1-0 still switch Spaces and Super+Space keeps the Omarchy menu. Super+H (hide) is not mapped yet. Super+G, K, I, J, minus/equal and the Super+Shift app launchers (which hold Command+Shift+N, S and T) keep their Omarchy meaning.
+Terminals read Control+letter as a control character (^S stops output, ^Z suspends the job), so Command chords without a terminal action do nothing there rather than reach the shell. The displaced actions move only while `omarchy_default_bindings` is on. Super+1-0 still switch Spaces and Super+Space keeps the Omarchy menu. Super+H (hide) is not mapped yet. Super+G, K, I, J, minus/equal and the other Super+Shift app launchers (which hold Command+Shift+N, S and T) keep their Omarchy meaning.
+
+Scripts and coding agents drive the same desktop through [named actions and a local MCP server](../../docs/everest-actions.md).
 
 ## Building and trying it on the host
 
@@ -67,7 +71,7 @@ dev/macos/nested-preview shot /tmp/everest.png
 dev/macos/nested-preview stop
 ```
 
-`--hidden` renders on a private 1920x1080 output for scripted checks; without it the desktop opens in a window, where the host still owns its Super bindings. `run` executes a command such as `hyprctl` or `omarchy-shell` inside it. The nested session stubs commands that would act on the daily session (`pkill`, `systemctl`, `uwsm`, shell restarts) and never updates the daily D-Bus activation environment. It has no settings portal, so GTK headerbars keep their default button layout there; trackpad gestures, idle and power remain checks for the dedicated preview account.
+`--hidden` renders on a private 1920x1080 output for scripted checks; without it the desktop opens in a window, where the host still owns its Super bindings. `run` executes a command such as `hyprctl` or `omarchy-shell` inside it. The nested session stubs commands that would act on the daily session (`pkill`, `systemctl`, `uwsm`, shell restarts) and never updates the daily D-Bus activation environment; `uwsm-app` starts the app inside the preview, on a private D-Bus session, instead of in a scope of the daily user manager, so bindings and launchers open their windows there. It has no settings portal, so GTK headerbars keep their default button layout there; trackpad gestures, idle and power remain checks for the dedicated preview account.
 
 ## Isolated development
 

@@ -618,6 +618,15 @@ local function titlebars()
   end
 end
 
+-- The mode a workspace has: "floating", or the tiled layout it was given, or
+-- nil when it follows Hyprland's own default layout.
+function M.mode(id)
+  if floating_workspace(id) then
+    return "floating"
+  end
+  return modes[tostring(id)] or default_mode
+end
+
 -- Runs once every saved mode has loaded. A reload is a fresh start on this side
 -- but not for the windows, so each one is brought in line with the modes as they
 -- now stand: moving the default away from floating has to give back what it

@@ -19,6 +19,12 @@ o.window({
   title = "^(Open.*Files?|Open [F|f]older.*|Save.*Files?|Save.*As|Save|All Files|.*wants to [open|save].*|[C|c]hoose.*)",
 }, { tag = "+floating-window" })
 
+-- Asking the agent about a window or the clipboard (omarchy-agent-ask) opens
+-- it over the window asked about, at a size a coding agent can work in.
+o.window("^org\\.omarchy\\.agent-ask$", { float = true })
+o.window("^org\\.omarchy\\.agent-ask$", { center = true })
+o.window("^org\\.omarchy\\.agent-ask$", { size = { 1100, 720 } })
+
 -- The About fastfetch layout needs more columns than the standard float provides.
 -- This size only covers the first launch: omarchy-launch-about measures the
 -- rendered content, remembers the size that hugs it, and applies that as its own

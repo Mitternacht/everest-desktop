@@ -135,6 +135,9 @@ workspace_modes.apply()
 o.rebind("SUPER + CTRL + F", "Toggle full screen", hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" }))
 o.rebind("SUPER + ALT + F", "Toggle maximize", hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" }))
 require("default.hypr.macos-keys")
+-- Window, Space, Dock and panel actions for scripts and agents, under stable
+-- names (docs/everest-actions.md).
+require("default.hypr.everest-actions")
 
 -- Package/runtime guards belong in the session's loader, before dlopen. This
 -- module only uses a matching, already-loaded plugin; it never loads a DSO.

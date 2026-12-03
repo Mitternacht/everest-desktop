@@ -1,0 +1,396 @@
+#!/usr/bin/python3
+# omarchy:summary=Local MCP server that lets coding agents see and arrange the Everest desktop
+# omarchy:args=[status | install <claude|codex>]
+# omarchy:examples=omarchy everest mcp status | omarchy everest mcp install claude
+"""Model Context Protocol server for the Everest desktop, over stdio only.
+
+It never opens a network listener: the agent starts it as a child process
+and talks JSON-RPC on stdin and stdout. Each enabled action in
+default/everest/actions.json becomes one tool (windows.tile is the tool
+windows_tile). What an agent may do is set by capability in
+~/.config/omarchy/everest/agent-access.json:
+
+  {"capabilities": {"input": true}}
+
+Reading the desktop, arranging windows and opening panels are on unless
+switched off there. Window screenshots, reading notifications, starting apps,
+closing windows, typing or pressing keys, and changing settings are off until
+switched on. Tools for switched-off capabilities are neither listed nor run.
+Every call is appended to ~/.local/state/omarchy/everest/agent-actions.log,
+which never leaves the machine. docs/everest-actions.md has the details.
+"""
+
+import base64
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+if not os.environ.get("OMARCHY_PATH"):
+  sys.exit("omarchy-everest-mcp: OMARCHY_PATH is not set. Start the agent inside the desktop session; "
+           "for Codex, register the server with: omarchy-everest-mcp install codex")
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.join(os.environ["OMARCHY_PATH"], "default", "everest"))
+from everest_actions import Desktop, load_catalog  # noqa: E402
+
+SERVER = {"name": "everest", "title": "Everest desktop", "version": "1.0.0"}
+PROTOCOLS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
+LOG_LIMIT = 1024 * 1024
+CAPTURE_NOTICE_SECONDS = 120
+
+
+# What a person reads, in the Omarchy language. The lookup is written as
+# "omarchy-i18n <key>", the form the catalog check finds references by.
+def tr(lookup: str, english: str, *values: str) -> str:
+  key = lookup.split()[1]
+  try:
+    text = subprocess.run(["omarchy-i18n", key, *values], capture_output=True, text=True, timeout=5, check=True).stdout.strip()
+  except (OSError, subprocess.SubprocessError):
+    text = ""
+  if not text or text == key:
+    text = english
+    for index in range(len(values), 0, -1):
+      text = text.replace(f"%{index}", values[index - 1])
+  return text
+
+
+def config_home() -> Path:
+  return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+
+
+def state_home() -> Path:
+  return Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
+
+
+def access_path() -> Path:
+  return config_home() / "omarchy/everest/agent-access.json"
+
+
+def tool_name(action: str) -> str:
+  return action.replace(".", "_")
+
+
+class Policy:
+  """Which capabilities are on: the catalog's defaults, then the user's file."""
+
+  def __init__(self, catalog: dict, path: Path):
+    self.path = path
+    self.problem = ""
+    self.capabilities = {name: spec.get("default") is True for name, spec in catalog.get("capabilities", {}).items()}
+    self.notify_on_capture = True
+    self.audit = True
+    try:
+      text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+      return
+    except OSError as error:
+      self.problem = f"{path} could not be read ({error}); using the defaults"
+      return
+    try:
+      settings = json.loads(text)
+    except json.JSONDecodeError as error:
+      self.problem = f"{path} is not valid JSON ({error}); using the defaults"
+      return
+    if not isinstance(settings, dict):
+      self.problem = f"{path} is not a JSON object; using the defaults"
+      return
+    chosen = settings.get("capabilities", {})
+    if isinstance(chosen, dict):
+      for name, value in chosen.items():
+        # Only a literal true switches a capability on.
+        if name in self.capabilities and isinstance(value, bool):
+          self.capabilities[name] = value
+    if isinstance(settings.get("notify_on_capture"), bool):
+      self.notify_on_capture = settings["notify_on_capture"]
+    if isinstance(settings.get("audit"), bool):
+      self.audit = settings["audit"]
+
+  def allows(self, capability: str) -> bool:
+    return self.capabilities.get(capability, False)
+
+  def describe(self) -> dict:
+    return {"config": str(self.path), "capabilities": self.capabilities, "notify_on_capture": self.notify_on_capture,
+            "audit": self.audit, "problem": self.problem or None}
+
+
+class AuditLog:
+  def __init__(self, enabled: bool):
+    self.enabled = enabled
+    self.path = state_home() / "omarchy/everest/agent-actions.log"
+
+  def write(self, record: dict):
+    if not self.enabled:
+      return
+    try:
+      self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+      if self.path.exists() and self.path.stat().st_size > LOG_LIMIT:
+        self.path.replace(self.path.with_suffix(".log.1"))
+      descriptor = os.open(self.path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+      with os.fdopen(descriptor, "a", encoding="utf-8") as handle:
+        handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+    except OSError:
+      pass
+
+
+def logged_args(action: str, args: dict) -> dict:
+  # What was typed is the user's business, not the log's.
+  if action == "input.type" and isinstance(args.get("text"), str):
+    return {"text_length": len(args["text"])}
+  return args
+
+
+class Server:
+  def __init__(self, desktop=None, policy=None, out=sys.stdout):
+    self.desktop = desktop or Desktop()
+    self.policy = policy or Policy(self.desktop.catalog, access_path())
+    self.audit = AuditLog(self.policy.audit)
+    self.out = out
+    self.client = "agent"
+    self.noticed = {}
+    self.tools = {}
+    for action in self.desktop.catalog.get("actions", []):
+      self.tools[tool_name(action["name"])] = action
+
+  # Protocol ------------------------------------------------------------------
+
+  def send(self, message: dict):
+    self.out.write(json.dumps(message, ensure_ascii=False, separators=(",", ":")) + "\n")
+    self.out.flush()
+
+  def reply(self, request_id, result=None, error=None):
+    message = {"jsonrpc": "2.0", "id": request_id}
+    if error is not None:
+      message["error"] = error
+    else:
+      message["result"] = result
+    self.send(message)
+
+  def handle_line(self, line: str):
+    line = line.strip()
+    if not line:
+      return
+    try:
+      message = json.loads(line)
+    except json.JSONDecodeError:
+      self.reply(None, error={"code": -32700, "message": "Parse error"})
+      return
+    if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
+      self.reply(None, error={"code": -32600, "message": "Invalid request"})
+      return
+    method = message.get("method")
+    if not isinstance(method, str):
+      # A response to a request this server never makes.
+      return
+    is_request = "id" in message
+    params = message.get("params") or {}
+    handler = {
+      "initialize": self.initialize,
+      "ping": lambda params: {},
+      "tools/list": self.list_tools,
+      "tools/call": self.call_tool,
+    }.get(method)
+    if not is_request:
+      # Notifications (initialized, cancelled) need no answer.
+      return
+    if handler is None:
+      self.reply(message["id"], error={"code": -32601, "message": f"Method not found: {method}"})
+      return
+    try:
+      self.reply(message["id"], handler(params))
+    except ProtocolError as error:
+      self.reply(message["id"], error={"code": error.code, "message": error.message})
+    except Exception as error:  # noqa: BLE001 - a broken call must not end the session
+      self.reply(message["id"], error={"code": -32603, "message": f"Internal error: {error}"})
+
+  def initialize(self, params: dict) -> dict:
+    requested = params.get("protocolVersion")
+    client = params.get("clientInfo") or {}
+    if isinstance(client, dict) and isinstance(client.get("name"), str):
+      self.client = client["name"][:64]
+    off = [name for name, on in self.policy.capabilities.items() if not on]
+    instructions = (
+      "Tools for the user's Everest desktop (Hyprland). Window ids are the `id` that windows_list returns; "
+      "\"active\" means the focused window. Spaces are numbered workspaces. Prefer windows_tile for arranging and "
+      "windows_screenshot to see one window. "
+    )
+    if off:
+      instructions += ("These capabilities are switched off by the user: " + ", ".join(off) + ". Their tools are not "
+                       f"available; the user can switch them on in {self.policy.path}.")
+    return {
+      "protocolVersion": requested if requested in PROTOCOLS else PROTOCOLS[0],
+      "capabilities": {"tools": {"listChanged": False}},
+      "serverInfo": SERVER,
+      "instructions": instructions,
+    }
+
+  def tool(self, action: dict) -> dict:
+    properties, required = {}, []
+    for key, field in (action.get("args") or {}).items():
+      prop = {"type": field["type"], "description": field.get("description", "")}
+      if "enum" in field:
+        prop["enum"] = field["enum"]
+      properties[key] = prop
+      if field.get("required"):
+        required.append(key)
+    schema = {"type": "object", "properties": properties, "additionalProperties": False}
+    if required:
+      schema["required"] = required
+    read_only = action["capability"] in ("read", "capture", "notifications")
+    return {
+      "name": tool_name(action["name"]),
+      "title": action["summary"],
+      "description": f"{action['summary']}. Returns: {action.get('result', 'the result')}. (everest action {action['name']})",
+      "inputSchema": schema,
+      "annotations": {
+        "readOnlyHint": read_only,
+        "destructiveHint": action["capability"] in ("close", "input", "settings"),
+        "idempotentHint": read_only,
+        "openWorldHint": False,
+      },
+    }
+
+  def list_tools(self, params: dict) -> dict:
+    return {"tools": [self.tool(action) for action in self.tools.values() if self.policy.allows(action["capability"])]}
+
+  def call_tool(self, params: dict) -> dict:
+    name = params.get("name")
+    args = params.get("arguments") or {}
+    action = self.tools.get(name) if isinstance(name, str) else None
+    if action is None:
+      raise ProtocolError(-32602, f"Unknown tool: {name}")
+    if not isinstance(args, dict):
+      raise ProtocolError(-32602, "arguments must be an object")
+    started = time.time()
+    if not self.policy.allows(action["capability"]):
+      answer = {"ok": False, "action": action["name"], "error": {
+        "code": "denied",
+        "message": f"The user has not allowed agents to use {action['capability']} actions. "
+                   f"They can switch it on in {self.policy.path}."}}
+    else:
+      answer = self.desktop.run(action["name"], dict(args))
+    self.audit.write({
+      "time": time.strftime("%Y-%m-%dT%H:%M:%S%z", time.localtime(started)),
+      "client": self.client,
+      "action": action["name"],
+      "args": logged_args(action["name"], args),
+      "ok": answer.get("ok") is True,
+      "error": (answer.get("error") or {}).get("code"),
+    })
+    if not answer.get("ok"):
+      error = answer.get("error") or {}
+      return {"content": [{"type": "text", "text": f"{error.get('code', 'failed')}: {error.get('message', '')}"}], "isError": True}
+    if action["name"] == "windows.screenshot":
+      return self.image_result(answer["result"])
+    return {"content": [{"type": "text", "text": json.dumps(answer["result"], indent=1, ensure_ascii=False)}], "isError": False}
+
+  def image_result(self, result: dict) -> dict:
+    path = Path(result["path"])
+    data = base64.b64encode(path.read_bytes()).decode("ascii")
+    self.notice_capture(result.get("window") or {})
+    return {"content": [
+      {"type": "image", "data": data, "mimeType": "image/png"},
+      {"type": "text", "text": json.dumps(result, indent=1, ensure_ascii=False)},
+    ], "isError": False}
+
+  # A screenshot is the one thing an agent takes from the screen, so the user
+  # hears of it, once a window per couple of minutes.
+  def notice_capture(self, window: dict):
+    if not self.policy.notify_on_capture or not shutil.which("omarchy-notification-send"):
+      return
+    key = window.get("id") or ""
+    now = time.monotonic()
+    if now - self.noticed.get(key, -CAPTURE_NOTICE_SECONDS) < CAPTURE_NOTICE_SECONDS:
+      return
+    self.noticed[key] = now
+    title = window.get("title") or window.get("app") or "a window"
+    headline = tr("omarchy-i18n everest.agentLooked", "%1 looked at %2", self.client, title)
+    try:
+      subprocess.Popen(["omarchy-notification-send", "-u", "low", "-g", "󰄀", headline],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    except OSError:
+      pass
+
+  def serve(self, stream=sys.stdin):
+    for line in stream:
+      self.handle_line(line)
+
+
+class ProtocolError(Exception):
+  def __init__(self, code: int, message: str):
+    super().__init__(message)
+    self.code = code
+    self.message = message
+
+
+INSTALL = {
+  "claude": ["claude", "mcp", "add", "--scope", "user", "everest", "--", "omarchy-everest-mcp"],
+  "codex": ["codex", "mcp", "add", "everest", "--", "omarchy-everest-mcp"],
+}
+# Codex starts a server with only a few variables of its own environment, so
+# the ones that say which desktop session this is are forwarded by name.
+SESSION_VARIABLES = ["OMARCHY_PATH", "XDG_RUNTIME_DIR", "WAYLAND_DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE",
+                     "DBUS_SESSION_BUS_ADDRESS", "XDG_CONFIG_HOME", "XDG_STATE_HOME"]
+
+
+def forward_codex_session(path: Path) -> bool:
+  header = "[mcp_servers.everest]"
+  try:
+    lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+  except OSError:
+    return False
+  for index, line in enumerate(lines):
+    if line.strip() != header:
+      continue
+    for following in lines[index + 1:]:
+      if following.lstrip().startswith("["):
+        break
+      if following.split("=")[0].strip() == "env_vars":
+        return True
+    if not line.endswith("\n"):
+      lines[index] = line + "\n"
+    lines.insert(index + 1, "env_vars = " + json.dumps(SESSION_VARIABLES) + "\n")
+    path.write_text("".join(lines), encoding="utf-8")
+    return True
+  return False
+
+
+def main(argv):
+  if argv and argv[0] in ("-h", "--help"):
+    print(__doc__.strip())
+    return 0
+  if argv and argv[0] == "status":
+    catalog = load_catalog()
+    print(json.dumps(Policy(catalog, access_path()).describe(), indent=2))
+    return 0
+  if argv and argv[0] == "install":
+    command = INSTALL.get(argv[1] if len(argv) > 1 else "")
+    if not command:
+      print("Usage: omarchy-everest-mcp install <claude|codex>", file=sys.stderr)
+      return 2
+    if not shutil.which(command[0]):
+      print(f"{command[0]} is not installed", file=sys.stderr)
+      return 1
+    status = subprocess.run(command, check=False).returncode
+    if status == 0 and command[0] == "codex":
+      config = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex") / "config.toml"
+      if not forward_codex_session(config):
+        print(f"Add env_vars = {json.dumps(SESSION_VARIABLES)} under [mcp_servers.everest] in {config}, "
+              "so the server can reach the desktop session.", file=sys.stderr)
+        return 1
+    return status
+  if argv:
+    print("Usage: omarchy-everest-mcp [status | install <claude|codex>]", file=sys.stderr)
+    return 2
+
+  server = Server()
+  if server.policy.problem:
+    print(server.policy.problem, file=sys.stderr)
+  server.serve()
+  return 0
+
+
+if __name__ == "__main__":
+  sys.exit(main(sys.argv[1:]))

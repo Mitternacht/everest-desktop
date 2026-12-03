@@ -112,6 +112,12 @@ o.rebind("SUPER + SHIFT + Z", "Redo", command("CTRL SHIFT", "Z"))
 o.rebind("SUPER + R", "Reload", command("CTRL", "R"))
 o.rebind("SUPER + L", "Location bar", command("CTRL", "L"))
 o.rebind("SUPER + comma", "Settings", command("CTRL", "comma"))
+-- Command+Shift+A asks the default agent about the focused window: a floating
+-- terminal opens with its screenshot and the text read from it. Alt varies it,
+-- as on every plane, to explain the clipboard instead. They take the chords of
+-- the region's chat web app and Grok, which stay in the app launcher.
+o.rebind("SUPER + SHIFT + A", "Ask about this window", "omarchy-agent-ask window")
+o.rebind("SUPER + SHIFT + ALT + A", "Explain clipboard", "omarchy-agent-ask clipboard")
 -- By key position, as Omarchy binds the Quake console: the key above Tab, and
 -- the one left of Z, where ISO layouts such as German put it on a Mac.
 for _, key in ipairs({ "code:49", "code:94" }) do

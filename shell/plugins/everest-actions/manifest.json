@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "everest.actions",
+  "name": "Everest actions",
+  "version": "0.1.0",
+  "author": "Everest Desktop",
+  "description": "Window, Space, Dock and panel actions under stable names for scripts and agents (IPC target everest.actions)",
+  "kinds": ["service"],
+  "entryPoints": { "service": "Service.qml" }
+}
