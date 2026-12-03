@@ -111,6 +111,7 @@ def prepare(run, packages_dir):
 
   values = {"PREFIX": str(prefix), "USER": "everest-nested", "DAILY_UID": os.getuid(), "MATERIALS": "true"}
   stage.seed_profile(run, FORK, str(prefix), values, True)
+  stage.install_applications(prefix / "usr/share", FORK)
   home = run / "profile/home"
   (home / ".config/hypr/hyprland.lua").write_text(NESTED_CONFIG)
 
