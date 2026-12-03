@@ -20,7 +20,7 @@ sha256sums=('0a1c5c5a3786aaf55690ddfb9eb5c259305e14ac66679887090dc0fccbae680c'
             'dee0038bdad5ec75a58c08a200b99e09b987455d8434651eb2f14f1e66af774c'
             '93d5e66f04319dc50c371875602701a64da6ef9d18b7c16498e4e6f7342b4a0e'
             '820ff38f19912f9c09f70f1d7de9f5ed8747435c66174cc7a6d9d24accfc67b5'
-            '5cb790b2efb737f98fb4503c79ed3afe6647e792c4a8765b664a7e1504759b0f')
+            'd1c32885480c4c11c050b3980f1ed5f2b7730973057cd872264666d976a1e1b6')
 
 prepare() {
   patch -d "hymission-$_commit" -Np1 -i "$srcdir/omarchy-titlebars.patch"

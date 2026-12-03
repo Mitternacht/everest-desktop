@@ -73,6 +73,7 @@ hl.define_submap(submap, function()
   hl.bind("SUPER + RIGHT", action("next"), { repeating = true })
   hl.bind("SUPER + LEFT", action("previous"), { repeating = true })
   hl.bind("SUPER + Return", function() if switching() then finish("commit") end end)
+  hl.bind("SUPER + DOWN", function() if switching() then finish("expose") end end)
   hl.bind("SUPER + Escape", function() if switching() then finish("cancel") end end)
   hl.bind("catchall", function()
     -- Recover a chord left behind by a shell/config restart without trapping

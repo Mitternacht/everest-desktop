@@ -14,15 +14,16 @@ Restart the source tree's shell with `omarchy restart shell`. In the separate te
 dofile(os.getenv("OMARCHY_PATH") .. "/shell/plugins/app-switcher/bindings.lua")
 ```
 
-Super acts as the Command key. Super+Tab selects the previous application. Repeated Tab or Right cycles application groups, Shift+Tab or Left reverses, releasing the last held Super commits, Return commits early, and Escape cancels. Clicking an icon commits it; clicking outside cancels. A compositor submap owns the held chord, preventing unrelated desktop shortcuts from acting on the underlying window. Super+Escape retains its ordinary System menu action outside the chord. Release observers leave ordinary applications' Super releases intact and reset the submap even if the shell restarts. Appearance and switching remain immediate.
+Super acts as the Command key. Super+Tab selects the previous application. Repeated Tab or Right cycles application groups, Shift+Tab or Left reverses, releasing the last held Super commits, Return commits early, Escape cancels, and Down shows the selected application's windows in App Exposé where the macOS profile's window management is loaded. Clicking an icon commits it; clicking outside cancels. A compositor submap owns the held chord, preventing unrelated desktop shortcuts from acting on the underlying window. Super+Escape retains its ordinary System menu action outside the chord. Release observers leave ordinary applications' Super releases intact and reset the submap even if the shell restarts. Appearance and switching remain immediate.
 
-The global shortcut app id is `everest.app-switcher`, with `next`, `previous`, `commit` and `cancel` names. The same actions are available through IPC:
+The global shortcut app id is `everest.app-switcher`, with `next`, `previous`, `commit`, `cancel` and `expose` names. The same actions are available through IPC:
 
 ```bash
 omarchy-shell everest.app-switcher next
 omarchy-shell everest.app-switcher previous
 omarchy-shell everest.app-switcher commit
 omarchy-shell everest.app-switcher cancel
+omarchy-shell everest.app-switcher expose
 omarchy-shell everest.app-switcher state
 ```
 

@@ -196,7 +196,7 @@ PanelWindow {
   // macos-windows.lua). It is told where the icons rest, out of their tuck,
   // whenever that changes: the slots run straight from the dock's inset, so
   // their places follow from the slot count and sizes without reading items.
-  readonly property bool publishesLayout: Quickshell.env("EVEREST_WINDOW_MANAGEMENT") === "1"
+  readonly property bool publishesLayout: !!dock && dock.windowManagement
   readonly property string layoutDispatch: publishesLayout && screen ? layoutLiteral() : ""
   onLayoutDispatchChanged: if (layoutDispatch) Qt.callLater(window.publishLayout)
 
@@ -1068,6 +1068,16 @@ PanelWindow {
         highlighted: window.openSubmenu === "background"
         onHoveredChanged: if (hovered) window.openSubmenu = "background"
         onTriggered: window.openSubmenu = "background"
+      }
+
+      // App Exposé for this app, where the macOS profile provides it.
+      PopupMenuRow {
+        visible: menu.running && !!window.dock && window.dock.windowManagement
+        text: Commons.I18n.t("dock.showAllWindows")
+        onTriggered: {
+          window.dock.showAllWindows(menu.item)
+          window.closeMenu()
+        }
       }
 
       PopupMenuRow {

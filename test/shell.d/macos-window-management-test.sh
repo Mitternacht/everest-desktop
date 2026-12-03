@@ -51,6 +51,21 @@ assert(everest_windows == M, "the shell cannot reach the window management entry
 assert(bindings["SUPER + CTRL + ALT + LEFT"] and bindings["SUPER + CTRL + ALT + K"], "halves and quarters have no chords")
 assert(not bindings["ALT + F3"], "App Exposé was bound without Mission Control")
 
+-- App Exposé opens through Hymission's app filter, for the focused app or a
+-- named one, and never with a class that could carry other arguments.
+local opened, toggled, gestures = {}, {}, {}
+M.setup({ overview = {
+  open = function(args) table.insert(opened, args) end,
+  toggle = function(args) table.insert(toggled, args) end,
+  gesture = function(spec) table.insert(gestures, spec) end,
+} })
+bindings["ALT + F3"]()
+assert(toggled[1] == "forceall,activeapp", "App Exposé does not show the focused app on every Space")
+assert(#gestures == 1 and gestures[1].fingers == 4 and gestures[1].direction == "down" and gestures[1].args == "forceall,activeapp", "App Exposé has no four-finger swipe down")
+M.expose("org.gnome.Nautilus")()
+M.expose("foot,forceall")()
+assert(#opened == 1 and opened[1] == "forceall,class:org.gnome.Nautilus", "Show All Windows did not filter by the named app alone")
+
 -- Halves and quarters share the margin between them and at the screen's edges.
 local gaps = { outer = 10, inner = 10 }
 local area = { x = 1920, y = 28, width = 1920, height = 1052 }

@@ -507,6 +507,17 @@ function M.tile(what, address)
   end, "everest_windows.tile(" .. literal(what) .. (address and ", " .. literal(address) or "") .. ")")
 end
 
+-- App Exposé for a named application, from the Dock's Show All Windows and
+-- the application switcher's Down arrow.
+local overview = nil
+function M.expose(class)
+  return function()
+    if overview and type(class) == "string" and class:match("^[%w._-]+$") then
+      overview.open("forceall,class:" .. class)
+    end
+  end
+end
+
 -- The Dock publishes where it stands on a monitor whenever that changes:
 -- the band it keeps out along its edge (0 while it hides) and the rect of
 -- each window's app icon, in layout coordinates.
@@ -546,12 +557,15 @@ function M.setup(options)
 
   bind_chords()
 
-  if options.overview then
-    -- App Exposé, a variant of Mission Control on F3: every window of the
-    -- focused application, on all of its Spaces.
+  overview = options.overview
+  if overview then
+    -- App Exposé, a variant of Mission Control on F3, and a four-finger swipe
+    -- down, as on a Mac: every window of the focused application, on all of
+    -- its Spaces. The same chord or swipe, or Escape, leaves it.
     o.bind("ALT + F3", "Show all windows of the application", function()
-      options.overview.toggle("forceall,activeapp")
+      overview.toggle("forceall,activeapp")
     end)
+    overview.gesture({ fingers = 4, direction = "down", action = "toggle", args = "forceall,activeapp" })
   end
 
   on("window.fullscreen", fullscreen_changed)

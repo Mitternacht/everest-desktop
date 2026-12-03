@@ -777,5 +777,7 @@
   "windowMenu.right": "Right",
   "windowMenu.top": "Top",
   "windowMenu.topLeft": "Top Left",
-  "windowMenu.topRight": "Top Right"
+  "windowMenu.topRight": "Top Right",
+  "dock.showAllWindows": "Show All Windows",
+  "appSwitcher.expose": "Show the selected application's windows"
 }
