@@ -71,7 +71,7 @@ def check_bundle(bundle):
               "source/omarchy/bin/omarchy-launch-shell", "source/omarchy/bin/omarchy-powerprofiles-init",
               "source/omarchy/bin/omarchy-hyprland-monitor-watch"]
   required += [f"source/omarchy/default/hypr/{name}.lua"
-               for name in ["bootstrap", "omarchy", "startup-cursor", "toggles", "macos-plugins", "macos", "macos-shell"]
+               for name in ["bootstrap", "omarchy", "toggles", "macos-plugins", "macos", "macos-shell"]
                + (["macos-materials"] if materials else [])]
   missing = [relative for relative in required if not (bundle / relative).is_file()]
   if missing:
