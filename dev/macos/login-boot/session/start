@@ -13,7 +13,12 @@ python3 -I "@@PREFIX@@/session/check-native.py" "@@PREFIX@@"
 if [[ ${1:-} == "--check" ]]; then
   exit 0
 fi
+# The first start gives Everest its own shell layout. The Omarchy session's
+# ~/.config/omarchy/shell.json is never read or written by Everest.
+if [[ ! -e $OMARCHY_SHELL_CONFIG ]]; then
+  install -D -m 0644 "@@PREFIX@@/source/omarchy/dev/macos/profile-shell.json" "$OMARCHY_SHELL_CONFIG"
+fi
 # uwsm reads env files from these directories only for the session it starts,
-# and removes what they set when the session ends. Nothing in $HOME changes.
+# and removes what they set when the session ends.
 export XDG_CONFIG_DIRS="@@SESSION@@/xdg:${XDG_CONFIG_DIRS:-/etc/xdg}"
 exec /usr/bin/uwsm start -g -1 -e -D Hyprland -N "Everest" "@@SESSION@@/bin/start-hyprland"

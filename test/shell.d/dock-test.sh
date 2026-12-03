@@ -311,6 +311,15 @@ if omarchy_dock position diagonal 2>/dev/null; then
 fi
 pass "dock position is set and read through omarchy-dock"
 
+# A session with its own layout (Everest) edits that file and leaves Omarchy's alone.
+cp "$home/.config/omarchy/shell.json" "$TMPDIR/omarchy-layout.json"
+OMARCHY_SHELL_CONFIG="$TMPDIR/everest/shell.json" omarchy_dock position top >/dev/null
+jq -e '.dock.position == "top"' "$TMPDIR/everest/shell.json" >/dev/null ||
+  fail "a session's own shell layout gets the dock position"
+cmp -s "$home/.config/omarchy/shell.json" "$TMPDIR/omarchy-layout.json" ||
+  fail "a session's own shell layout leaves Omarchy's shell.json alone"
+pass "OMARCHY_SHELL_CONFIG redirects omarchy-dock to a session's own layout"
+
 [[ $(omarchy_dock visibility) == "first-app" ]] || fail "dock visibility defaults to first-app"
 omarchy_dock visibility always >/dev/null
 jq -e '.dock.visibility == "always"' "$home/.config/omarchy/shell.json" >/dev/null ||

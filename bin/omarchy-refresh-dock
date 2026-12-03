@@ -4,7 +4,7 @@
 
 set -euo pipefail
 
-config_file="$HOME/.config/omarchy/shell.json"
+config_file="${OMARCHY_SHELL_CONFIG:-$HOME/.config/omarchy/shell.json}"
 backup_file="$config_file.bak.$(date +%s)"
 
 # A second refresh within the same second leaves the first one's backup alone.

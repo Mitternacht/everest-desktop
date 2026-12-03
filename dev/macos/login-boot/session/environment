@@ -9,5 +9,7 @@ case ":${XDG_DATA_DIRS:-}:" in
 esac
 export XKB_CONFIG_EXTRA_PATH="$OMARCHY_MACOS_PREFIX/etc/xkb"
 export HYPRLAND_NO_RT=1
+# Everest's menu bar and Dock layout, apart from the Omarchy session's shell.json.
+export OMARCHY_SHELL_CONFIG="$HOME/.config/everest/shell.json"
 # Private libraries belong only to native ELF invocations, never this environment.
 unset LD_LIBRARY_PATH

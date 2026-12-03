@@ -3,7 +3,7 @@
 # omarchy:summary=Shared helpers for editing ~/.config/omarchy/shell.json (source this, don't run it).
 # omarchy:hidden=true
 
-CONFIG_FILE="$HOME/.config/omarchy/shell.json"
+CONFIG_FILE="${OMARCHY_SHELL_CONFIG:-$HOME/.config/omarchy/shell.json}"
 DEFAULTS_FILE="$OMARCHY_PATH/config/omarchy/shell.json"
 
 fail() {

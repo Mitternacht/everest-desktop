@@ -330,7 +330,8 @@ end
 
 -- Without a Dock there is nowhere to bring a minimized window back from.
 local function dock_off()
-  local text = read_file(paths.config_home .. "/omarchy/shell.json")
+  local override = os.getenv("OMARCHY_SHELL_CONFIG")
+  local text = read_file((override and override ~= "") and override or paths.config_home .. "/omarchy/shell.json")
   if not text then
     return false
   end

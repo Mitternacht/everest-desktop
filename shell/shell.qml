@@ -36,7 +36,9 @@ ShellRoot {
   readonly property string shellPath: omarchyPath + "/shell"
   readonly property string firstPartyPluginsDir: shellPath + "/plugins"
   readonly property string defaultsPath: omarchyPath + "/config/omarchy/shell.json"
-  readonly property string userConfigPath: home + "/.config/omarchy/shell.json"
+  // A desktop session of its own (Everest) points this at its own layout, so
+  // the Omarchy session's shell.json stays as the user left it.
+  readonly property string userConfigPath: Quickshell.env("OMARCHY_SHELL_CONFIG") || home + "/.config/omarchy/shell.json"
 
   // Bundled fallback so the shell can start even when the default shell.json is
   // missing or unreadable. The bar config here mirrors the on-disk defaults
