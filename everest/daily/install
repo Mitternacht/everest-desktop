@@ -77,7 +77,7 @@ while '\n\n\n' in text:
     text = text.replace('\n\n\n', '\n\n')
 p.write_text(text.rstrip('\n') + '\n')
 PY
-  rm -f "$hypr/everest.lua" "$hypr/everest-early.lua" "$hypr/everest-switcher.lua"
+  rm -f "$hypr/everest.lua" "$hypr/everest-early.lua" "$hypr/everest-switcher.lua" "$hypr/everest-keys.lua"
   set_plugin off
   rm -rf "$plugin_dir"
   # Back to Omarchy's own default (tiling); per-workspace choices stay.
@@ -98,6 +98,7 @@ apply() {
   install -m 644 "$here/hypr/everest.lua" "$hypr/everest.lua"
   install -m 644 "$here/hypr/everest-early.lua" "$hypr/everest-early.lua"
   install -m 644 "$here/hypr/everest-switcher.lua" "$hypr/everest-switcher.lua"
+  install -m 644 "$here/hypr/everest-keys.lua" "$hypr/everest-keys.lua"
 
   # The shell reloads a plugin when files under ~/.config/omarchy/plugins
   # change, and loads it once its id is listed in shell.json.

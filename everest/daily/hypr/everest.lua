@@ -390,6 +390,9 @@ local new_terminal = o.launch_terminal()
 
 -- Exposed so the chords can be exercised without a physical keyboard:
 --   hyprctl eval 'everest_actions.command("CTRL", "S")()'
+-- Shared with everest-keys.lua.
+_G.everest_keys = { send = send, is_terminal = is_terminal }
+
 _G.everest_actions = {
   quit = quit_application,
   command = command,
@@ -410,8 +413,14 @@ o.rebind("SUPER + SHIFT + Z", "Redo", command("CTRL SHIFT", "Z"))
 o.rebind("SUPER + R", "Reload", command("CTRL", "R"))
 o.rebind("SUPER + L", "Location bar", command("CTRL", "L"))
 o.rebind("SUPER + comma", "Settings", command("CTRL", "comma"))
-o.rebind("SUPER + grave", "Next window of the application", cycle_application_windows(1))
-o.rebind("SUPER + SHIFT + grave", "Previous window of the application", cycle_application_windows(-1))
+-- By physical key: the key left of 1 (` on US, ^ on German) and, as on a
+-- German Mac, the < key next to the left Shift.
+hl.unbind("SUPER + grave")
+hl.unbind("SUPER + SHIFT + grave")
+for _, code in ipairs({ "code:49", "code:94" }) do
+  o.rebind("SUPER + " .. code, "Next window of the application", cycle_application_windows(1))
+  o.rebind("SUPER + SHIFT + " .. code, "Previous window of the application", cycle_application_windows(-1))
+end
 -- Command+Tab: the application switcher overlay when its shell plugin is
 -- installed, otherwise plain window cycling on this Space.
 local switcher = io.open(os.getenv("HOME") .. "/.config/omarchy/plugins/everest.app-switcher/manifest.json", "r")
@@ -432,7 +441,7 @@ o.bind("SUPER + ALT + W", "Close window", hl.dsp.window.close())
 o.bind("SUPER + ALT + T", "Toggle window floating/tiling", hl.dsp.window.float({ action = "toggle" }))
 o.bind("SUPER + ALT + O", "Pop window out (float & pin)", "omarchy-hyprland-window-pop")
 o.bind("SUPER + CTRL + ALT + S", "Toggle scratchpad", hl.dsp.workspace.toggle_special("scratchpad"))
-o.bind("SUPER + ALT + grave", "Toggle Quake console", hl.dsp.workspace.toggle_special("qconsole"))
+o.bind("SUPER + ALT + code:49", "Toggle Quake console", hl.dsp.workspace.toggle_special("qconsole"))
 o.bind("SUPER + ALT + comma", "Dismiss, invoke, or focus last notification", { ipc = "notifications.act" })
 
 ------------------------------------------------------------------------------
@@ -633,3 +642,7 @@ o.bind("SUPER + CTRL + SHIFT + code:13", "Copy a region or window", "omarchy-cap
 _G.everest_actions.zoom = zoom
 _G.everest_actions.hide = hide_application
 _G.everest_actions.hide_others = hide_others
+
+-- The rest of the Command key, Mac text editing, and where the displaced
+-- Omarchy shortcuts went.
+require("hypr.everest-keys")

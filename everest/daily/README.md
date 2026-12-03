@@ -66,27 +66,63 @@ Delete that file to turn it back on. After a Hyprland update the version check s
 
 ## Keyboard (Super is Command)
 
+Super chords belong to the app unless the desktop owns them, as on a Mac. App chords reach the app as Ctrl; terminals get the matching readline key or nothing, never a stray control character. Number and punctuation chords are sent by physical key, so they follow the active layout (this laptop uses German QWERTZ: Super+- / Super++ zoom, Super+< cycles an app's windows).
+
+### Desktop
+
 | Chord | Action |
 | --- | --- |
-| Super+C / V / X / A | Copy / paste / cut / select all (Omarchy default) |
+| Super+Tab / Shift+Tab | Application switcher: hold Super, press Tab to step, release to switch (Escape cancels, arrows also step) |
+| Super+\` or Super+< / add Shift | Next / previous window of the same application |
 | Super+Q | Quit the application (all its windows) |
 | Super+W | Close tab (apps) or window (terminals) |
-| Super+N / T | New window / new tab |
-| Super+S / O / P / F | Save / open / print / find |
-| Super+Z / Shift+Z | Undo / redo |
-| Super+R / L / comma | Reload / location bar / settings |
-| Super+Tab / Shift+Tab | Application switcher: hold Super, press Tab to step, release to switch (Escape cancels, arrows also step) |
-| Super+\` | Next window of the same application |
 | Super+M | Minimize to the Dock |
-| Super+H / Super+Alt+H | Hide the application (all its windows) / hide the other applications on this Space; Command+Tab to the app brings all its hidden windows back |
-| Super+Shift+3 / 4 / 5 | Screenshot of the screen / of a region or clicked window / capture menu (recording, text, QR). Add Ctrl to copy without saving |
-| Ctrl+Shift+1…0 | Move the window to Space N (Omarchy had this on Super+Shift+N) |
+| Super+H / Super+Alt+H | Hide the application / hide the other applications on this Space; Command+Tab to the app brings all its hidden windows back |
 | Super+Ctrl+F / Super+Alt+F | Full screen / zoom above the Dock |
+| Super+Shift+3 / 4 / 5 | Screenshot of the screen / of a region or clicked window / capture menu (recording, text, QR). Add Ctrl to copy without saving |
+| Ctrl+1…0 / Ctrl+Shift+1…0 | Go to Space N / move the window to Space N |
 | Super+Ctrl+Left / Right | Previous / next Space (no wrap-around) |
 | F3 / Super+F3 | Mission Control / Show Desktop |
 | Super+Space | Omarchy launcher |
 
-Displaced Omarchy actions: close window Super+Alt+W, float toggle Super+Alt+T, pop out Super+Alt+O, scratchpad Super+Ctrl+Alt+S, Quake console Super+Alt+\`, notification action Super+Alt+comma, layout cycle Super+Alt+L.
+### Apps and text
+
+| Chord | Action |
+| --- | --- |
+| Super+C / V / X / A | Copy / paste / cut / select all (Omarchy default) |
+| Super+N T S O P F Z R L , | New window, new tab, save, open, print, find, undo, reload, location bar, settings |
+| Super+any other letter | Ctrl+letter in the app (bold, bookmark, find next, links...) |
+| Super+Shift+letter | Ctrl+Shift+letter in the app: reopen tab (T), private window / new folder (N), save as (S), command palette (P), redo (Z)... In Files, Super+Shift+G is Go to folder and Super+Shift+. shows hidden files |
+| Super+1…9 / Super+0 | Tab N / actual size |
+| Super+- / Super++ (Super+= on US) | Zoom out / in |
+| Super+Left / Right | Line start / end (terminals: Home / End) |
+| Super+Up / Down | Document start / end (Files: enclosing folder / open) |
+| Alt+Left / Right | Previous / next word (terminals: Esc b / Esc f) |
+| Add Shift to the four above | Select instead of move |
+| Alt+Backspace | Delete the previous word (terminals: Ctrl+W) |
+| Super+Backspace | Delete to the line start (terminals: Ctrl+U; Files: move to Trash) |
+
+Browser back and forward: two-finger swipe, or the mouse side buttons. Alt+Left is word navigation now, as on a Mac.
+
+### Where Omarchy's shortcuts went
+
+| Omarchy action | Was | Now |
+| --- | --- | --- |
+| App launchers (Browser, Editor, Files, Music, Calendar, Email...) | Super+Shift+letter | Super+Ctrl+Shift+letter (ChatGPT and Signal: from the launcher, their chords are Agent and Google Messages) |
+| Activity (btop) / Passwords | Super+Shift+T / Super+Shift+/ | Super+Ctrl+Shift+T / Super+Ctrl+Shift+/ |
+| Switch / move to workspace N | Super+N / Super+Shift+N | Ctrl+N / Ctrl+Shift+N |
+| Close window, float toggle, pop out | Super+W, T, O | Super+Alt+W, T, O |
+| Scratchpad, Quake console | Super+S, Super+\` | Super+Ctrl+Alt+S, Super+Alt+\` |
+| Window grouping / split | Super+G / J | Super+Ctrl+G / J |
+| Keybindings help | Super+K | Super+Ctrl+Alt+K |
+| Input language (back) | Super+I (Shift) | Super+Alt+I (Shift) |
+| Monitor scaling up | Super+/ | Super+Ctrl+/ |
+| Transparency toggle | Super+Backspace | Super+Alt+Backspace |
+| Focus / swap window by direction | Super(+Shift)+arrows | Super+Ctrl+Alt(+Shift)+arrows |
+| Resize by 100 px | Super(+Shift)+- / = | Super+Ctrl+Alt(+Shift)+- / = |
+| Notification action, layout cycle | Super+comma, Super+L | Super+Alt+comma, Super+Alt+L |
+
+`hyprctl eval 'everest_keys.run("ALT + LEFT")'` replays any of these chords against the focused window, for testing without a keyboard.
 
 ## How the traffic lights work
 
