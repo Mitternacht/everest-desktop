@@ -41,6 +41,17 @@ end
 
 hl.plugin.load(prefix .. "/usr/lib/omarchy-hymission/hymission.so")
 hl.env("OMARCHY_MATERIAL_GEOMETRY_API", stack.packages[values.hyprland])
+
+-- Everest's glass edge (a narrow rim lit from one side, no bezel) ships as a
+-- shader the compositor reads at start until the next compositor release builds
+-- it in. It matches this build's uniforms, so only this build loads it.
+local glass_edge_builds = { ["0.57.2-1.3"] = true }
+local omarchy_path = os.getenv("OMARCHY_PATH")
+if glass_edge_builds[values.hyprland] and omarchy_path then
+  hl.on("hyprland.start", function()
+    hl.exec_cmd("hyprctl reloadshaders '" .. omarchy_path .. "/default/hypr/shaders'")
+  end)
+end
 -- Earlier plugin releases share one manifest. Record an exact loaded build
 -- when provided; acceptance reports can distinguish it from installed files.
 hl.env("OMARCHY_HYMISSION_BUILD", (values.package or "unrecorded") .. " motion_policy=" .. (values.motion_policy or "unknown"), true)

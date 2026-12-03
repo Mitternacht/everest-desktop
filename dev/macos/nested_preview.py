@@ -158,6 +158,14 @@ def prepare(run, packages_dir):
   stage.install_applications(prefix / "usr/share", FORK)
   home = run / "profile/home"
   (home / ".config/hypr/hyprland.lua").write_text(NESTED_CONFIG)
+  # Shader work: Hyprland reads ~/.config/hypr/shaders/<file> before its built-in
+  # copy, so a changed shader can be tried here without rebuilding the package.
+  shaders = os.environ.get("EVEREST_PREVIEW_SHADERS")
+  if shaders:
+    target = home / ".config/hypr/shaders"
+    target.mkdir(parents=True, exist_ok=True)
+    for shader in Path(shaders).glob("*.frag"):
+      shutil.copyfile(shader, target / shader.name)
   # An installed user has Omarchy's foot entry, whose X-TerminalArg keys let a
   # launcher give a terminal its own app id, which window rules match.
   applications = home / ".local/share/applications"
