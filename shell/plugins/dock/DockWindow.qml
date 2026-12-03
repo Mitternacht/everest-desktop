@@ -380,6 +380,8 @@ PanelWindow {
     // Qt ToolTip and the context menu paint into this same layer outside body.
     // Keep their existing blur while the pointer/menu owns that extra area.
     clipToRegion: !bodyHover.hovered && !window.menuOpen && window.visibleTooltips === 0
+    // Icons on clear glass, as on a Mac: the backdrop stays recognisable.
+    glass: "clear"
     // Keep the native shape attached until the existing tuck animation has
     // carried the body fully off screen. Workspace changes hide it at once.
     active: window.glass && window.shown && body.tuck < window.slotSize + window.surfaceInset * 2 + window.gap

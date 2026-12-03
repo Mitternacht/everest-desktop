@@ -17,7 +17,12 @@ Item {
   // Only opt in when every material pixel in this layer belongs to the card.
   // Shared-surface menus/tooltips temporarily need the unrestricted fallback.
   property bool clipToRegion: true
-  readonly property bool boundedApi: Quickshell.env("OMARCHY_MATERIAL_GEOMETRY_API") === "2"
+  // "regular" frosted glass, or "clear" glass that shows the sharp backdrop
+  // and dims it over bright content. Sent only to compositors that know it.
+  property string glass: "regular"
+  readonly property int geometryApi: Number(Quickshell.env("OMARCHY_MATERIAL_GEOMETRY_API") || 0)
+  readonly property bool boundedApi: geometryApi >= 2
+  readonly property bool glassApi: geometryApi >= 3
   // TransformWatcher tracks item geometry, but not properties on custom
   // Scale/Rotation objects. Callers with those transforms supply their state.
   property var transformState: null
@@ -79,6 +84,7 @@ Item {
     }
     var command = "everest:material_shape " + key + "," + values.map(function(value) { return Number(value.toFixed(4)) }).join(",")
     if (boundedApi) command += "," + (clipToRegion ? "1" : "0")
+    if (glassApi) command += "," + (glass === "clear" ? "clear" : "regular")
     if (command === publishedCommand) return
     Hyprland.dispatch(command)
     publishedKey = key
@@ -100,6 +106,8 @@ Item {
   onRoundingPowerChanged: queueUpdate()
   onClipToRegionChanged: queueUpdate()
   onBoundedApiChanged: queueUpdate()
+  onGlassChanged: queueUpdate()
+  onGlassApiChanged: queueUpdate()
   Component.onCompleted: queueUpdate()
   Component.onDestruction: {
     destroying = true

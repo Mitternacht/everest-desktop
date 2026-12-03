@@ -1,18 +1,19 @@
 -- Optional native code belongs only to the explicitly selected test session.
 -- The packaged plugin also checks the active compositor commit before hooks.
+-- Each exact compositor build maps to the material geometry API it speaks:
+-- 1 card shapes, 2 adds the clip flag, 3 adds the clear/regular glass type.
 local stacks = {
   ["0.56.2"] = {
-    packages = { ["0.56.2-4"] = true, ["0.56.2-4.1"] = true },
+    packages = { ["0.56.2-4"] = "1", ["0.56.2-4.1"] = "1" },
     hymission = "0.11.0",
     source = "91326b304b165b5aa54d98c06baa186c6851de82",
     commit = "efb50993780079460b0cbed1363e2166a2de1d9f",
   },
   ["0.57.2"] = {
-    packages = { ["0.57.2-1.1"] = true },
+    packages = { ["0.57.2-1.1"] = "2", ["0.57.2-1.2"] = "3" },
     hymission = "0.13.0",
     source = "8eec039db1b6f22a7ea569ec62e484daa5a44ae3",
     commit = "11cbc6c577b84ffb1edf4df3fc5b6128c3ae6947",
-    geometry_api = "2",
   },
 }
 local stack = stacks[hl.version()]
@@ -39,7 +40,7 @@ if not stack.packages[values.hyprland] or values.hymission ~= stack.hymission or
 end
 
 hl.plugin.load(prefix .. "/usr/lib/omarchy-hymission/hymission.so")
-hl.env("OMARCHY_MATERIAL_GEOMETRY_API", stack.geometry_api or "1")
+hl.env("OMARCHY_MATERIAL_GEOMETRY_API", stack.packages[values.hyprland])
 -- Earlier plugin releases share one manifest. Record an exact loaded build
 -- when provided; acceptance reports can distinguish it from installed files.
 hl.env("OMARCHY_HYMISSION_BUILD", (values.package or "unrecorded") .. " motion_policy=" .. (values.motion_policy or "unknown"), true)

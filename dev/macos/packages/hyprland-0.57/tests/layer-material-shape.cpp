@@ -15,6 +15,15 @@ int main() {
     assert(bounded && bounded->shape.clip);
     assert(!parse("dock,DP-2,1,2,3,4,1,2,true"));
     assert(!parse("dock,DP-2,1,2,3,4,1,2,1,extra"));
+    // Older callers keep regular glass; a tenth field picks the glass type.
+    assert(parsed->shape.glass == EGlass::REGULAR && bounded->shape.glass == EGlass::REGULAR);
+    const auto clearCard = parse("omarchy-dock,DP-2,8.5,170,600,68,24,2,1,clear");
+    assert(clearCard && clearCard->shape.clip && clearCard->shape.glass == EGlass::CLEAR);
+    const auto regularCard = parse("omarchy-dock,DP-2,8.5,170,600,68,24,2,0,regular");
+    assert(regularCard && !regularCard->shape.clip && regularCard->shape.glass == EGlass::REGULAR);
+    assert(!parse("dock,DP-2,1,2,3,4,1,2,1,Clear") && !parse("dock,DP-2,1,2,3,4,1,2,1,clear,extra"));
+    const auto clearTexture = toTexture(clearCard->shape, {0, 0, 1600, 1000}, 1280, 800);
+    assert(clearTexture && clearTexture->glass == EGlass::CLEAR);
     for (const auto* invalid : {"", "dock,DP-2,1,2,3,4,5", "dock,DP-2,1,2,3,4,5,2,extra", "dock,DP-2,nan,2,3,4,5,2", "dock,DP-2,1,2,inf,4,5,2",
                                 "dock,DP-2,1,2,-3,4,5,2", "dock,DP-2,1,2,0,4,5,2", "dock,DP-2,32769,2,3,4,5,2", "dock,DP-2,1,2,3,4,5,17",
                                 "dock,DP-2,1,2,3px,4,5,2", "dock,DP-2, 1,2,3,4,5,2", "dock\"bad,DP-2,1,2,3,4,5,2"})
@@ -89,6 +98,7 @@ int main() {
     assert(find("omarchy-dock", "DP-1"));
     const auto json = list();
     assert(json.find("layer-local-logical") != std::string::npos && json.find("DP-1") != std::string::npos && json.find("DP-2") == std::string::npos);
+    assert(json.find("\"glass\":\"regular\"") != std::string::npos);
     std::cout << json << '\n';
     shapes.clear();
     for (int i = 0; i < 128; ++i) {
@@ -104,5 +114,5 @@ int main() {
     other.layerNamespace = "overflow";
     other.shape.width = other.shape.height = 10;
     assert(update(other));
-    std::cout << "PASS: finite parsing, limits, clip opt-in, fractional/animated projection, bounded raster output, old/new damage, output isolation, clear and diagnostics\n";
+    std::cout << "PASS: finite parsing, limits, clip opt-in, glass type, fractional/animated projection, bounded raster output, old/new damage, output isolation, clear and diagnostics\n";
 }

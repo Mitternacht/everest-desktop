@@ -20,7 +20,7 @@ fi
 sudo -v
 version=$(pacman -Q hyprland | cut -d ' ' -f 2)
 expected_version=${MACOS_HYPRLAND_PKGVER:-0.56.2-4}
-if [[ $expected_version != "0.56.2-4" && $expected_version != "0.56.2-4.1" && $expected_version != "0.57.2-1.1" ]]; then
+if [[ $expected_version != "0.56.2-4" && $expected_version != "0.56.2-4.1" && $expected_version != "0.57.2-1.2" ]]; then
   echo "Unsupported experimental compositor revision: $expected_version." >&2
   exit 1
 fi
@@ -34,7 +34,7 @@ if [[ $expected_version == 0.57.2-* ]]; then
     echo "Close Chromium before staging its native window-controls preference." >&2
     exit 1
   fi
-  for dependency in "omarchy-hymission 0.13.0-1.1" "omarchy-hyprland-titlebars 0.7.4-1.1" "everest-gtk-theme 20261102-3" "everest-icons 20261102-3"; do
+  for dependency in "omarchy-hymission 0.13.0-1.2" "omarchy-hyprland-titlebars 0.7.4-1.2" "everest-gtk-theme 20261102-3" "everest-icons 20261102-3"; do
     if [[ $(pacman -Q "${dependency%% *}" 2>/dev/null) != "$dependency" ]]; then
       printf 'Install the matching full-profile package first: %s\n' "$dependency" >&2
       exit 1

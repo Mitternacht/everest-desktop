@@ -31,6 +31,18 @@ hl.config({
         clarity = 0,
         aberration = 0.03,
         tint = "rgba(0c0d1259)",
+        -- Clear glass, for cards that ask for it (the Dock): a third of the
+        -- sharp backdrop shows through (more doubles fine text), a narrow lens
+        -- edge bends hard, and the glass darkens over bright content so what
+        -- sits on it stays readable.
+        clear = {
+          refraction = 26,
+          bulb = 12,
+          clarity = 0.35,
+          aberration = 0.02,
+          tint = "rgba(0c0d1226)",
+          dim = 0.3,
+        },
       },
     },
   },
