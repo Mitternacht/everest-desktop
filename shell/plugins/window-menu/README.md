@@ -2,7 +2,7 @@
 
 The green traffic light's menu for the macOS desktop profile, as on a Mac: resting the pointer on the button opens Move & Resize (halves and quarters), Fill & Arrange (Fill, Center), Enter Full Screen and Return to Previous Size. A click on the button itself still enters full screen. The profile's titlebars build posts `hyprbarsbutton` socket2 events as the pointer arrives on and leaves a button added with `menu = "window"`; the choices dispatch to `everest_windows.tile(...)` in `default/hypr/macos-windows.lua`. Nothing runs while the pointer is elsewhere.
 
-It remains dormant until its entry is added to the `plugins` array in `~/.config/omarchy/shell.json`, as `dev/macos/profile-shell.json` does:
+It remains dormant unless the macOS profile's window management is loaded, which sets `EVEREST_WINDOW_MANAGEMENT=1` for the shell, or its entry is in the `plugins` array of `~/.config/omarchy/shell.json`:
 
 ```json
 { "id": "everest.window-menu" }

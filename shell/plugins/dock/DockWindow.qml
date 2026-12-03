@@ -199,6 +199,15 @@ PanelWindow {
   readonly property bool publishesLayout: !!dock && dock.windowManagement
   readonly property string layoutDispatch: publishesLayout && screen ? layoutLiteral() : ""
   onLayoutDispatchChanged: if (layoutDispatch) Qt.callLater(window.publishLayout)
+  // Also when the dock comes up (below), and after a config reload, which
+  // starts the compositor's Lua afresh and forgets what was published.
+
+  Connections {
+    target: window.publishesLayout ? Hyprland : null
+    function onRawEvent(event) {
+      if (event && String(event.name) === "configreloaded") Qt.callLater(window.publishLayout)
+    }
+  }
 
   function publishLayout() {
     if (window.layoutDispatch) Hyprland.dispatch(window.layoutDispatch)
@@ -287,7 +296,10 @@ PanelWindow {
     endMove()
     window.revealed = false
   }
-  Component.onCompleted: if (dock) dock.readMode(workspaceId)
+  Component.onCompleted: {
+    if (dock) dock.readMode(workspaceId)
+    if (layoutDispatch) Qt.callLater(window.publishLayout)
+  }
 
   function openMenu(item, slot) {
     window.settingsMenu = false

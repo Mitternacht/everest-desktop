@@ -15,6 +15,8 @@ Item {
   property var session: null
   readonly property bool opticalMaterial: !Style.reduceMotion && !!shell && !!shell.shellConfig && !!shell.shellConfig.materials && shell.shellConfig.materials.layerGeometry === true
   readonly property var appLibrary: shell ? shell.appLibrary : null
+  // App Exposé on Down needs the macOS profile's window management.
+  readonly property bool windowManagement: Quickshell.env("EVEREST_WINDOW_MANAGEMENT") === "1"
 
   readonly property var terminalEntries: {
     var entries = DesktopEntries.applications.values
@@ -91,7 +93,7 @@ Item {
   // Down shows the selected application's windows in App Exposé, through the
   // macOS profile's window management, instead of switching to it.
   function expose() {
-    if (!root.opened) return
+    if (!root.opened || !root.windowManagement) return
     var group = Model.selectedGroup(root.session, root.groups)
     var window = group && group.windows.length > 0 ? group.windows[0] : null
     root.cancel()
@@ -233,7 +235,7 @@ Item {
             root.step(event.key === Qt.Key_Backtab || (event.modifiers & Qt.ShiftModifier) ? -1 : 1)
           else if (event.key === Qt.Key_Left) root.previous()
           else if (event.key === Qt.Key_Right) root.next()
-          else if (event.key === Qt.Key_Down) root.expose()
+          else if (event.key === Qt.Key_Down && root.windowManagement) root.expose()
           else return
           event.accepted = true
         }

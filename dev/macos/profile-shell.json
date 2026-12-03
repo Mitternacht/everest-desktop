@@ -32,7 +32,7 @@
     "showApps": false,
     "pinned": ["org.gnome.Nautilus", "chromium", "foot", "omacalc", "omawrite"]
   },
-  "plugins": [{ "id": "everest.app-switcher" }, { "id": "everest.window-menu" }],
+  "plugins": [{ "id": "everest.app-switcher" }],
   "menu": { "appearance": "command" },
   "materials": { "layerGeometry": true }
 }
