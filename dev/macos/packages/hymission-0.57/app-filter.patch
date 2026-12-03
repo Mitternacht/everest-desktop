@@ -1,0 +1,236 @@
+diff --git a/src/overview_controller.cpp b/src/overview_controller.cpp
+index 2b92b4a..c89c160 100644
+--- a/src/overview_controller.cpp
++++ b/src/overview_controller.cpp
+@@ -2775,8 +2775,20 @@ SDispatchResult OverviewController::open(const std::string& args) {
+     if (sessionLocked())
+         return {};
+ 
++    const auto appFilter = extractAppFilter(args);
++    if (!appFilter)
++        return {.success = false, .error = "invalid overview app filter: " + args};
++
++    std::string appClass = appFilter->appClass;
++    if (appFilter->activeApp) {
++        const auto focused = Desktop::focusState()->window();
++        if (!focused || focused->metadata().appID().empty())
++            return {.success = false, .error = "activeapp: no focused application"};
++        appClass = focused->metadata().appID();
++    }
++
+     std::string error;
+-    const auto requestedScope = parseScopeOverride(args, error);
++    const auto requestedScope = parseScopeOverride(appFilter->rest, error);
+     if (!requestedScope)
+         return {.success = false, .error = error};
+ 
+@@ -2785,9 +2797,10 @@ SDispatchResult OverviewController::open(const std::string& args) {
+         return {.success = false, .error = "no monitor under cursor"};
+     }
+ 
+-    if ((m_state.phase == Phase::Opening || m_state.phase == Phase::Active) && *requestedScope == m_state.collectionPolicy.requestedScope)
++    if ((m_state.phase == Phase::Opening || m_state.phase == Phase::Active) && *requestedScope == m_state.collectionPolicy.requestedScope && appClass == m_appFilter)
+         return {};
+ 
++    m_appFilter = appClass;
+     beginOpen(monitor, *requestedScope);
+     return {};
+ }
+@@ -2821,7 +2834,8 @@ SDispatchResult OverviewController::toggle(const std::string& args) {
+     if (sessionLocked())
+         return {};
+ 
+-    const auto toggleArguments = parseToggleArguments(args);
++    const auto appFilter = extractAppFilter(args);
++    const auto toggleArguments = appFilter ? parseToggleArguments(appFilter->rest) : std::nullopt;
+     if (!toggleArguments)
+         return {.success = false, .error = "invalid toggle argument: " + args};
+ 
+@@ -2830,7 +2844,9 @@ SDispatchResult OverviewController::toggle(const std::string& args) {
+     if (m_state.phase == Phase::Inactive || m_state.phase == Phase::Closing || m_state.phase == Phase::ClosingSettle) {
+         const bool activateSwitchSession = toggleSwitchModeEnabled();
+         m_toggleOpeningSwitchSession = activateSwitchSession;
+-        const auto result = open(toggleArguments->scope);
++        const auto openArguments = toggleArguments->scope.empty() || appFilter->token.empty() ? toggleArguments->scope + appFilter->token
++                                                                                                : toggleArguments->scope + "," + appFilter->token;
++        const auto result = open(openArguments);
+         m_toggleOpeningSwitchSession = false;
+         if (!result.success)
+             return result;
+@@ -4315,6 +4331,11 @@ bool OverviewController::shouldRenderWindowHook(const PHLWINDOW& window, const P
+         !windowMatchesActiveSearch(window))
+         return false;
+ 
++    // App Exposé leaves the other applications' windows out the same way.
++    if (isVisible() && !m_state.collectionPolicy.appClass.empty() && window && monitor && ownsMonitor(monitor) &&
++        !appFilterMatches(m_state.collectionPolicy.appClass, window->metadata().appID()))
++        return false;
++
+     // Single-surface windows use an independent texture and must be omitted
+     // from the regular pass. Multi-surface windows stay visible long enough to
+     // capture their fully composited pixels before the strip covers them.
+@@ -6412,6 +6433,10 @@ bool OverviewController::beginTrackpadGesture(bool openOnly, ScopeOverride reque
+     if (m_state.phase == Phase::Closing || m_state.phase == Phase::ClosingSettle)
+         return false;
+ 
++    // A gesture opens the whole overview, never a previous App Exposé.
++    if (!isVisible())
++        m_appFilter.clear();
++
+     const bool opening = !isVisible() || openOnly || m_state.phase == Phase::Opening;
+     const double initialDelta = normalizedGestureDelta(event, direction, deltaScale, gestureInvertVerticalEnabled());
+     const int    initialDirectionSign = signedUnit(initialDelta);
+@@ -8449,6 +8474,9 @@ bool OverviewController::windowMatchesOverviewScope(const PHLWINDOW& window, con
+     if (!window)
+         return false;
+ 
++    if (!appFilterMatches(state.collectionPolicy.appClass, window->metadata().appID()))
++        return false;
++
+     if (!window->mapped() || isWindowFadingOut(window) || window->isHidden())
+         return false;
+ 
+@@ -15286,6 +15314,7 @@ OverviewController::State OverviewController::buildState(const PHLMONITOR& monit
+     state.ownerMonitor = monitor;
+     state.ownerWorkspace = monitor->m_activeWorkspace;
+     state.collectionPolicy = loadCollectionPolicy(requestedScope);
++    state.collectionPolicy.appClass = m_appFilter;
+     state.suppressWorkspaceStrip = suppressWorkspaceStrip;
+     const auto focusedWindow = Desktop::focusState()->window();
+     state.focusBeforeOpen = focusedWindow;
+@@ -15508,7 +15537,8 @@ OverviewController::State OverviewController::buildState(const PHLMONITOR& monit
+         previousLayoutState->collectionPolicy.requestedScope == state.collectionPolicy.requestedScope &&
+         previousLayoutState->collectionPolicy.onlyActiveMonitor == state.collectionPolicy.onlyActiveMonitor &&
+         previousLayoutState->collectionPolicy.onlyActiveWorkspace == state.collectionPolicy.onlyActiveWorkspace &&
+-        previousLayoutState->collectionPolicy.includeSpecial == state.collectionPolicy.includeSpecial) {
++        previousLayoutState->collectionPolicy.includeSpecial == state.collectionPolicy.includeSpecial &&
++        previousLayoutState->collectionPolicy.appClass == state.collectionPolicy.appClass) {
+         state.layoutSession = previousLayoutState->layoutSession;
+         state.layoutIdentityOwners = previousLayoutState->layoutIdentityOwners;
+     }
+diff --git a/src/overview_controller.hpp b/src/overview_controller.hpp
+index 4943322..9dd43e1 100644
+--- a/src/overview_controller.hpp
++++ b/src/overview_controller.hpp
+@@ -198,6 +198,8 @@ class OverviewController {
+         bool          onlyActiveWorkspace = false;
+         bool          onlyActiveMonitor = true;
+         bool          includeSpecial = false;
++        // Omarchy App Exposé: only this class's windows, when not empty.
++        std::string   appClass;
+     };
+ 
+     struct FullscreenWorkspaceBackup {
+@@ -1144,6 +1146,8 @@ class OverviewController {
+     pid_t                     m_searchInputPid = -1;
+     wl_event_source*          m_searchInputSource = nullptr;
+     std::string               m_searchQuery;
++    // The class the open overview shows alone, from activeapp or class:.
++    std::string               m_appFilter;
+     std::string               m_searchNormalizedQuery;
+     wl_event_source*          m_searchFocusTimer = nullptr;
+     SearchFocusWait           m_searchFocusWait;
+diff --git a/src/overview_logic.cpp b/src/overview_logic.cpp
+index ddfd22a..66476ce 100644
+--- a/src/overview_logic.cpp
++++ b/src/overview_logic.cpp
+@@ -713,6 +713,43 @@ std::optional<std::size_t> resolveSpatialPickChord(const SpatialPickMap& map, st
+     return route->windowIndex;
+ }
+ 
++std::optional<AppFilterArguments> extractAppFilter(std::string_view value) {
++    AppFilterArguments result;
++    value = trimAsciiWhitespace(value);
++    if (value.empty())
++        return result;
++
++    while (true) {
++        const std::size_t separator = value.find(',');
++        const std::string_view token = trimAsciiWhitespace(value.substr(0, separator));
++        if (token.empty())
++            return std::nullopt;
++
++        if (token == "activeapp" || token.starts_with("class:")) {
++            const std::string_view appClass = token == "activeapp" ? std::string_view{} : trimAsciiWhitespace(token.substr(6));
++            if (!result.token.empty() || (token != "activeapp" && appClass.empty()))
++                return std::nullopt;
++            result.token = std::string(token);
++            result.activeApp = token == "activeapp";
++            result.appClass = std::string(appClass);
++        } else {
++            if (!result.rest.empty())
++                result.rest += ',';
++            result.rest += token;
++        }
++
++        if (separator == std::string_view::npos)
++            break;
++        value.remove_prefix(separator + 1);
++    }
++
++    return result;
++}
++
++bool appFilterMatches(std::string_view filter, std::string_view appID) {
++    return filter.empty() || filter == appID;
++}
++
+ std::optional<ToggleArguments> parseToggleArguments(std::string_view value) {
+     ToggleArguments result;
+     value = trimAsciiWhitespace(value);
+diff --git a/src/overview_logic.hpp b/src/overview_logic.hpp
+index fdab804..16771d0 100644
+--- a/src/overview_logic.hpp
++++ b/src/overview_logic.hpp
+@@ -131,6 +131,17 @@ struct ToggleArguments {
+     ToggleDirection direction = ToggleDirection::Forward;
+ };
+ 
++// Omarchy: one application's windows only, as App Exposé shows them. The
++// `activeapp` token stands for the focused window's class, resolved when the
++// overview opens; `class:<id>` names one. `rest` keeps the other tokens, for the
++// scope and toggle parsers, and `token` the filter itself.
++struct AppFilterArguments {
++    std::string rest;
++    std::string token;
++    std::string appClass;
++    bool        activeApp = false;
++};
++
+ struct SpatialPickPoint {
+     double x = 0.0;
+     double y = 0.0;
+@@ -222,6 +233,8 @@ struct WorkspaceSwipeProgress {
+ [[nodiscard]] std::optional<std::size_t> resolveSpatialPickPrimary(const SpatialPickMap& map, std::size_t primaryKeyIndex);
+ [[nodiscard]] std::optional<std::size_t> resolveSpatialPickChord(const SpatialPickMap& map, std::size_t primaryKeyIndex, std::size_t secondaryKeyIndex);
+ [[nodiscard]] std::optional<ToggleArguments> parseToggleArguments(std::string_view value);
++[[nodiscard]] std::optional<AppFilterArguments> extractAppFilter(std::string_view value);
++[[nodiscard]] bool appFilterMatches(std::string_view filter, std::string_view appID);
+ [[nodiscard]] std::optional<std::string>     legacyFullscreenDispatcherArguments(std::string_view mode, std::string_view action);
+ [[nodiscard]] Rect                       lerpRect(const Rect& from, const Rect& to, double t);
+ [[nodiscard]] Rect                       gestureIncomingWorkspaceEndpoint(const Rect& live, double renderOffsetX, double renderOffsetY);
+diff --git a/tools/overview_logic_test.cpp b/tools/overview_logic_test.cpp
+index b83b1af..0fc52a3 100644
+--- a/tools/overview_logic_test.cpp
++++ b/tools/overview_logic_test.cpp
+@@ -496,6 +496,20 @@ int main() {
+     ok &= expect(!parseToggleArguments("unknown").has_value(), "toggle arguments should reject unknown values");
+     ok &= expect(!parseToggleArguments("reverse,reverse").has_value(), "toggle arguments should reject duplicate direction values");
+     ok &= expect(!parseToggleArguments("forceall,").has_value(), "toggle arguments should reject empty trailing values");
++    const auto noFilter = extractAppFilter("forceall, reverse");
++    ok &= expect(noFilter && noFilter->rest == "forceall,reverse" && noFilter->token.empty() && !noFilter->activeApp,
++                 "arguments without an app filter should pass through unchanged");
++    const auto activeAppFilter = extractAppFilter("forceall,activeapp");
++    ok &= expect(activeAppFilter && activeAppFilter->rest == "forceall" && activeAppFilter->activeApp && activeAppFilter->token == "activeapp",
++                 "activeapp should be split from the scope");
++    const auto classFilter = extractAppFilter("class: org.gnome.Nautilus ,reverse");
++    ok &= expect(classFilter && classFilter->rest == "reverse" && classFilter->appClass == "org.gnome.Nautilus" && !classFilter->activeApp,
++                 "class: should name the application to show");
++    ok &= expect(!extractAppFilter("activeapp,class:foot").has_value(), "only one app filter should be accepted");
++    ok &= expect(!extractAppFilter("class:").has_value(), "an empty class filter should be rejected");
++    ok &= expect(!extractAppFilter("forceall,,activeapp").has_value(), "empty tokens should still be rejected");
++    ok &= expect(appFilterMatches("", "anything") && appFilterMatches("foot", "foot") && !appFilterMatches("foot", "footclient"),
++                 "the app filter should match classes exactly");
+     ok &= expect(legacyFullscreenDispatcherArguments("", "") == std::optional<std::string>{"0 toggle"},
+                  "Lua fullscreen arguments should default to fullscreen toggle");
+     ok &= expect(legacyFullscreenDispatcherArguments("maximized", "toggle") == std::optional<std::string>{"1 toggle"},
