@@ -58,7 +58,7 @@ Three-finger horizontal gestures track Spaces directly, including reversal and c
 | Super+Z / Super+Shift+Z | Ctrl+Z / Ctrl+Shift+Z (undo / redo) | Nothing | (none) |
 | Super+R | Ctrl+R (reload) | Nothing | (none) |
 | Super+L | Ctrl+L (location bar) | Nothing | Cycle Space layout, still on Super+Alt+L and XF86Display |
-| Super+comma | Ctrl+comma (settings) | Nothing | Act on notification; Super+Ctrl+comma still drives notifications |
+| Super+comma | Ctrl+comma (settings); System Settings with no window focused | Nothing | Act on notification; Super+Ctrl+comma still drives notifications |
 | Super+\` / Super+Shift+\` | Next / previous window of the active application on this Space | same | Quake console, now Super+Alt+\` (move window there: Super+Shift+Alt+\`) |
 | Super+Alt+W | Close the window, for applications without Ctrl+W | same | (none) |
 | Super+Tab / Super+Shift+Tab | Application switcher, release commits | same | Next / previous Space |

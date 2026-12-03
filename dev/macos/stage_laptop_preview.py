@@ -280,6 +280,11 @@ def write_launchers(private, prefix):
   write(helper, native_wrapper(prefix, "usr/lib/omarchy-hymission/hymission-search-input.native", guard=False), executable=True)
 
 
+def install_applications(share, fork):
+  """Desktop entries the profile adds ahead of the system's, by XDG_DATA_DIRS order."""
+  shutil.copytree(fork / "dev/macos/applications", share / "applications", dirs_exist_ok=True)
+
+
 def seed_profile(private, fork, prefix, values, materials):
   home = private / "profile/home"
   config = home / ".config"
@@ -394,6 +399,7 @@ def stage(args):
       write(private / "session/bin" / name, f'#!/bin/bash\nset -euo pipefail\nsource "{prefix}/session/guard"\n# {reason}\nexit 0\n', executable=True)
     write_launchers(private, prefix)
     seed_profile(private, fork_copy, prefix, values, args.materials)
+    install_applications(private / "usr/share", fork_copy)
     required_assets = ("usr/share/icons/Everest/index.theme", "usr/share/icons/Everest/icon-theme.cache",
                        "usr/share/themes/Everest-Light/gtk-4.0/gtk.css", "usr/share/themes/Everest-Dark/gtk-4.0/gtk.css",
                        "source/omarchy/themes/everest-dark/backgrounds/00-alpenglow.png")

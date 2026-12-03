@@ -1,0 +1,12 @@
+[Desktop Entry]
+# Every window of the Everest shell has the class org.quickshell, and System
+# Settings is the one a session shows. This entry stands in for Quickshell's
+# own, so the titlebar, menu bar, Dock and launcher name it.
+Type=Application
+Name=System Settings
+Icon=preferences-system
+Exec=omarchy-shell everest.settings open
+StartupWMClass=org.quickshell
+Categories=Settings;
+Keywords=preferences;wifi;bluetooth;sound;displays;appearance;dock;keyboard;trackpad;battery;
+Terminal=false

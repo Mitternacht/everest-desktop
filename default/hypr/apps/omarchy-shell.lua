@@ -22,6 +22,11 @@ hl.layer_rule({ match = { namespace = "omarchy-shutdown" }, no_anim = true, anim
 -- The restart cover is a still of the screen it covers and fades itself out.
 hl.layer_rule({ match = { namespace = "omarchy-restart-cover" }, no_anim = true, animation = "none" })
 
+-- System Settings floats at its own size on every workspace. It is matched by
+-- class, as its title is translated; the shell's only other ordinary window is
+-- the dev gallery, which the rule after this one maximizes.
+o.window({ class = "^org.quickshell$" }, { float = true, center = true, size = "960 680" })
+
 -- Dev gallery is the main shell workbench; open it maximized like
 -- SUPER+ALT+F so component previews have the whole workspace.
 o.window({ class = "^org.quickshell$", title = "^Omarchy shell – dev gallery$" }, { maximize = true })

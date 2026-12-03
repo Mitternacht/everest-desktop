@@ -1,0 +1,149 @@
+import QtQuick
+import qs.Commons
+import qs.Commons as Commons
+import qs.Ui
+import "SettingsModel.js" as Model
+
+// The search field and the list of panes. Typing filters the list and Up and
+// Down move through it without leaving the field.
+Item {
+  id: sidebar
+
+  property string current: ""
+  readonly property var panes: Model.filterPanes(search.text, Commons.I18n.t)
+
+  // picked: chosen by a click or Return. walked: passed over with the arrows,
+  // which shows a pane but opens nothing.
+  signal picked(string pane)
+  signal walked(string pane)
+
+  function focusSearch() {
+    search.forceActiveFocus()
+    search.selectAll()
+  }
+
+  function clearSearch() { search.text = "" }
+
+  function step(direction) {
+    var next = Model.neighbourPane(panes, current, direction)
+    if (next !== current) walked(next)
+  }
+
+  TextField {
+    id: search
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.margins: Style.space(10)
+    placeholderText: Commons.I18n.t("settings.search")
+    Keys.onUpPressed: sidebar.step(-1)
+    Keys.onDownPressed: sidebar.step(1)
+    Keys.onReturnPressed: if (sidebar.panes.length > 0) sidebar.picked(Model.neighbourPane(sidebar.panes, sidebar.current, 0))
+    Keys.onEnterPressed: if (sidebar.panes.length > 0) sidebar.picked(Model.neighbourPane(sidebar.panes, sidebar.current, 0))
+    Keys.onEscapePressed: function(event) {
+      if (text !== "") text = ""
+      else event.accepted = false
+    }
+  }
+
+  ListView {
+    id: list
+    anchors.top: search.bottom
+    anchors.topMargin: Style.space(10)
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    clip: true
+    boundsBehavior: Flickable.StopAtBounds
+    model: sidebar.panes
+    currentIndex: {
+      for (var i = 0; i < sidebar.panes.length; i++)
+        if (sidebar.panes[i].id === sidebar.current) return i
+      return -1
+    }
+    highlightFollowsCurrentItem: false
+    onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
+
+    WheelScroll {
+      flickable: list
+      stepHeight: Style.space(36)
+    }
+
+    delegate: Item {
+      id: entry
+      required property var modelData
+      required property int index
+      readonly property bool selected: modelData.id === sidebar.current
+      // A new group is set off by a gap.
+      readonly property int gap: index > 0 && sidebar.panes[index - 1].group !== modelData.group ? Style.space(12) : 0
+
+      width: list.width
+      height: Style.space(34) + gap
+
+      Rectangle {
+        x: Style.space(8)
+        y: entry.gap + Style.space(1)
+        width: parent.width - x * 2
+        height: Style.space(32)
+        radius: Style.space(8)
+        color: entry.selected ? Commons.Color.pick("glass.active", Commons.Color.accent)
+          : pointer.containsMouse ? Util.alpha(Commons.Color.foreground, 0.08)
+          : "transparent"
+
+        Rectangle {
+          id: badge
+          anchors.left: parent.left
+          anchors.leftMargin: Style.space(7)
+          anchors.verticalCenter: parent.verticalCenter
+          width: Style.space(22)
+          height: width
+          radius: Style.space(6)
+          color: entry.modelData.tint
+
+          Text {
+            textFormat: Text.PlainText
+            anchors.centerIn: parent
+            text: String.fromCodePoint(entry.modelData.glyph)
+            color: "#ffffff"
+            font.family: Style.font.family
+            font.pixelSize: Style.font.icon
+          }
+        }
+
+        Text {
+          textFormat: Text.PlainText
+          anchors.left: badge.right
+          anchors.leftMargin: Style.space(9)
+          anchors.right: parent.right
+          anchors.rightMargin: Style.space(8)
+          anchors.verticalCenter: parent.verticalCenter
+          text: Model.paneTitle(entry.modelData.id, Commons.I18n.t)
+          color: entry.selected ? "#ffffff" : Commons.Color.foreground
+          font.family: Style.font.family
+          font.pixelSize: Style.font.body
+          elide: Text.ElideRight
+        }
+
+        MouseArea {
+          id: pointer
+          anchors.fill: parent
+          hoverEnabled: true
+          cursorShape: Qt.PointingHandCursor
+          onClicked: sidebar.picked(entry.modelData.id)
+        }
+      }
+    }
+  }
+
+  Text {
+    textFormat: Text.PlainText
+    anchors.top: list.top
+    anchors.topMargin: Style.space(8)
+    anchors.horizontalCenter: parent.horizontalCenter
+    visible: sidebar.panes.length === 0
+    text: Commons.I18n.t("settings.noResults")
+    color: Commons.Color.muted
+    font.family: Style.font.family
+    font.pixelSize: Style.font.body
+  }
+}

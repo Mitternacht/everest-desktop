@@ -5,6 +5,10 @@
   "apps": {
     "label": "Apps"
   },
+  "preferences": {
+    "label": "System Settings…",
+    "description": "Wi-Fi, sound, displays, appearance, Dock and input"
+  },
   "learn": {
     "label": "Learn"
   },

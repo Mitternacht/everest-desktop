@@ -445,7 +445,7 @@ function commandHomeRows(rootRows, appRows, pins) {
     if (row && !seen[row.appId]) { favorites.push(row); seen[row.appId] = true }
   }
   if (!favorites.length) return rootRows
-  return favorites.concat(rootRows.filter(function(row) { return ["apps", "appearance", "system"].indexOf(row.itemId) >= 0 }))
+  return favorites.concat(rootRows.filter(function(row) { return ["apps", "preferences", "appearance", "system"].indexOf(row.itemId) >= 0 }))
 }
 
 function displayRow(items, itemOrder, checkedResults, disabledResults, entry, detail, score, section) {
