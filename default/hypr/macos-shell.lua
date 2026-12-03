@@ -60,6 +60,15 @@ hl.layer_rule({
   no_anim = true,
 })
 
+-- The Dock's Apps grid: a card of glass like the command menu.
+hl.layer_rule({
+  name = "everest-apps-material",
+  match = { namespace = "^omarchy-dock-apps$" },
+  blur = true,
+  ignore_alpha = 0.2,
+  no_anim = true,
+})
+
 -- The green traffic light's window menu (shell/plugins/window-menu).
 hl.layer_rule({
   name = "everest-window-menu-material",

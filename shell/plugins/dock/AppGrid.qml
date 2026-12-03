@@ -12,6 +12,16 @@ Item {
   property var dock: null
 
   property bool opened: false
+  // Over the profile's glass the grid is a card of it, like Spotlight: the
+  // compositor draws the glass, so there is no scrim, fill or outline.
+  readonly property bool glass: {
+    var shell = dock ? dock.shell : null
+    return !Style.reduceMotion && !!shell && !!shell.shellConfig && !!shell.shellConfig.materials
+      && shell.shellConfig.materials.layerGeometry === true
+  }
+  readonly property real cardRadius: glass ? Style.space(24) : Style.cornerRadius
+  // Secondary text stays readable where the glass sits over a bright window.
+  readonly property real secondaryOpacity: glass ? 0.78 : 0.58
   // While an app is dragged out toward the dock, the grid steps aside so the
   // dock shows through, and the app's icon follows the pointer. The grid keeps
   // the pointer for as long as the button is held, and tells the dock where it
@@ -196,7 +206,7 @@ Item {
     WlrLayershell.namespace: "omarchy-dock-apps"
     Rectangle {
       anchors.fill: parent
-      color: Commons.Color.menu.scrim
+      color: root.glass ? "transparent" : Commons.Color.menu.scrim
       opacity: root.dragging ? 0 : 1
 
       Behavior on opacity {
@@ -214,16 +224,39 @@ Item {
       }
     }
 
+    // The right-click menu paints into this layer outside the card, so blur is
+    // unrestricted while it is open.
+    LayerMaterial {
+      layerWindow: panel
+      regionItem: card
+      shell: root.dock ? root.dock.shell : null
+      radius: card.radius
+      clipToRegion: !root.menuEntry
+      active: root.opened
+    }
+
+    CardShadow {
+      anchors.fill: card
+      visible: root.glass
+      casts: false
+      radius: card.radius
+      opacity: card.opacity
+    }
+
     BorderSurface {
       id: card
       width: root.cardWidth
       height: root.cardHeight
       anchors.centerIn: parent
-      radius: Style.cornerRadius
-      color: Commons.Color.menu.background
-      borderSpec: Border.surfaceSpec("menu", "border", Commons.Color.menu.border, root.borderWidth)
+      radius: root.cardRadius
+      color: root.glass
+        ? Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), Commons.Color.pickAlpha("glass.panel-alpha", Commons.Color.menu.background.a))
+        : Commons.Color.menu.background
+      borderSpec: root.glass ? Border.none() : Border.surfaceSpec("menu", "border", Commons.Color.menu.border, root.borderWidth)
       padding: root.contentMargin
       opacity: root.dragging ? 0 : 1
+
+      Loader { anchors.fill: parent; active: root.glass; sourceComponent: GlassRim { radius: card.radius } }
 
       Behavior on opacity {
         id: cardFade
@@ -306,8 +339,8 @@ Item {
           x: root.cellGutter
           width: parent.width - root.cellGutter * 2
           height: root.headerHeight
-          radius: Style.cornerRadius
-          color: Util.alpha(Commons.Color.menu.text, 0.06)
+          radius: root.glass ? height / 2 : Style.cornerRadius
+          color: Util.alpha(Commons.Color.menu.text, root.glass ? 0.09 : 0.06)
 
           Text {
             anchors.left: parent.left
@@ -318,7 +351,7 @@ Item {
             textFormat: Text.PlainText
             text: root.filterText || Commons.I18n.t("dock.searchApps")
             color: Commons.Color.menu.text
-            opacity: root.filterText ? 1 : 0.58
+            opacity: root.filterText ? 1 : root.secondaryOpacity
             font.family: Style.font.menuFamily
             font.pixelSize: Style.font.heading
             font.letterSpacing: Style.tracking(Style.font.heading)
@@ -417,7 +450,7 @@ Item {
                 textFormat: Text.PlainText
                 text: root.appLibrary ? root.appLibrary.version(cell.modelData) : ""
                 color: Commons.Color.menu.text
-                opacity: 0.58
+                opacity: root.secondaryOpacity
                 font.family: Style.font.menuFamily
                 font.pixelSize: Style.font.caption
                 font.letterSpacing: Style.tracking(Style.font.caption)
@@ -509,8 +542,12 @@ Item {
       y: Math.min(root.menuPoint.y, panel.height - height - Style.gapsOut)
       radius: Style.cornerRadius
       color: Commons.Color.popups.background
-      borderSpec: Border.surfaceSpec("popups", "border", Commons.Color.popups.border, Style.normalBorderWidth)
+      borderSpec: root.glass ? Border.none()
+        : Border.surfaceSpec("popups", "border", Commons.Color.popups.border, Style.normalBorderWidth)
       padding: Style.spacing.sm
+
+      CardShadow { anchors.fill: parent; z: -1; visible: root.glass; casts: false; radius: parent.radius }
+      GlassRim { anchors.fill: parent; visible: root.glass; radius: parent.radius }
 
       MouseArea {
         anchors.fill: parent

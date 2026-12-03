@@ -114,6 +114,7 @@ for _, namespace in ipairs({
   "everest-control-center",
   "everest-notification-center",
   "omarchy-menu",
+  "omarchy-dock-apps",
   "everest-window-menu",
   "everest-software-update",
   "everest-app-switcher",
