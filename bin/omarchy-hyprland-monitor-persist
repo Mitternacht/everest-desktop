@@ -34,6 +34,10 @@ if [[ ! $output =~ ^[A-Za-z0-9._-]+$ || ! $scale =~ ^[0-9]+([.][0-9]+)?$ ]] ||
   exit 1
 fi
 
+# A change on trial is applied by the command that asked, but not saved: it is
+# gone with the next config reload unless the command is run again without this.
+[[ -z ${OMARCHY_MONITOR_NO_SAVE:-} ]] || exit 0
+
 settings="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/monitors/settings"
 identity=$(omarchy-hyprland-monitor-identity "$output")
 
