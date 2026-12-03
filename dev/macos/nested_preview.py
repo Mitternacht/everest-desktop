@@ -126,7 +126,9 @@ def prepare(run, packages_dir):
   stubs.mkdir()
   for name in HOST_ACTIONS:
     stub = stubs / name
-    stub.write_text("#!/bin/bash\n# The nested preview never acts on the host session.\nexit 0\n")
+    # omarchy-update-available exits 0 to say an update is waiting: say none is.
+    status = 1 if name == "omarchy-update-available" else 0
+    stub.write_text(f"#!/bin/bash\n# The nested preview never acts on the host session.\nexit {status}\n")
     stub.chmod(0o755)
   return prefix, home, stubs
 
