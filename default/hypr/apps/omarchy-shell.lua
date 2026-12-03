@@ -25,3 +25,7 @@ hl.layer_rule({ match = { namespace = "omarchy-restart-cover" }, no_anim = true,
 -- Dev gallery is the main shell workbench; open it maximized like
 -- SUPER+ALT+F so component previews have the whole workspace.
 o.window({ class = "^org.quickshell$", title = "^Omarchy shell – dev gallery$" }, { maximize = true })
+
+-- System Settings floats at its own size on every workspace. Its title is
+-- translated; on a floating workspace other languages float all the same.
+o.window({ class = "^org.quickshell$", title = "^System Settings$" }, { float = true, center = true, size = "960 680" })
