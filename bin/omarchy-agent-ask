@@ -1,0 +1,196 @@
+#!/bin/bash
+
+# omarchy:summary=Ask the default agent about the focused window or what is on the clipboard
+# omarchy:subcommand=window — Hand the agent a screenshot of the focused window and the text OCR reads from it
+# omarchy:subcommand=clipboard — Have the agent explain the clipboard's text or image
+# omarchy:examples=omarchy agent ask window | omarchy agent ask clipboard
+
+# Runs in two steps. On the keypress it takes what the agent should see, before
+# a new window can take the focus: the focused window's own buffer (never its
+# area of the screen, which another window may cover), or the clipboard. Then
+# it opens a floating terminal that reads the text out of any image with
+# tesseract, as `omarchy capture text` does, and starts the default agent with
+# a prompt naming both. Everything stays in a private directory under
+# $XDG_RUNTIME_DIR, which is gone at logout.
+
+set -uo pipefail
+
+INLINE_TEXT_LIMIT=6000
+APP_ID="org.omarchy.agent-ask"
+
+notify() {
+  omarchy-notification-send -g 󰚩 "$@"
+}
+
+usage() {
+  echo "Usage: omarchy agent ask <window|clipboard>" >&2
+  exit 2
+}
+
+context_root() {
+  echo "${XDG_RUNTIME_DIR:-/run/user/$UID}/everest/ask"
+}
+
+# A directory only this user can read, for one question. Ones from earlier
+# questions that day are cleared out as a new one starts.
+new_context() {
+  local root
+  root=$(context_root)
+  mkdir -p "$root" && chmod 700 "$root" "$(dirname "$root")" || return 1
+  find "$root" -mindepth 1 -maxdepth 1 -type d -mmin +720 -exec rm -rf {} + 2>/dev/null
+  mktemp -d "$root/$(date +%Y%m%d-%H%M%S)-XXXX"
+}
+
+capture_window() {
+  local dir=$1 window stable geometry
+  window=$(hyprctl -j activewindow 2>/dev/null)
+  if [[ -z $(jq -r '.address // empty' <<<"$window" 2>/dev/null) ]]; then
+    notify "$(omarchy-i18n everest.askNoWindow)"
+    return 1
+  fi
+  printf '%s\n' "$window" >"$dir/window.json"
+  stable=$(jq -r '.stableId // empty' <<<"$window")
+
+  # A compositor without toplevel capture still has the window's area, which
+  # is right while it is in front, as it is the moment the key is pressed.
+  if [[ -z $stable ]] || ! timeout 5 grim -T "$stable" "$dir/window.png" 2>/dev/null; then
+    geometry=$(jq -r '"\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"' <<<"$window")
+    timeout 5 grim -g "$geometry" "$dir/window.png" 2>/dev/null
+  fi
+  if [[ ! -s $dir/window.png ]]; then
+    notify "$(omarchy-i18n everest.askCaptureFailed)"
+    return 1
+  fi
+}
+
+capture_clipboard() {
+  local dir=$1 types image_type
+  types=$(wl-paste --list-types 2>/dev/null)
+  if [[ -z $types ]]; then
+    notify "$(omarchy-i18n everest.askClipboardEmpty)"
+    return 1
+  fi
+  # Password managers mark what they copy; that never goes to an agent.
+  if grep -qx 'x-kde-passwordManagerHint' <<<"$types"; then
+    notify "$(omarchy-i18n everest.askClipboardSecret)"
+    return 1
+  fi
+  image_type=$(grep -m1 -E '^image/(png|jpeg|webp|gif|bmp)$' <<<"$types")
+  if [[ -n $image_type ]]; then
+    wl-paste --no-newline --type "$image_type" 2>/dev/null | magick - "$dir/clipboard.png" 2>/dev/null
+  elif grep -qE '^(text/plain|UTF8_STRING|STRING|TEXT)' <<<"$types"; then
+    wl-paste --no-newline --type text 2>/dev/null >"$dir/clipboard.txt"
+  fi
+  if [[ ! -s $dir/clipboard.png && ! -s $dir/clipboard.txt ]]; then
+    notify "$(omarchy-i18n everest.askClipboardEmpty)"
+    return 1
+  fi
+}
+
+# The text in an image. Screen text is small for tesseract, so it reads an
+# enlarged grey copy, and the page segmentation finds the columns of a window.
+read_text() {
+  local image=$1 out=$2
+  magick "$image" -resize 200% -colorspace Gray "${out%.txt}-ocr.png" 2>/dev/null || cp "$image" "${out%.txt}-ocr.png"
+  tesseract "${out%.txt}-ocr.png" stdout --oem 1 --psm 3 -l "${OMARCHY_OCR_LANGS:-eng}" -c preserve_interword_spaces=1 2>/dev/null |
+    sed -e 's/[[:space:]]*$//' | cat -s >"$out"
+  rm -f "${out%.txt}-ocr.png"
+}
+
+# A block of text for the prompt: all of it when short, else its start and
+# where the whole is.
+quoted() {
+  local file=$1 size
+  size=$(wc -m <"$file")
+  echo "<<<"
+  if (( size > INLINE_TEXT_LIMIT )); then
+    head -c "$INLINE_TEXT_LIMIT" "$file"
+    echo
+    echo "[... cut here; the whole text is in $file]"
+  else
+    cat "$file"
+    echo
+  fi
+  echo ">>>"
+}
+
+window_prompt() {
+  local dir=$1 app title
+  app=$(jq -r '.class // ""' "$dir/window.json")
+  title=$(jq -r '.title // ""' "$dir/window.json")
+  cat <<PROMPT
+I pressed "Ask about this window" on my desktop. The window is:
+
+App: $app
+Title: $title
+Screenshot: $dir/window.png
+
+Look at the screenshot. This is the text OCR read from it, which may have recognition mistakes:
+$(if [[ -s $dir/text.txt ]]; then quoted "$dir/text.txt"; else echo "(OCR found no text)"; fi)
+
+Say in a sentence or two what the window shows, then wait for my question. Answer in the language I ask in.
+PROMPT
+}
+
+clipboard_prompt() {
+  local dir=$1
+  if [[ -s $dir/clipboard.png ]]; then
+    cat <<PROMPT
+Explain the image on my clipboard: $dir/clipboard.png
+
+Look at the image. This is the text OCR read from it, which may have recognition mistakes:
+$(if [[ -s $dir/text.txt ]]; then quoted "$dir/text.txt"; else echo "(OCR found no text)"; fi)
+
+Explain what it shows and what matters about it, briefly, then wait for my follow-up.
+PROMPT
+  else
+    cat <<PROMPT
+Explain this, which I copied to my clipboard:
+$(quoted "$dir/clipboard.txt")
+
+Say what it is and explain it plainly and briefly: for code, what it does; for an error, what it means and how to fix it; for prose, the gist. Then wait for my follow-up. Answer in the language I ask in.
+PROMPT
+  fi
+}
+
+# The second step, inside the floating terminal.
+in_terminal() {
+  local dir=$1 prompt
+  [[ -d $dir && -O $dir ]] || exit 1
+  if [[ -s $dir/window.png ]]; then
+    printf '%s\n' "$(omarchy-i18n everest.askReadingWindow)"
+    read_text "$dir/window.png" "$dir/text.txt"
+    prompt=$(window_prompt "$dir")
+  elif [[ -s $dir/clipboard.png ]]; then
+    printf '%s\n' "$(omarchy-i18n everest.askReadingClipboard)"
+    read_text "$dir/clipboard.png" "$dir/text.txt"
+    prompt=$(clipboard_prompt "$dir")
+  else
+    prompt=$(clipboard_prompt "$dir")
+  fi
+  printf '%s\n' "$prompt" >"$dir/prompt.txt"
+  printf '\033[2J\033[3J\033[H'
+  # With no default agent yet, --pick opens the agents panel to choose one,
+  # with the prompt waiting on the clipboard.
+  exec omarchy-agent --inline --pick --prompt "$prompt"
+}
+
+case "${1:-}" in
+  window | clipboard)
+    dir=$(new_context) || exit 1
+    if [[ $1 == "window" ]]; then
+      capture_window "$dir" || { rm -rf "$dir"; exit 1; }
+      title=$(omarchy-i18n everest.askWindowTitle)
+    else
+      capture_clipboard "$dir" || { rm -rf "$dir"; exit 1; }
+      title=$(omarchy-i18n everest.askClipboardTitle)
+    fi
+    exec omarchy-launch-tui --app-id="$APP_ID" --title="$title" omarchy-agent-ask --in-terminal "$dir"
+    ;;
+  --in-terminal)
+    in_terminal "${2:?}"
+    ;;
+  *)
+    usage
+    ;;
+esac

@@ -50,10 +50,14 @@ Three-finger horizontal gestures track Spaces directly, including reversal and c
 | Super+Alt+W | Close the window, for applications without Ctrl+W | same | (none) |
 | Super+Tab / Super+Shift+Tab | Application switcher, release commits | same | Next / previous Space |
 | Super+M | Minimize to the Dock | same | (same) |
+| Super+Shift+A | [Ask the default agent about this window](../../docs/everest-actions.md#asking-the-agent-from-the-keyboard) | same | ChatGPT web app (in China, DeepSeek), still in the app launcher |
+| Super+Shift+Alt+A | Explain the clipboard with the default agent | same | Grok web app, still in the app launcher |
 | Super+Ctrl+F / Super+Alt+F | Fullscreen / zoom | same | Tiled fullscreen / full width |
 | F3, three-finger swipe up | Mission Control | same | (none) |
 
-Terminals read Control+letter as a control character (^S stops output, ^Z suspends the job), so Command chords without a terminal action do nothing there rather than reach the shell. The displaced actions move only while `omarchy_default_bindings` is on. Super+1-0 still switch Spaces and Super+Space keeps the Omarchy menu. Super+H (hide) is not mapped yet. Super+G, K, I, J, minus/equal and the Super+Shift app launchers (which hold Command+Shift+N, S and T) keep their Omarchy meaning.
+Terminals read Control+letter as a control character (^S stops output, ^Z suspends the job), so Command chords without a terminal action do nothing there rather than reach the shell. The displaced actions move only while `omarchy_default_bindings` is on. Super+1-0 still switch Spaces and Super+Space keeps the Omarchy menu. Super+H (hide) is not mapped yet. Super+G, K, I, J, minus/equal and the other Super+Shift app launchers (which hold Command+Shift+N, S and T) keep their Omarchy meaning.
+
+Scripts and coding agents drive the same desktop through [named actions and a local MCP server](../../docs/everest-actions.md).
 
 ## Building and trying it on the host
 
