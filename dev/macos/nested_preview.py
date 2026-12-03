@@ -62,6 +62,14 @@ require("default.hypr.macos-materials")
 hl.config({ misc = { disable_hyprland_logo = true, disable_splash_rendering = true } })
 -- The hidden output stands in for a 1080p laptop panel at 1x.
 hl.monitor({ output = "HEADLESS-1", mode = "1920x1080@60", position = "0x0", scale = 1 })
+-- default.hypr.envs moves the checkout's bin/ to the front of PATH, ahead of
+-- the host-action stubs. Put them back first, once, however often this reloads.
+local stubs = os.getenv("EVEREST_NESTED_STUBS")
+local path = { stubs }
+for entry in os.getenv("PATH"):gmatch("[^:]+") do
+  if entry ~= stubs then table.insert(path, entry) end
+end
+hl.env("PATH", table.concat(path, ":"))
 """
 
 
@@ -151,6 +159,7 @@ def start(args):
     "XDG_DATA_DIRS": f"{prefix}/usr/share:/usr/local/share:/usr/share",
     "OMARCHY_PATH": str(FORK),
     "OMARCHY_MACOS_PREFIX": str(prefix),
+    "EVEREST_NESTED_STUBS": str(stubs),
     "PATH": f"{stubs}:{prefix}/session/bin:{FORK}/bin:/usr/local/bin:/usr/bin",
     "GSETTINGS_BACKEND": "keyfile",
     "OMARCHY_UI_FONT": "Adwaita Sans",
