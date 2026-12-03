@@ -94,6 +94,14 @@ TestCase {
     compare(password.actionForKey(Qt.Key_Tab, Qt.AltModifier, "\t", false, true, 2), "append")
   }
 
+  function test_arrows_pick_a_session_only_where_there_is_a_choice() {
+    compare(password.actionForKey(Qt.Key_Down, Qt.NoModifier, "", false, true, 1, 2), "nextSession")
+    compare(password.actionForKey(Qt.Key_Up, Qt.NoModifier, "", false, true, 1, 2), "previousSession")
+    compare(password.actionForKey(Qt.Key_Down, Qt.NoModifier, "", false, true, 1, 1), "append")
+    compare(password.actionForKey(Qt.Key_Down, Qt.NoModifier, "", false, false, 1, 2), "append")
+    compare(password.actionForKey(Qt.Key_Down, Qt.NoModifier, "", false, true, 1), "append")
+  }
+
   function test_shift_tab_cycles_layout_only_with_multiple_layouts() {
     compare(password.actionForKey(Qt.Key_Backtab, Qt.ShiftModifier, "", false, true, 1), "ignore")
     compare(password.actionForKey(Qt.Key_Backtab, Qt.ShiftModifier, "", false, true, 2), "nextLayout")

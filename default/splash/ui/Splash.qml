@@ -12,7 +12,9 @@ import Quickshell.Wayland
 // `phase`, `progress`, `colors`, `password` (Password.qml), `layouts`
 // (Layouts.qml), `submit()`, `dismiss()` and `showPointer()`, and the boot
 // splash's `message` too. `appearance` names an Appearance directory, which
-// puts a wallpaper and a card behind all of it.
+// puts a wallpaper and a card behind all of it, and the login screen's
+// `sessionCount`, `sessionName` and `nextSession(step)` add a session picker
+// (a click, or Up and Down).
 PanelWindow {
   id: window
 
@@ -40,6 +42,7 @@ PanelWindow {
 
   // The login screen names who is signing in; the boot splash does not know.
   readonly property string user: shell.user ?? ""
+  readonly property bool pickingSession: field.visible && (shell.sessionCount ?? 0) > 1
   // The card's dark field, which the eye and the lock are cut out of.
   readonly property color well: look.active ? "#10141b" : colors.background
 
@@ -367,6 +370,35 @@ PanelWindow {
     }
   }
 
+  // Which session the password signs in to, where there is more than one.
+  Rectangle {
+    visible: window.pickingSession
+    anchors.horizontalCenter: parent.horizontalCenter
+    anchors.bottom: parent.bottom
+    anchors.bottomMargin: 28
+    width: sessionLabel.implicitWidth + 44
+    height: 40
+    radius: look.active ? height / 2 : 0
+    color: look.active ? Qt.rgba(0.05, 0.07, 0.1, 0.6) : "transparent"
+    border.width: 1
+    border.color: Qt.alpha(window.colors.foreground, 0.3)
+
+    Text {
+      id: sessionLabel
+      anchors.centerIn: parent
+      text: "Session: " + (window.shell.sessionName ?? "") + "  \u2195"
+      textFormat: Text.PlainText
+      font.family: look.active ? "Adwaita Sans" : mono.name
+      font.pixelSize: 15
+      color: window.colors.foreground
+    }
+
+    MouseArea {
+      anchors.fill: parent
+      onClicked: window.shell.nextSession(1)
+    }
+  }
+
   // A boot hook's message, under the field or the bar.
   Text {
     x: (parent.width - width) / 2
@@ -412,10 +444,14 @@ PanelWindow {
       event.accepted = true
       const action = window.password.actionForKey(
         event.key, event.modifiers, event.text, event.isAutoRepeat,
-        field.visible, window.layouts.count
+        field.visible, window.layouts.count, window.shell.sessionCount ?? 0
       )
       if (action === "toggleReveal") {
         window.reveal(!window.password.revealed)
+      } else if (action === "nextSession") {
+        window.shell.nextSession(1)
+      } else if (action === "previousSession") {
+        window.shell.nextSession(-1)
       } else if (action === "nextLayout") {
         window.layouts.next()
         window.password.touchReveal()
