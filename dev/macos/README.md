@@ -91,7 +91,16 @@ dev/macos/nested-preview shot /tmp/everest.png
 dev/macos/nested-preview stop
 ```
 
-`--hidden` renders on a private 1920x1080 output for scripted checks; without it the desktop opens in a window, where the host still owns its Super bindings. `run` executes a command such as `hyprctl` or `omarchy-shell` inside it. The nested session stubs commands that would act on the daily session (`pkill`, `systemctl`, `uwsm`, shell restarts) and never updates the daily D-Bus activation environment; `uwsm-app` starts the app inside the preview, on a private D-Bus session, instead of in a scope of the daily user manager, so bindings and launchers open their windows there. It has no settings portal, so GTK headerbars keep their default button layout there; trackpad gestures, idle and power remain checks for the dedicated preview account.
+`--hidden` renders on a private 1920x1080 output (`--mode` and `--scale` change it) for scripted checks; without it the desktop opens in a window, where the host still owns its Super bindings. `run` executes a command such as `hyprctl` or `omarchy-shell` inside it. The nested session stubs commands that would act on the daily session (`pkill`, `systemctl`, `uwsm`, shell restarts) and never updates the daily D-Bus activation environment; `uwsm-app` starts the app inside the preview, on a private D-Bus session, instead of in a scope of the daily user manager, so bindings and launchers open their windows there. `--private-bus` gives the whole preview a session bus of its own, which notifications sent inside it need: without it they go to the daily desktop. It has no settings portal, so GTK headerbars keep their default button layout there; trackpad gestures, idle and power remain checks for the dedicated preview account.
+
+## Look lab
+
+`dev/macos/look-capture` shoots the same surfaces the same way, so every look change is judged alike. `nested OUT` runs them in a hidden nested preview with its own run directory and session bus, over the wallpaper alone and with a bright white browser window behind them, and writes a contact sheet per surface to `OUT/sheets`; `compare BEFORE AFTER OUT` puts two such runs side by side. `--scale 1.6 --mode 2560x1440@60` stands in for the laptop panel. `live OUT` runs on the real Everest session: it announces itself with a notification, opens each surface briefly, takes read-only `grim` shots and returns to the Space it started on.
+
+```bash
+nice -n 19 dev/macos/look-capture nested /tmp/look/after
+dev/macos/look-capture compare /tmp/look/before /tmp/look/after /tmp/look/compare
+```
 
 ## Isolated development
 
