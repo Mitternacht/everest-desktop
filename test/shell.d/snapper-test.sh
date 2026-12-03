@@ -53,3 +53,12 @@ BOOT_BACKEND=systemd-boot configure
 grep -Fx 'systemctl enable --now snapper-cleanup.timer' "$test_tmp/calls.log" >/dev/null ||
   fail "on systemd-boot, snapshot configure enables cleanup without Limine snapshot sync" "$(cat "$test_tmp/calls.log")"
 pass "on systemd-boot, Limine snapshot sync stays off"
+
+printf 'TIMELINE_CREATE="yes"\n' >"$test_tmp/etc/snapper/configs/home"
+: >"$test_tmp/calls.log"
+configure
+grep -Fx 'SNAPPER_CONFIGS="root home"' "$test_tmp/etc/conf.d/snapper" >/dev/null ||
+  fail "snapshot configure keeps the home history config" "$(cat "$test_tmp/etc/conf.d/snapper")"
+! grep -F 'disable --now snapper-timeline.timer' "$test_tmp/calls.log" >/dev/null ||
+  fail "snapshot configure leaves the timeline timer running for home history"
+pass "snapshot configure leaves home folder history in place"

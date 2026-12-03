@@ -17,10 +17,23 @@ fi
 install -m 0644 "$template" "$SNAPPER_CONFIG_PATH"
 
 mkdir -p "$(dirname "$SNAPPER_CONF_PATH")"
-printf '%s\n' 'SNAPPER_CONFIGS="root"' >"$SNAPPER_CONF_PATH"
+# Keep the configs added since, such as omarchy-history-setup's home timeline.
+configs=root
+timeline=0
+for config in "$(dirname "$SNAPPER_CONFIG_PATH")"/*; do
+  name=${config##*/}
+  [[ -f $config && $name != "root" && $name =~ ^[A-Za-z0-9_-]+$ ]] || continue
+  configs+=" $name"
+  if grep -qx 'TIMELINE_CREATE="yes"' "$config"; then
+    timeline=1
+  fi
+done
+printf 'SNAPPER_CONFIGS="%s"\n' "$configs" >"$SNAPPER_CONF_PATH"
 chmod 0644 "$SNAPPER_CONF_PATH"
 
-systemctl disable --now snapper-timeline.timer >/dev/null 2>&1 || true
+if (( ! timeline )); then
+  systemctl disable --now snapper-timeline.timer >/dev/null 2>&1 || true
+fi
 # Limine lists snapshots through limine-snapper-sync. systemd-boot's snapshot
 # entries come from omarchy-boot-sync instead.
 units=(snapper-cleanup.timer)
