@@ -9,7 +9,7 @@
     "launch": { "default": false, "summary": "Start applications" },
     "close": { "default": false, "summary": "Close windows and quit applications" },
     "input": { "default": false, "summary": "Send key presses and type text into windows" },
-    "settings": { "default": false, "summary": "Change desktop settings: Dock pins, Do Not Disturb" }
+    "settings": { "default": false, "summary": "Change desktop settings (Dock pins, Do Not Disturb) and clear notifications" }
   },
   "actions": [
     {
@@ -269,6 +269,27 @@
         "limit": { "type": "integer", "description": "At most this many (default 20, at most 100)" }
       },
       "result": "Array of notifications"
+    },
+    {
+      "name": "notifications.center",
+      "owner": "shell",
+      "capability": "ui",
+      "summary": "Open or close the Notification Center",
+      "args": {
+        "open": { "type": "boolean", "description": "false closes it (default true)" }
+      },
+      "result": "Whether the center was asked to open"
+    },
+    {
+      "name": "notifications.clear",
+      "owner": "shell",
+      "capability": "settings",
+      "summary": "Clear one notification, or all of them, from the screen and history; they do not come back",
+      "args": {
+        "id": { "type": "string", "description": "Notification id, as notifications.recent reports it" },
+        "all": { "type": "boolean", "description": "true clears every notification (instead of id)" }
+      },
+      "result": "How many were cleared"
     },
     {
       "name": "notifications.set_dnd",

@@ -117,6 +117,21 @@ function recentNotifications(live, history, limit) {
   return out
 }
 
+// The keys notifications.clear acts on: the named one, or with all: true every
+// card on screen and every stored row. Never everything by omission.
+function clearTargets(live, history, cardKeys, args) {
+  var named = typeof args.id === "string" && args.id !== ""
+  if (named === (args.all === true)) raise("invalid_args", "notifications.clear needs id, or all: true")
+  var known = []
+  var rows = (live || []).concat(history || [])
+  for (var i = 0; i < rows.length; i++) known.push(String(rows[i].key))
+  known = known.concat((cardKeys || []).map(String))
+  var unique = known.filter(function(key, index) { return key && known.indexOf(key) === index })
+  if (!named) return unique
+  if (unique.indexOf(args.id) === -1) raise("not_found", "No notification " + args.id)
+  return [args.id]
+}
+
 // Panels that start something the moment they open: a network or disk speed
 // test, fingerprint enrollment, or the Wi-Fi password drawn as a QR code.
 // Showing a panel must never do that, so they are left to the user.
@@ -138,5 +153,5 @@ function openableKind(id, kinds, inBar) {
 if (typeof module !== "undefined") {
   module.exports = { envelope: envelope, failure: failure, raise: raise, isActionError: isActionError, index: index,
     parseArgs: parseArgs, validate: validate, luaString: luaString, notificationJson: notificationJson,
-    recentNotifications: recentNotifications, openableKind: openableKind }
+    recentNotifications: recentNotifications, clearTargets: clearTargets, openableKind: openableKind }
 }

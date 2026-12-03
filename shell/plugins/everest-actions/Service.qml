@@ -175,6 +175,23 @@ Item {
       if (!notifications) Model.raise("unavailable", "Notifications are not running")
       return Model.recentNotifications(notifications.liveEntries, notifications.historyEntries, args.limit)
     },
+    "notifications.center": function(args) {
+      var id = "everest.notification-center"
+      root.openablePanel(id)
+      if (args.open === false) root.shell.hide(id)
+      else if (!root.shell.summon(id, "{}")) Model.raise("failed", "The Notification Center could not open")
+      return { open: args.open !== false }
+    },
+    "notifications.clear": function(args) {
+      var notifications = root.service("omarchy.notifications")
+      if (!notifications || typeof notifications.clearFromCenter !== "function")
+        Model.raise("unavailable", "Notifications cannot be cleared")
+      var cards = []
+      for (var i = 0; notifications.cards && i < notifications.cards.count; i++) cards.push(notifications.cards.get(i).key)
+      var keys = Model.clearTargets(notifications.liveEntries, notifications.historyEntries, cards, args)
+      notifications.clearFromCenter(keys)
+      return { cleared: keys.length }
+    },
     "notifications.set_dnd": function(args) {
       var notifications = root.service("omarchy.notifications")
       if (!notifications) Model.raise("unavailable", "Notifications are not running")

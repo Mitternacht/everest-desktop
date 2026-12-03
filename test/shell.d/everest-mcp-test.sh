@@ -119,7 +119,7 @@ check(len(replies) == 11, "every request is answered once and the notification i
 check(replies[0]["result"]["protocolVersion"] == "2025-06-18", "the client's protocol version is agreed")
 check(replies[-1]["error"]["code"] == -32700, "a line that is not JSON is a parse error")
 tools = {tool["name"] for tool in replies[1]["result"]["tools"]}
-risky = {"windows_close", "apps_quit", "apps_launch", "input_type", "input_shortcut", "dock_pin", "dock_unpin", "notifications_set_dnd"}
+risky = {"windows_close", "apps_quit", "apps_launch", "input_type", "input_shortcut", "dock_pin", "dock_unpin", "notifications_set_dnd", "notifications_clear"}
 check(not tools & risky, "closing, launching, input and settings tools are not offered by default", str(tools & risky))
 check({"windows_list", "windows_tile", "windows_screenshot", "panels_open", "notifications_recent"} <= tools,
       "reading, arranging, panels, capture and notifications are offered by default")

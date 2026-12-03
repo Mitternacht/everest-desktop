@@ -212,6 +212,9 @@ const shown = model.recentNotifications([row], [Object.assign({}, row, { key: 'k
 assertDeepEqual(shown.map(n => [n.id, n.on_screen, n.urgency]), [['k1', true, 'critical'], ['k0', false, 'critical']],
   'recent notifications list the ones on screen before history')
 assert(!JSON.stringify(shown).includes('rm'), 'click commands never leave the shell with a notification')
+const targets = args => { try { return model.clearTargets([{ key: 'a' }], [{ key: 'b' }, { key: 'a' }], ['c'], args) } catch (e) { return e.code } }
+assertDeepEqual([targets({ all: true }), targets({ id: 'b' }), targets({}), targets({ all: false }), targets({ id: 'z' })],
+  [['a', 'b', 'c'], ['b'], 'invalid_args', 'invalid_args', 'not_found'], 'clearing everything must be asked for outright')
 assertEqual(model.recentNotifications([row, row], [row], 0).length, 3, 'a zero limit means the default, not everything or nothing')
 
 const selfStarting = ['omarchy.speedtest', 'omarchy.disk-speedtest', 'omarchy.fingerprint', 'omarchy.wifiqr']

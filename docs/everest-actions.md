@@ -81,6 +81,8 @@ A `?` marks an optional argument.
 | `panels.list` | — | read | shell | Panels, menus and overlays, and whether each is open |
 | `panels.open`, `panels.close` | `panel` | ui | shell | For example `everest.control-center`, `omarchy.audio`, `omarchy.agents` |
 | `notifications.recent` | `limit`? | notifications | shell | Notifications on screen and closed in the last 24 hours, newest first |
+| `notifications.center` | `open`? | ui | shell | Open or close the Notification Center |
+| `notifications.clear` | `id`? or `all`? | settings | shell | Clear one notification, or every one with `all: true`; they do not come back |
 | `notifications.set_dnd` | `on` | settings | shell | Do Not Disturb |
 | `input.shortcut` | `window`?, `mods`?, `key` | input | compositor | Press a chord in a window |
 | `input.type` | `text` | input | host | Type text into the focused window |
@@ -130,7 +132,7 @@ Capabilities are set in `~/.config/omarchy/everest/agent-access.json`. The file 
 | `launch` | **off** | Starting applications |
 | `close` | **off** | Closing windows and quitting applications |
 | `input` | **off** | Key presses and typing |
-| `settings` | **off** | Dock pins and Do Not Disturb |
+| `settings` | **off** | Dock pins, Do Not Disturb, clearing notifications |
 
 Tools of a switched-off capability are neither listed nor run, and a call to one answers `denied` without reaching the desktop. A file that is not valid JSON leaves the defaults in force and says so on stderr. The server reads the file when it starts, so restart the agent after changing it; `omarchy-everest-mcp status` prints what is in force.
 
