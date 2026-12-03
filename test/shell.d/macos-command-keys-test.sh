@@ -77,9 +77,9 @@ for _, value in ipairs(events) do
   assert(value.kind == "close" and value.spec.window.class == "browser", "quit affected another application")
 end
 windows = { third, other, second, active }
-press("SUPER + grave")
+press("SUPER + code:49")
 assert(events[1].kind == "focus" and events[1].spec.window == second and events[2].kind == "raise", "window cycle ignored creation order or failed to raise")
-press("SUPER + SHIFT + grave")
+press("SUPER + SHIFT + code:49")
 assert(events[1].spec.window == third, "reverse application cycle did not wrap")
 active = nil
 press("SUPER + Q")

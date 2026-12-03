@@ -112,8 +112,12 @@ o.rebind("SUPER + SHIFT + Z", "Redo", command("CTRL SHIFT", "Z"))
 o.rebind("SUPER + R", "Reload", command("CTRL", "R"))
 o.rebind("SUPER + L", "Location bar", command("CTRL", "L"))
 o.rebind("SUPER + comma", "Settings", command("CTRL", "comma"))
-o.rebind("SUPER + grave", "Next window of the application", cycle_application_windows(1))
-o.rebind("SUPER + SHIFT + grave", "Previous window of the application", cycle_application_windows(-1))
+-- By key position, as Omarchy binds the Quake console: the key above Tab, and
+-- the one left of Z, where ISO layouts such as German put it on a Mac.
+for _, key in ipairs({ "code:49", "code:94" }) do
+  o.rebind("SUPER + " .. key, "Next window of the application", cycle_application_windows(1))
+  o.rebind("SUPER + SHIFT + " .. key, "Previous window of the application", cycle_application_windows(-1))
+end
 
 -- Omarchy's actions displaced from those chords. Tiling-only ones (pseudo) and
 -- those with another chord already (Super+Ctrl+F full screen, Super+Alt+L
@@ -123,6 +127,6 @@ if _G.omarchy_default_bindings ~= false then
   o.bind("SUPER + ALT + T", "Toggle window floating/tiling", hl.dsp.window.float({ action = "toggle" }))
   o.bind("SUPER + ALT + O", "Pop window out (float & pin)", "omarchy-hyprland-window-pop")
   o.bind("SUPER + CTRL + ALT + S", "Toggle scratchpad", hl.dsp.workspace.toggle_special("scratchpad"))
-  o.bind("SUPER + ALT + grave", "Toggle Quake console", hl.dsp.workspace.toggle_special("qconsole"))
-  o.bind("SUPER + SHIFT + ALT + grave", "Move window to Quake console", hl.dsp.window.move({ workspace = "special:qconsole", follow = false }))
+  o.bind("SUPER + ALT + code:49", "Toggle Quake console", hl.dsp.workspace.toggle_special("qconsole"))
+  o.bind("SUPER + SHIFT + ALT + code:49", "Move window to Quake console", hl.dsp.window.move({ workspace = "special:qconsole", follow = false }))
 end
