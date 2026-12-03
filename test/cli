@@ -11,7 +11,7 @@ export PATH="$ROOT/bin:$PATH"
 # Tests point HOME at a scratch directory, but a desktop session also exports
 # the XDG base directories, which would keep pointing at the real home. Unset,
 # they follow HOME, as in test/shell.d/base-test.sh.
-unset XDG_CONFIG_HOME XDG_CACHE_HOME XDG_DATA_HOME XDG_STATE_HOME
+unset XDG_CONFIG_HOME XDG_CACHE_HOME XDG_DATA_HOME XDG_STATE_HOME OMARCHY_SHELL_CONFIG
 
 # Keep checkout and synthetic router tests isolated from host /usr/bin/omarchy-*.
 export OMARCHY_SYSTEM_BIN_DIR=""

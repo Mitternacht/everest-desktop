@@ -29,6 +29,11 @@ export OMARCHY_LANGUAGE_FILE=$ROOT/test/.no-language
 # they follow HOME. A test that wants one sets it itself.
 unset XDG_CONFIG_HOME XDG_CACHE_HOME XDG_DATA_HOME XDG_STATE_HOME
 
+# A session with a shell layout of its own (Everest) names that file here, and
+# commands under test would read and rewrite the live one. Unset, the layout
+# follows HOME. A test of the variable sets it itself.
+unset OMARCHY_SHELL_CONFIG
+
 # Run from inside an agent session, the agent's own account home would leak
 # into tests of agent accounts the same way.
 unset CLAUDE_CONFIG_DIR CODEX_HOME GROK_HOME OMARCHY_AGENT_CLAUDE_HOME OMARCHY_AGENT_CODEX_HOME OMARCHY_AGENT_GROK_HOME
