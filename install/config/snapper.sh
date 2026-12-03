@@ -17,17 +17,22 @@ fi
 install -m 0644 "$template" "$SNAPPER_CONFIG_PATH"
 
 mkdir -p "$(dirname "$SNAPPER_CONF_PATH")"
-# Keep the configs added since, such as omarchy-history-setup's home timeline.
+# Keep the one other config omarchy-history-setup manages, named in its marker.
+# Any other, such as a /home config declined when Omarchy stopped snapshotting
+# it, stays off the list.
 configs=root
 timeline=0
-for config in "$(dirname "$SNAPPER_CONFIG_PATH")"/*; do
-  name=${config##*/}
-  [[ -f $config && $name != "root" && $name =~ ^[A-Za-z0-9_-]+$ ]] || continue
-  configs+=" $name"
-  if grep -qx 'TIMELINE_CREATE="yes"' "$config"; then
-    timeline=1
+history_marker="$(dirname "$(dirname "$SNAPPER_CONFIG_PATH")")/omarchy-history"
+if [[ -f $history_marker ]]; then
+  name=$(<"$history_marker")
+  config="$(dirname "$SNAPPER_CONFIG_PATH")/$name"
+  if [[ $name =~ ^[A-Za-z0-9_-]+$ && $name != "root" && -f $config ]]; then
+    configs+=" $name"
+    if grep -qx 'TIMELINE_CREATE="yes"' "$config"; then
+      timeline=1
+    fi
   fi
-done
+fi
 printf 'SNAPPER_CONFIGS="%s"\n' "$configs" >"$SNAPPER_CONF_PATH"
 chmod 0644 "$SNAPPER_CONF_PATH"
 

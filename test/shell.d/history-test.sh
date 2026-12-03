@@ -6,7 +6,17 @@ source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/base-test.sh"
 
 # Home folder history, against a fake Snapper tree: /home/.snapshots/N/{info.xml,snapshot}.
 test_tmp=$(mktemp -d)
-trap 'chmod -R u+w "$test_tmp"; rm -rf "$test_tmp"' EXIT
+orphans=()
+trap 'kill "${orphans[@]}" 2>/dev/null || true; chmod -R u+w "$test_tmp"; rm -rf "$test_tmp"' EXIT
+
+# Nothing here may reach the real home or the real session: restores write only
+# inside HOME, and a notification would otherwise land on the desktop.
+export HOME="$test_tmp/home/ada"
+export XDG_CONFIG_HOME="$test_tmp/xdg/config" XDG_DATA_HOME="$test_tmp/xdg/data"
+export XDG_STATE_HOME="$test_tmp/xdg/state" XDG_CACHE_HOME="$test_tmp/xdg/cache"
+export XDG_RUNTIME_DIR="$test_tmp/xdg/runtime"
+export DBUS_SESSION_BUS_ADDRESS=disabled:
+mkdir -p "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_STATE_HOME" "$XDG_CACHE_HOME" "$XDG_RUNTIME_DIR"
 
 export TZ=UTC
 export OMARCHY_HISTORY_HOME_MOUNT="$test_tmp/home"
@@ -89,22 +99,140 @@ assert_bash_equal "$(<"$folder/css/a.css")" "body" "history restores a folder's 
 dotfile=$("$history_command" restore "$mount/ada/.env" --snapshot 3 --json | jq -r .restored)
 assert_bash_equal "$dotfile" "$mount/ada/.env (restored 2026-12-01 03.00)" "history treats a dotfile's name as all stem"
 
-# A link inside a snapshot must not lead the reader into today's files.
+# A link inside a snapshot must not lead the reader into today's files, or out
+# of the snapshot to the system's.
+refusal() {
+  "$history_command" "$@" --json 2>/dev/null | jq -r .error || true
+}
 mkdir -p "$mount/ada/live-only"
 put "$mount/ada/live-only/today.txt" today 06
 ln -s "$mount/ada/live-only" "$mount/.snapshots/1/snapshot/ada/linked"
-status=0
-"$history_command" preview "$mount/ada/linked/today.txt" --snapshot 1 >/dev/null 2>&1 || status=$?
-(( status != 0 )) || fail "history does not follow a link inside a snapshot out of it"
-pass "history does not follow a link inside a snapshot out of it"
+assert_bash_equal "$(refusal preview "$mount/ada/linked/today.txt" --snapshot 1)" "not-found" \
+  "history does not follow a link inside a snapshot to today's files"
+ln -s /etc "$mount/.snapshots/1/snapshot/ada/system"
+assert_bash_equal "$(refusal preview "$mount/ada/system/hostname" --snapshot 1)" "not-found" \
+  "history does not follow a snapshot link into /etc"
+assert_bash_equal "$(refusal restore "$mount/ada/system/hostname" --snapshot 1)" "not-found" \
+  "history restores nothing through a snapshot link into /etc"
+link=$("$history_command" restore "$mount/ada/system" --snapshot 1 --json | jq -r .restored)
+[[ -L $link && $(readlink "$link") == "/etc" ]] || fail "history restores a link as a link, not what it points to" "$link"
+pass "history restores a link as a link, not what it points to"
 
-outside=$("$history_command" versions /etc/hostname --json | jq -r .error || true)
-assert_bash_equal "$outside" "outside-home" "history refuses paths outside the home mount"
+assert_bash_equal "$(refusal versions /etc/hostname)" "outside-home" "history refuses paths outside the home mount"
+assert_bash_equal "$(refusal versions "$mount/ada/../../../../etc/hostname")" "outside-home" \
+  "history refuses .. that climbs out of the home mount"
+mkdir -p "$test_tmp/elsewhere"
+ln -s "$test_tmp/elsewhere" "$mount/ada/away"
+assert_bash_equal "$(refusal restore "$mount/ada/away/file" --snapshot 1)" "outside-home" \
+  "history refuses a live link that leads out of the home mount"
+
+# Another account's folder can be browsed, never restored into.
+mkdir -p "$mount/grace" "$mount/.snapshots/1/snapshot/grace"
+put "$mount/.snapshots/1/snapshot/grace/theirs.txt" theirs 07
+assert_bash_equal "$(refusal restore "$mount/grace/theirs.txt" --snapshot 1)" "not-your-home" \
+  "history restores only inside the caller's home"
+assert_bash_equal "$(refusal restore "$HOME" --snapshot 1)" "not-your-home" \
+  "history does not restore a copy of the home beside it"
+ln -s "$mount/grace" "$HOME/to-grace"
+assert_bash_equal "$(refusal restore "$HOME/to-grace/theirs.txt" --snapshot 1)" "not-your-home" \
+  "history does not restore through a link into another home"
+[[ -z $(find "$mount/grace" -mindepth 1) && -z $(find "$test_tmp/elsewhere" -mindepth 1) ]] ||
+  fail "refused restores write nothing"
+pass "refused restores write nothing"
+
+# Names a shell or a line-based reader would split.
+odd=$'it\'s "quoted"  and\nsplit.txt'
+put "$mount/.snapshots/3/snapshot/ada/docs/$odd" odd 08
+named=$("$history_command" restore "$mount/ada/docs/$odd" --snapshot 3 --json | jq -r .restored)
+assert_bash_equal "$named" "$mount/ada/docs/"$'it\'s "quoted"  and\nsplit (restored 2026-12-01 03.00).txt' \
+  "history restores a name with quotes, spaces and a newline"
+assert_bash_equal "$(<"$named")" "odd" "history restores such a file's content"
+
+# A dangling link already holding the restored name is neither followed nor replaced.
+mkdir -p "$mount/.snapshots/3/snapshot/ada/trap"
+put "$mount/.snapshots/3/snapshot/ada/trap/f" f 09
+put "$mount/.snapshots/3/snapshot/ada/trap.txt" t 09
+ln -s "$test_tmp/elsewhere/folder" "$mount/ada/trap (restored 2026-12-01 03.00)"
+ln -s "$test_tmp/elsewhere/file" "$mount/ada/trap (restored 2026-12-01 03.00).txt"
+for name in trap trap.txt; do
+  "$history_command" restore "$mount/ada/$name" --snapshot 3 >/dev/null
+done
+[[ -L "$mount/ada/trap (restored 2026-12-01 03.00)" && -L "$mount/ada/trap (restored 2026-12-01 03.00).txt" ]] &&
+  [[ -f "$mount/ada/trap (restored 2026-12-01 03.00 2)/f" && -f "$mount/ada/trap (restored 2026-12-01 03.00 2).txt" ]] &&
+  [[ -z $(find "$test_tmp/elsewhere" -mindepth 1) ]] || fail "history steps past a dangling link at the restored name"
+pass "history steps past a dangling link at the restored name"
+
+# A restore stopped mid-copy leaves nothing under a restored name. The slow cp
+# stands in for a large folder.
+slow_bin="$test_tmp/slow-bin"
+mkdir -p "$slow_bin" "$HOME/big" "$mount/.snapshots/3/snapshot/ada/big/inner"
+put "$mount/.snapshots/3/snapshot/ada/big/inner/data" data 10
+cat >"$slow_bin/cp" <<'STUB'
+#!/bin/bash
+echo partial >"${!#}/partial"
+echo $$ >"$SLOW_CP"
+exec sleep 30
+STUB
+chmod +x "$slow_bin/cp"
+export SLOW_CP="$test_tmp/slow-cp.pid"
+
+# interrupt SIGNAL: start a restore of big/ and signal it once cp is under way.
+interrupt() {
+  rm -f "$SLOW_CP"
+  PATH="$slow_bin:$PATH" "$history_command" restore "$HOME/big" --snapshot 3 >/dev/null 2>&1 &
+  local restorer=$!
+  for _ in {1..200}; do
+    [[ -s $SLOW_CP ]] && break
+    sleep 0.05
+  done
+  [[ -s $SLOW_CP ]] || fail "the slow restore started"
+  orphans+=("$(<"$SLOW_CP")")
+  kill -"$1" "$restorer"
+  wait "$restorer" 2>/dev/null || true
+}
+restored_big() {
+  find "$HOME" -maxdepth 1 -name 'big (restored*'
+}
+staging() {
+  find "$HOME" -maxdepth 1 -name '.restoring-*' ! -name .restoring-photos
+}
+
+# Someone's own folder that merely looks like ours.
+mkdir "$HOME/.restoring-photos"
+interrupt TERM
+[[ -z $(restored_big) && -z $(staging) ]] || fail "a stopped restore leaves nothing behind" "$(ls -a "$HOME")"
+pass "a stopped restore leaves nothing behind"
+
+interrupt KILL
+[[ -z $(restored_big) && -n $(staging) ]] || fail "a killed restore leaves only its staging folder" "$(ls -a "$HOME")"
+pass "a killed restore leaves only its staging folder"
+kill "${orphans[@]}" 2>/dev/null || true
+chmod 500 "$mount/.snapshots/3/snapshot/ada/big"
+whole=$("$history_command" restore "$HOME/big" --snapshot 3 --json | jq -r .restored)
+assert_bash_equal "$(<"$whole/inner/data")" "data" "the next restore completes"
+assert_bash_equal "$(stat -c %a "$whole")" "500" "a restored folder keeps a read-only mode"
+[[ -z $(staging) && -d $HOME/.restoring-photos ]] || fail "the next restore clears our leftovers and nothing else" "$(ls -a "$HOME")"
+pass "the next restore clears our leftovers and nothing else"
+
+# The panel closes before a restore ends, so --notify reports it.
+cat >"$slow_bin/omarchy-notification-send" <<'STUB'
+#!/bin/bash
+printf '%s\n' "$@" >"$NOTIFIED"
+STUB
+chmod +x "$slow_bin/omarchy-notification-send"
+rm "$slow_bin/cp"
+export NOTIFIED="$test_tmp/notified"
+PATH="$slow_bin:$ROOT/bin:$PATH" "$history_command" restore "$HOME/docs/notes.txt" --snapshot 1 --notify >/dev/null
+grep -qx 'Saved as notes (restored 2026-12-01 01.00).txt' "$NOTIFIED" && grep -qx "$HOME/docs" "$NOTIFIED" ||
+  fail "a detached restore says where the copy is" "$(<"$NOTIFIED")"
+PATH="$slow_bin:$ROOT/bin:$PATH" "$history_command" restore "$mount/grace/theirs.txt" --snapshot 1 --notify >/dev/null 2>&1 || true
+grep -qx 'Could not restore theirs.txt' "$NOTIFIED" || fail "a detached restore reports a refusal" "$(<"$NOTIFIED")"
+pass "a detached restore reports how it went"
 
 # --- omarchy-history-setup ---
 
 setup="$ROOT/bin/omarchy-history-setup"
-export OMARCHY_HISTORY_HOME_MOUNT="$test_tmp/unset-up"
+export OMARCHY_HISTORY_HOME_MOUNT="$test_tmp/unset-up" OMARCHY_HISTORY_MARKER="$test_tmp/marker"
 mkdir -p "$OMARCHY_HISTORY_HOME_MOUNT"
 fake_bin="$test_tmp/bin"
 mkdir -p "$fake_bin" "$test_tmp/user"
@@ -127,6 +255,7 @@ cat >"$fake_bin/snapper" <<'STUB'
 printf 'snapper %s\n' "$*" >>"$TEST_LOG"
 case "$*" in
 *list-configs*) echo "config,subvolume"; echo "root,/"; [[ -f $TEST_STATE ]] && echo "home,$OMARCHY_HISTORY_HOME_MOUNT" ;;
+*"-c root get-config") echo "key,value"; echo "TIMELINE_CREATE,${ROOT_TIMELINE:-no}" ;;
 *create-config*) touch "$TEST_STATE" ;;
 *get-config*) echo "key,value"; [[ -f $TEST_STATE.users ]] && echo "ALLOW_USERS,$(<"$TEST_STATE.users")" ;;
 *set-config*) for argument; do [[ $argument == ALLOW_USERS=* ]] && echo "${argument#*=}" >"$TEST_STATE.users"; done ;;
@@ -138,6 +267,9 @@ STUB
 cat >"$fake_bin/systemctl" <<'STUB'
 #!/bin/bash
 printf 'systemctl %s\n' "$*" >>"$TEST_LOG"
+if [[ $1 == "is-enabled" ]]; then
+  [[ ${TIMER_ENABLED:-0} == "1" ]]
+fi
 STUB
 chmod +x "$fake_bin"/*
 
@@ -158,15 +290,29 @@ output=$(PATH="$fake_bin:$PATH" "$setup" --yes </dev/null 2>&1) || status=$?
 pass "history setup refuses to run without a terminal"
 
 if (( EUID != 0 )); then
+  in_terminal() {
+    HOME="$test_tmp/user" XDG_DATA_HOME="$test_tmp/user/.local/share" PATH="$fake_bin:$PATH" script -qec "$(printf '%q --yes' "$setup")" /dev/null </dev/null >"$test_tmp/setup.log" 2>&1
+  }
   run_setup() {
-    HOME="$test_tmp/user" PATH="$fake_bin:$PATH" script -qec "$(printf '%q --yes' "$setup")" /dev/null </dev/null >"$test_tmp/setup.log" 2>&1 ||
+    in_terminal ||
       fail "history setup succeeds in a terminal" "$(<"$test_tmp/setup.log")"
   }
+  # With the shared timer still off, enabling it would start root's timeline too.
+  if ROOT_TIMELINE=yes in_terminal; then
+    fail "history setup stops when another config would start a timeline"
+  fi
+  ! grep -qE 'create-config|set-config .*TIMELINE|systemctl enable' <(grep -v '^ ' "$TEST_LOG") && [[ ! -e $OMARCHY_HISTORY_MARKER ]] ||
+    fail "history setup changes nothing when it stops" "$(<"$TEST_LOG")"
+  grep -q 'would also start timeline snapshots for: root' "$test_tmp/setup.log" || fail "history setup names the other config" "$(<"$test_tmp/setup.log")"
+  pass "history setup stops before starting another config's timeline"
+  : >"$TEST_LOG"
+
   run_setup
-  run_setup
+  ROOT_TIMELINE=yes TIMER_ENABLED=1 run_setup
   (( $(grep -c 'create-config' "$TEST_LOG") == 1 )) || fail "history setup creates the home config once" "$(<"$TEST_LOG")"
   (( $(grep -c ' create -c timeline' "$TEST_LOG") == 1 )) || fail "history setup takes a first snapshot once" "$(<"$TEST_LOG")"
   assert_bash_equal "$(<"$TEST_STATE.users")" "$(id -un)" "history setup grants the user read access once"
+  assert_bash_equal "$(<"$OMARCHY_HISTORY_MARKER")" "home" "history setup records the config it manages"
   [[ -x $test_tmp/user/.local/share/folio/plugins/everest-history/browse ]] || fail "history setup adds the Files action"
   pass "history setup can run again without repeating itself"
 fi

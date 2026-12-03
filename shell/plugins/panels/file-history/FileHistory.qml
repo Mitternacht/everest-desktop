@@ -34,18 +34,17 @@ Item {
   property var versions: []
   property bool loadingTimeline: false
   property bool loadingFolder: false
-  property bool restoring: false
+  // The item and snapshot a restore was last started for.
+  property string requested: ""
   // A file the panel was opened on jumps to its newest earlier version once.
   property bool seekEarlier: false
   property string errorCode: ""
-  property string errorText: ""
-  property string restoredPath: ""
-  property string restoreError: ""
 
   readonly property var shownEntries: Model.visibleEntries(entries, showHidden)
   readonly property int selectedIndex: Model.indexOfName(shownEntries, selectedName)
   readonly property var selectedEntry: selectedIndex >= 0 ? shownEntries[selectedIndex] : null
   readonly property string selectedPath: selectedName === "" || folder === "" ? "" : folder + "/" + selectedName
+  readonly property string restoreKey: selectedPath + "@" + snapshot
   readonly property int snapshotIndex: {
     for (var i = 0; i < snapshots.length; i++) {
       if (snapshots[i].number === snapshot) return i
@@ -64,8 +63,7 @@ Item {
     root.opened = true
     root.mount = ""
     root.showHidden = false
-    root.restoredPath = ""
-    root.restoreError = ""
+    root.requested = ""
     root.snapshot = -1
     openFolder(path, "")
     Qt.callLater(function() { if (root.opened) keys.forceActiveFocus() })
@@ -100,7 +98,6 @@ Item {
     root.details = null
     root.versions = []
     root.errorCode = ""
-    root.errorText = ""
     root.loadingTimeline = true
     folderQuery.cancel()
     previewQuery.cancel()
@@ -121,7 +118,6 @@ Item {
     root.entries = []
     root.details = null
     root.errorCode = ""
-    root.errorText = ""
     root.loadingFolder = true
     folderQuery.ask(["ls", root.folder, "--snapshot", String(number)])
   }
@@ -140,8 +136,7 @@ Item {
     if (name !== root.selectedName) {
       root.selectedName = name
       root.versions = []
-      root.restoredPath = ""
-      root.restoreError = ""
+      root.requested = ""
       if (name !== "") versionsQuery.ask(["versions", root.folder + "/" + name])
     }
     loadPreview()
@@ -169,17 +164,12 @@ Item {
     previewQuery.ask(["preview", root.selectedPath, "--snapshot", String(root.snapshot)])
   }
 
+  // Runs apart from the panel, which may be closed long before a large copy
+  // ends; the command says how it went in a notification.
   function restore() {
-    if (root.restoring || !root.selectedEntry) return
-    root.restoring = true
-    root.restoredPath = ""
-    root.restoreError = ""
-    restoreQuery.ask(["restore", root.selectedPath, "--snapshot", String(root.snapshot)])
-  }
-
-  function showRestored() {
-    Quickshell.execDetached(["xdg-open", Model.parentOf(root.restoredPath)])
-    dismiss()
+    if (!root.selectedEntry || root.requested === root.restoreKey) return
+    root.requested = root.restoreKey
+    Quickshell.execDetached(["omarchy-history", "restore", root.selectedPath, "--snapshot", String(root.snapshot), "--notify"])
   }
 
   function setUp() {
@@ -189,7 +179,15 @@ Item {
 
   function fail(data) {
     root.errorCode = String(data.error || "")
-    root.errorText = String(data.message || "")
+  }
+
+  // The command's own messages are English; the panel words its codes itself.
+  function errorMessage(code) {
+    if (code === "") return ""
+    if (code === "outside-home") return Commons.I18n.t("fileHistory.errorOutsideHome")
+    if (code === "not-found" || code === "no-snapshot") return Commons.I18n.t("fileHistory.errorNotFound")
+    if (code === "unreadable") return Commons.I18n.t("fileHistory.errorUnreadable")
+    return Commons.I18n.t("fileHistory.errorGeneric")
   }
 
   function sizeText(bytes) {
@@ -242,7 +240,7 @@ Item {
   HistoryQuery {
     id: folderQuery
     onAnswered: function(data) {
-      if (!root.opened || data.snapshot !== root.snapshot) return
+      if (!root.opened || data.snapshot !== root.snapshot || data.path !== root.folder) return
       root.loadingFolder = false
       if (data.error) {
         root.fail(data)
@@ -273,16 +271,6 @@ Item {
       root.seekEarlier = false
       var earlier = Model.earlierVersion(data.versions)
       if (earlier >= 0 && earlier !== root.snapshot) root.showSnapshot(earlier)
-    }
-  }
-
-  HistoryQuery {
-    id: restoreQuery
-    onAnswered: function(data) {
-      root.restoring = false
-      if (!root.opened) return
-      if (data.error) root.restoreError = data.message
-      else root.restoredPath = data.restored
     }
   }
 
@@ -558,7 +546,7 @@ Item {
             width: entryList.width - Style.space(20)
             visible: root.shownEntries.length === 0
             textFormat: Text.PlainText
-            text: root.errorText !== "" ? root.errorText
+            text: root.errorCode !== "" ? root.errorMessage(root.errorCode)
               : root.loadingTimeline || root.loadingFolder ? Commons.I18n.t("fileHistory.loading")
               : root.snapshot < 0 ? Commons.I18n.t("fileHistory.noSnapshots")
               : Commons.I18n.t("fileHistory.emptyFolder")
@@ -754,52 +742,34 @@ Item {
               anchors.right: parent.right
               anchors.bottom: parent.bottom
               visible: root.selectedName !== ""
-              enabled: !!root.selectedEntry && !root.restoring
+              enabled: !!root.selectedEntry && root.requested !== root.restoreKey
               opacity: enabled ? 1 : 0.4
               bordered: true
               selected: true
-              text: root.restoring ? Commons.I18n.t("fileHistory.restoring") : Commons.I18n.t("fileHistory.restore")
+              text: Commons.I18n.t("fileHistory.restore")
               foreground: Commons.Color.popups.text
               onClicked: root.restore()
             }
           }
         }
 
-        // ---- Footer: what a restore did, else what a restore does.
-        Item {
+        // ---- Footer: what a restore does, or that one is under way.
+        Text {
           id: footer
           visible: !root.needsSetup
           anchors.left: parent.left
           anchors.right: parent.right
           anchors.bottom: parent.bottom
           height: Style.space(30)
-
-          Text {
-            anchors.left: parent.left
-            anchors.right: reveal.visible ? reveal.left : parent.right
-            anchors.rightMargin: Style.space(8)
-            anchors.verticalCenter: parent.verticalCenter
-            textFormat: Text.PlainText
-            text: root.restoreError !== "" ? root.restoreError
-              : root.restoredPath !== "" ? Commons.I18n.t("fileHistory.restoredAs").arg(Model.baseName(root.restoredPath))
-              : Commons.I18n.t("fileHistory.restoreHint")
-            color: root.restoreError !== "" ? Commons.Color.urgent : Commons.Color.popups.text
-            opacity: root.restoreError !== "" || root.restoredPath !== "" ? 1 : 0.5
-            elide: Text.ElideMiddle
-            font.family: Style.font.family
-            font.pixelSize: Style.font.caption
-          }
-
-          Button {
-            id: reveal
-            visible: root.restoredPath !== ""
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            text: Commons.I18n.t("fileHistory.showInFiles")
-            bordered: true
-            foreground: Commons.Color.popups.text
-            onClicked: root.showRestored()
-          }
+          verticalAlignment: Text.AlignVCenter
+          textFormat: Text.PlainText
+          text: root.requested !== "" && root.requested === root.restoreKey
+            ? Commons.I18n.t("fileHistory.restoreStarted") : Commons.I18n.t("fileHistory.restoreHint")
+          color: Commons.Color.popups.text
+          opacity: root.requested !== "" && root.requested === root.restoreKey ? 1 : 0.5
+          elide: Text.ElideRight
+          font.family: Style.font.family
+          font.pixelSize: Style.font.caption
         }
       }
     }

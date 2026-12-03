@@ -9,6 +9,9 @@ template="$ROOT/default/snapper/root"
 test_tmp=$(mktemp -d)
 trap 'rm -rf "$test_tmp"' EXIT
 
+export HOME="$test_tmp/user" XDG_CONFIG_HOME="$test_tmp/user/config" XDG_DATA_HOME="$test_tmp/user/data"
+export XDG_STATE_HOME="$test_tmp/user/state" XDG_CACHE_HOME="$test_tmp/user/cache" XDG_RUNTIME_DIR="$test_tmp/user/runtime"
+
 fake_bin="$test_tmp/bin"
 mkdir -p "$fake_bin"
 
@@ -54,11 +57,21 @@ grep -Fx 'systemctl enable --now snapper-cleanup.timer' "$test_tmp/calls.log" >/
   fail "on systemd-boot, snapshot configure enables cleanup without Limine snapshot sync" "$(cat "$test_tmp/calls.log")"
 pass "on systemd-boot, Limine snapshot sync stays off"
 
+# An old home config, as someone who declined dropping home snapshots has,
+# stays off Omarchy's list; the one omarchy-history-setup recorded stays on it.
 printf 'TIMELINE_CREATE="yes"\n' >"$test_tmp/etc/snapper/configs/home"
+: >"$test_tmp/calls.log"
+configure
+grep -Fx 'SNAPPER_CONFIGS="root"' "$test_tmp/etc/conf.d/snapper" >/dev/null ||
+  fail "snapshot configure does not re-add a home config it did not set up" "$(cat "$test_tmp/etc/conf.d/snapper")"
+grep -Fx 'systemctl disable --now snapper-timeline.timer' "$test_tmp/calls.log" >/dev/null ||
+  fail "snapshot configure still disables timelines for an old home config"
+
+echo home >"$test_tmp/etc/snapper/omarchy-history"
 : >"$test_tmp/calls.log"
 configure
 grep -Fx 'SNAPPER_CONFIGS="root home"' "$test_tmp/etc/conf.d/snapper" >/dev/null ||
   fail "snapshot configure keeps the home history config" "$(cat "$test_tmp/etc/conf.d/snapper")"
 ! grep -F 'disable --now snapper-timeline.timer' "$test_tmp/calls.log" >/dev/null ||
   fail "snapshot configure leaves the timeline timer running for home history"
-pass "snapshot configure leaves home folder history in place"
+pass "snapshot configure keeps only the home config history set up"

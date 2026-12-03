@@ -36,14 +36,6 @@ hl.layer_rule({
 })
 
 hl.layer_rule({
-  name = "everest-file-history-material",
-  match = { namespace = "^everest-file-history$" },
-  blur = true,
-  ignore_alpha = 0.35,
-  no_anim = true,
-})
-
-hl.layer_rule({
   name = "everest-command-material",
   match = { namespace = "^omarchy-menu$" },
   blur = true,
@@ -56,6 +48,14 @@ hl.layer_rule({
   match = { namespace = "^omarchy-keyboard-card-.+$" },
   blur = true,
   ignore_alpha = 0.2,
+  no_anim = true,
+})
+
+hl.layer_rule({
+  name = "everest-file-history-material",
+  match = { namespace = "^everest-file-history$" },
+  blur = true,
+  ignore_alpha = 0.35,
   no_anim = true,
 })
 
