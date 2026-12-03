@@ -55,6 +55,20 @@ Three-finger horizontal gestures track Spaces directly, including reversal and c
 
 Terminals read Control+letter as a control character (^S stops output, ^Z suspends the job), so Command chords without a terminal action do nothing there rather than reach the shell. The displaced actions move only while `omarchy_default_bindings` is on. Super+1-0 still switch Spaces and Super+Space keeps the Omarchy menu. Super+H (hide) is not mapped yet. Super+G, K, I, J, minus/equal and the Super+Shift app launchers (which hold Command+Shift+N, S and T) keep their Omarchy meaning.
 
+## Building and trying it on the host
+
+`dev/macos/build-native` builds the whole native stack on this machine without root; see [the Hyprland 0.57 stack](packages/hyprland-0.57/README.md#building-on-the-host). `dev/macos/nested-preview start` then runs the full desktop on that compositor build, nested in the current Hyprland session, with a private home, runtime directory and GSettings keyfile store:
+
+```bash
+dev/macos/build-native
+dev/macos/nested-preview start --hidden
+dev/macos/nested-preview open foot
+dev/macos/nested-preview shot /tmp/everest.png
+dev/macos/nested-preview stop
+```
+
+`--hidden` renders on a private 1920x1080 output for scripted checks; without it the desktop opens in a window, where the host still owns its Super bindings. `run` executes a command such as `hyprctl` or `omarchy-shell` inside it. The nested session stubs commands that would act on the daily session (`pkill`, `systemctl`, `uwsm`, shell restarts) and never updates the daily D-Bus activation environment. It has no settings portal, so GTK headerbars keep their default button layout there; trackpad gestures, idle and power remain checks for the dedicated preview account.
+
 ## Isolated development
 
 See [vm.md](vm.md) for lifecycle, offline checkpoints and recovery. Use a pristine base and separate overlay/state directory. Never touch another workflow's mounted overlay. `prepare-qemu-runtime` verifies distribution signatures and stages matching graphics modules without host package installation. Render-node numbers are machine-specific.
