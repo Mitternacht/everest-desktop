@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import Quickshell.Wayland
 import qs.Commons
 import qs.Commons as Commons
@@ -12,7 +13,9 @@ BarWidget {
   property var lastApplicationToplevel: null
   onCurrentToplevelChanged: if (currentToplevel) lastApplicationToplevel = currentToplevel
   readonly property var toplevel: currentToplevel || (applicationMode && ToplevelManager.toplevels.values.indexOf(lastApplicationToplevel) >= 0 ? lastApplicationToplevel : null)
-  readonly property var desktopEntry: toplevel ? DesktopEntries.heuristicLookup(toplevel.appId || "") : null
+  // The entry list is read too, so the name follows entries that load or change
+  // after the window took focus.
+  readonly property var desktopEntry: toplevel && DesktopEntries.applications.values ? DesktopEntries.heuristicLookup(toplevel.appId || "") : null
   readonly property string title: applicationMode
     ? (desktopEntry ? desktopEntry.name : toplevel ? (toplevel.appId || Commons.I18n.t("bar.desktop")) : Commons.I18n.t("bar.desktop"))
     : toplevel ? (toplevel.title || toplevel.appId || "") : ""
