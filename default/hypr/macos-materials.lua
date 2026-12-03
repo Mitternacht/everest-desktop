@@ -26,22 +26,27 @@ hl.config({
       vibrancy = 0.45,
       vibrancy_darkness = 0.2,
       acrylic = {
-        refraction = 22,
-        bulb = 18,
+        refraction = 30,
+        bulb = 30,
         clarity = 0,
         aberration = 0.03,
         tint = "rgba(0c0d1259)",
+        -- The rim refracts as a thick glass edge (Snell's law), bending hardest
+        -- just inside the edge, instead of the smooth hand-tuned curve. A wide
+        -- rim reads as a thick slab; a narrow one barely shows the bend.
+        lens = "glass",
         -- Clear glass, for cards that ask for it (the Dock): a third of the
-        -- sharp backdrop shows through (more doubles fine text), a narrow lens
-        -- edge bends hard, and the glass darkens over bright content so what
+        -- sharp backdrop shows through (more doubles fine text), its thick
+        -- rim bends hard, and the glass darkens over bright content so what
         -- sits on it stays readable.
         clear = {
-          refraction = 26,
-          bulb = 12,
+          refraction = 36,
+          bulb = 24,
           clarity = 0.35,
           aberration = 0.02,
           tint = "rgba(0c0d1226)",
           dim = 0.3,
+          lens = "glass",
         },
       },
     },

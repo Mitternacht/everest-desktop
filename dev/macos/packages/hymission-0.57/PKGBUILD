@@ -3,13 +3,13 @@
 # Build only in the development environment. Never load into the daily session.
 pkgname=omarchy-hymission
 pkgver=0.13.0
-pkgrel=1.2
+pkgrel=1.3
 pkgdesc='Pinned Mission Control overview for the experimental Omarchy macOS session'
 arch=('x86_64' 'aarch64')
 url='https://github.com/gfhdhytghd/hymission'
 license=('GPL-3.0-only')
 _commit=8eec039db1b6f22a7ea569ec62e484daa5a44ae3
-_hyprland_pkgver=0.57.2-1.2
+_hyprland_pkgver=0.57.2-1.3
 _hyprland_commit=11cbc6c577b84ffb1edf4df3fc5b6128c3ae6947
 depends=("hyprland=$_hyprland_pkgver" 'lua' 'glib2' 'gtk4' 'libadwaita' 'gtk4-layer-shell')
 makedepends=('cmake' 'pkgconf')

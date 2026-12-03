@@ -1,6 +1,6 @@
 # Based on Arch packaging commit 6b41d46e4a54182c9c13b26082ae728c16b9ca61.
 # Official 0.57.2 release plus focused gesture cancellation, opt-in material
-# geometry, Everest's clear glass type and a build guard for Omarchy's
+# geometry, Everest's clear glass type and physical glass rim, and a build guard for Omarchy's
 # Aquamarine 0.15.
 # Maintainer: Caleb Maclennan <caleb@alerque.com>
 # Contributor: ThatOneCalculator <kainoa@t1c.dev>
@@ -9,7 +9,7 @@
 
 pkgname=(hyprland hyprpm)
 pkgver=0.57.2
-pkgrel=1.2
+pkgrel=1.3
 pkgdesc='a highly customizable dynamic tiling Wayland compositor'
 arch=(x86_64 aarch64)
 url="https://github.com/hyprwm/${pkgname^}"
@@ -76,12 +76,14 @@ source=("$_archive.tar.gz::$url/releases/download/v$pkgver/source-v$pkgver.tar.g
         "workspace-cancel.patch"
         "layer-material-shape.patch"
         "aquamarine-0.15-compat.patch"
-        "everest-glass.patch")
+        "everest-glass.patch"
+        "everest-glass-lens.patch")
 sha256sums=('34dbec0738ab88c8228caf89385662688ab1601ea58fbe5c60a6b6ab383db46d'
             '234c110d223be286f2bb8c1cc24ec104bd6bd075b08e1d1c9d8ef53ecd4448e0'
             '57101e3c7103909330108e238a7d1de0128d5156bf2d509ba477115e38ccb629'
             '4676e7cc5ad602a7af0ee338d48c55db35993fade32c49dd437944c281e3e9d4'
-            'c6b90147551385ec3871aafaa9d6c34b4127692787d70310e2422b0f2b52d08f')
+            'c6b90147551385ec3871aafaa9d6c34b4127692787d70310e2422b0f2b52d08f'
+            '8fa11f1a1b78657647093be890bb6be672a793d0c38a7427479c250d3fc1d052')
 
 prepare() {
   ln -sf hyprland-source "$_archive"
@@ -91,6 +93,7 @@ prepare() {
   # Omarchy ships Aquamarine 0.15; drop this once it ships 0.16.
   patch -Np1 -i "$srcdir/aquamarine-0.15-compat.patch"
   patch -Np1 -i "$srcdir/everest-glass.patch"
+  patch -Np1 -i "$srcdir/everest-glass-lens.patch"
   sed -i 's/^#define GIT_DIRTY .*$/#define GIT_DIRTY "dirty"/' src/version.h.in
   sed -i -e '/find_package.glaze/s/7...<8 //' {.,hyprpm,start}/CMakeLists.txt
 }

@@ -5,9 +5,9 @@ Everest's own compositor build: upstream Hyprland 0.57.2 with Everest's patches,
 | Recipe | Package version | Source |
 | --- | --- | --- |
 | `../hyprutils-0.14.3` | `hyprutils 0.14.3-1.1` | Official v0.14.3 archive, Arch recipe `afc476d71ed82e773e06a57b035e428b41bc33f2` |
-| `.` | `hyprland` and `hyprpm 0.57.2-1.2` | Official release commit `11cbc6c577b84ffb1edf4df3fc5b6128c3ae6947`, Arch recipe `6b41d46e4a54182c9c13b26082ae728c16b9ca61` |
-| `../hymission-0.57` | `omarchy-hymission 0.13.0-1.2` | `8eec039db1b6f22a7ea569ec62e484daa5a44ae3`, the commit behind `v0.13.0-v0.57.2` |
-| `../titlebars-0.57` | `omarchy-hyprland-titlebars 0.7.4-1.2` | `7e901cb8f3e9b5c04fac26ffc36a93f209307521`, v0.7.4 |
+| `.` | `hyprland` and `hyprpm 0.57.2-1.3` | Official release commit `11cbc6c577b84ffb1edf4df3fc5b6128c3ae6947`, Arch recipe `6b41d46e4a54182c9c13b26082ae728c16b9ca61` |
+| `../hymission-0.57` | `omarchy-hymission 0.13.0-1.3` | `8eec039db1b6f22a7ea569ec62e484daa5a44ae3`, the commit behind `v0.13.0-v0.57.2` |
+| `../titlebars-0.57` | `omarchy-hyprland-titlebars 0.7.4-1.3` | `7e901cb8f3e9b5c04fac26ffc36a93f209307521`, v0.7.4 |
 
 The workspace patch routes a backend-cancelled native workspace gesture to the existing `CUnifiedWorkspaceSwipeGesture::cancel()`. A separate material patch accepts opt-in layer-local card geometry through the existing dispatch socket and replaces only the native blur shape. Both preserve existing class layouts and hook signatures; the release source is marked dirty. Hyprland 0.57.1 started calling Aquamarine 0.16's `setMaxBpc` while still declaring 0.15 as its minimum; `aquamarine-0.15-compat.patch` skips that one call when built against Omarchy's Aquamarine 0.15, so the build keeps matching the host's Aquamarine. Drop the patch once Omarchy ships Aquamarine 0.16. The original 0.56 cancellation patch must not be applied to this source. Builds default to two jobs; the core and utility recipes accept `MACOS_BUILD_JOBS`.
 
@@ -30,7 +30,9 @@ For release `1.3`, the previous material patch was reverse-checked and removed, 
 
 ## Everest glass types
 
-`everest-glass.patch` lets each registered card choose its glass. The optional tenth field, accepted only after the clip flag, is `regular` or `clear`; nine-field and older calls keep regular glass. Regular glass uses the existing `decoration.blur.acrylic.*` settings. Clear glass uses `decoration.blur.acrylic.clear.*` (`refraction`, `bulb`, `clarity`, `aberration`, `tint`, `dim`), so its look is tuned in Lua without a rebuild. The acrylic pass samples as far as the stronger of the two lenses bends. `acrylic.dim` (default `0`) and `acrylic.clear.dim` darken the glass toward its tint over bright backdrops, most in the clear core and least on the lens rim, before the rim highlights are added, so text on clear glass stays readable. The shell sends the tenth field only when the loader exports `OMARCHY_MATERIAL_GEOMETRY_API=3`, which `default/hypr/macos-plugins.lua` sets for `0.57.2-1.2`; it still sets `2` for a `0.57.2-1.1` core.
+`everest-glass.patch` lets each registered card choose its glass. The optional tenth field, accepted only after the clip flag, is `regular` or `clear`; nine-field and older calls keep regular glass. Regular glass uses the existing `decoration.blur.acrylic.*` settings. Clear glass uses `decoration.blur.acrylic.clear.*` (`refraction`, `bulb`, `clarity`, `aberration`, `tint`, `dim`), so its look is tuned in Lua without a rebuild. The acrylic pass samples as far as the stronger of the two lenses bends. `acrylic.dim` (default `0`) and `acrylic.clear.dim` darken the glass toward its tint over bright backdrops, most in the clear core and least on the lens rim, before the rim highlights are added, so text on clear glass stays readable. The shell sends the tenth field only when the loader exports `OMARCHY_MATERIAL_GEOMETRY_API=3`, which `default/hypr/macos-plugins.lua` sets for `0.57.2-1.2` and later; it still sets `2` for a `0.57.2-1.1` core.
+
+`everest-glass-lens.patch` adds `acrylic.lens` and `acrylic.clear.lens`: `smooth` (default, upstream's hand-tuned rim curve) or `glass`. A glass rim is a quarter squircle in profile, the continuous-corner curve, as tall as the bulb is wide. A ray entering straight down refracts at that face by Snell's law with crown glass' index 1.5 and crosses the glass height, so it shifts sideways by `height * tan(theta - thetaT)`. The shift peaks about 2% of the bulb width inside the edge and fades to nothing by 70%, which is the sharp edge lensing of thick glass. The CPU normalises it by the profile's peak, so `refraction` stays the maximum shift in pixels, and the same surface angle shades the rim's fresnel and highlights.
 
 ## Native card geometry
 

@@ -10,7 +10,7 @@ local stacks = {
     commit = "efb50993780079460b0cbed1363e2166a2de1d9f",
   },
   ["0.57.2"] = {
-    packages = { ["0.57.2-1.1"] = "2", ["0.57.2-1.2"] = "3" },
+    packages = { ["0.57.2-1.1"] = "2", ["0.57.2-1.2"] = "3", ["0.57.2-1.3"] = "3" },
     hymission = "0.13.0",
     source = "8eec039db1b6f22a7ea569ec62e484daa5a44ae3",
     commit = "11cbc6c577b84ffb1edf4df3fc5b6128c3ae6947",

@@ -1,0 +1,161 @@
+diff --git i/src/config/values/ConfigValues.cpp w/src/config/values/ConfigValues.cpp
+index 97dd277..c8b027a 100644
+--- i/src/config/values/ConfigValues.cpp
++++ w/src/config/values/ConfigValues.cpp
+@@ -290,6 +290,8 @@ std::vector<SP<IValue>> Values::getConfigValues() {
+         MS<Color>("decoration:blur:acrylic:tint", "acrylic tint color. Alpha controls optical absorption.", 0x14EEF5FF, {.refresh = Supplementary::REFRESH_BLUR_FB}),
+         MS<Float>("decoration:blur:acrylic:dim", "how much acrylic darkens toward its tint over bright backdrops, for legibility", 0.F,
+                   {.min = 0, .max = 1, .refresh = Supplementary::REFRESH_BLUR_FB}),
++        MS<Int>("decoration:blur:acrylic:lens", "acrylic rim profile: smooth (hand-tuned curve) or glass (a thick glass rim refracting by Snell's law)", 0,
++                {.map = OptionMap{{"smooth", 0}, {"glass", 1}}, .refresh = Supplementary::REFRESH_BLUR_FB}),
+         // Everest: the clear acrylic a client can ask for per card.
+         MS<Float>("decoration:blur:acrylic:clear:refraction", "maximum clear acrylic lens displacement in pixels", 30.F,
+                   {.min = 0, .max = 48, .refresh = Supplementary::REFRESH_BLUR_FB}),
+@@ -303,6 +305,8 @@ std::vector<SP<IValue>> Values::getConfigValues() {
+                   {.refresh = Supplementary::REFRESH_BLUR_FB}),
+         MS<Float>("decoration:blur:acrylic:clear:dim", "how much clear acrylic darkens toward its tint over bright backdrops", 0.4F,
+                   {.min = 0, .max = 1, .refresh = Supplementary::REFRESH_BLUR_FB}),
++        MS<Int>("decoration:blur:acrylic:clear:lens", "clear acrylic rim profile: smooth or glass", 0,
++                {.map = OptionMap{{"smooth", 0}, {"glass", 1}}, .refresh = Supplementary::REFRESH_BLUR_FB}),
+ 
+         MS<Float>("decoration:blur:drops:speed", "animation speed for drops blur. 0 disables the animation. Enabling will significantly increase GPU usage.", 3.F,
+                   {.min = 0, .max = 10, .refresh = Supplementary::REFRESH_BLUR_FB}),
+diff --git i/src/render/Shader.cpp w/src/render/Shader.cpp
+index cca4641..80b4519 100644
+--- i/src/render/Shader.cpp
++++ w/src/render/Shader.cpp
+@@ -271,6 +271,8 @@ void CShader::getUniformLocations() {
+     m_uniformLocations[SHADER_ACRYLIC_TRANSFER_FUNCTION]   = getUniform("acrylicTransferFunction");
+     m_uniformLocations[SHADER_ACRYLIC_LUMINANCE_SCALE]     = getUniform("acrylicLuminanceScale");
+     m_uniformLocations[SHADER_ACRYLIC_DIM]                 = getUniform("acrylicDim");
++    m_uniformLocations[SHADER_ACRYLIC_IOR]                 = getUniform("acrylicIor");
++    m_uniformLocations[SHADER_ACRYLIC_LENS_NORM]           = getUniform("acrylicLensNorm");
+     m_uniformLocations[SHADER_AURORA_INTENSITY]            = getUniform("auroraIntensity");
+     m_uniformLocations[SHADER_AURORA_COLOR1]               = getUniform("auroraColor1");
+     m_uniformLocations[SHADER_AURORA_COLOR2]               = getUniform("auroraColor2");
+diff --git i/src/render/Shader.hpp w/src/render/Shader.hpp
+index 8b44e62..a888038 100644
+--- i/src/render/Shader.hpp
++++ w/src/render/Shader.hpp
+@@ -152,6 +152,8 @@ enum eShaderUniform : uint8_t {
+     SHADER_ACRYLIC_TRANSFER_FUNCTION,
+     SHADER_ACRYLIC_LUMINANCE_SCALE,
+     SHADER_ACRYLIC_DIM,
++    SHADER_ACRYLIC_IOR,
++    SHADER_ACRYLIC_LENS_NORM,
+     SHADER_AURORA_INTENSITY,
+     SHADER_AURORA_COLOR1,
+     SHADER_AURORA_COLOR2,
+diff --git i/src/render/gl/blur/Acrylic.cpp w/src/render/gl/blur/Acrylic.cpp
+index 997b592..a5cc5fe 100644
+--- i/src/render/gl/blur/Acrylic.cpp
++++ w/src/render/gl/blur/Acrylic.cpp
+@@ -23,6 +23,32 @@ static float           acrylicSampleRadius(float refraction) {
+     return CLAMPED > 0.F ? std::ceil(CLAMPED + 1.F) : 0.F;
+ }
+ 
++// Everest: the glass rim refracts as crown glass. Normalising by the profile's
++// peak sideways shift (everestLens() in the shader) keeps the configured
++// refraction the maximum shift in pixels.
++static constexpr float EVEREST_GLASS_IOR = 1.5F;
++
++static float everestLensPeak(float ior) {
++    static float lastIor  = -1.F;
++    static float lastPeak = 1.F;
++    if (ior == lastIor)
++        return lastPeak;
++
++    float peak = 0.F;
++    for (int i = 0; i <= 512; ++i) {
++        const float inner  = 1.F - sc<float>(i) / 512.F;
++        const float q      = std::max(1.F - std::pow(inner, 4.F), 0.00001F);
++        const float height = std::pow(q, 0.25F);
++        const float theta  = std::atan(std::pow(inner, 3.F) * std::pow(q, -0.75F));
++        const float thetaT = std::asin(std::clamp(std::sin(theta) / ior, -1.F, 1.F));
++        peak               = std::max(peak, height * std::tan(theta - thetaT));
++    }
++
++    lastIor  = ior;
++    lastPeak = std::max(peak, 0.0001F);
++    return lastPeak;
++}
++
+ static float srgbToLinear(float value) {
+     return value <= 0.04045F ? value / 12.92F : std::pow((value + 0.055F) / 1.055F, 2.4F);
+ }
+@@ -78,6 +104,8 @@ void CAcrylicBlurMaterial::bindFinish(CRenderContext& ctx, WP<CShader> shader, c
+     static auto PACRYLICABERRATION = CConfigValue<Config::FLOAT>("decoration:blur:acrylic:aberration");
+     static auto PACRYLICTINT       = CConfigValue<Config::INTEGER>("decoration:blur:acrylic:tint");
+     static auto PACRYLICDIM        = CConfigValue<Config::FLOAT>("decoration:blur:acrylic:dim");
++    static auto PACRYLICLENS       = CConfigValue<Config::INTEGER>("decoration:blur:acrylic:lens");
++    static auto PCLEARLENS         = CConfigValue<Config::INTEGER>("decoration:blur:acrylic:clear:lens");
+     static auto PCLEARREFRACTION   = CConfigValue<Config::FLOAT>("decoration:blur:acrylic:clear:refraction");
+     static auto PCLEARBULB         = CConfigValue<Config::FLOAT>("decoration:blur:acrylic:clear:bulb");
+     static auto PCLEARCLARITY      = CConfigValue<Config::FLOAT>("decoration:blur:acrylic:clear:clarity");
+@@ -92,6 +120,7 @@ void CAcrylicBlurMaterial::bindFinish(CRenderContext& ctx, WP<CShader> shader, c
+     const float CLARITY    = CLEAR ? *PCLEARCLARITY : *PACRYLICCLARITY;
+     const float ABERRATION = CLEAR ? *PCLEARABERRATION : *PACRYLICABERRATION;
+     const float DIM        = CLEAR ? *PCLEARDIM : *PACRYLICDIM;
++    const float IOR        = (CLEAR ? *PCLEARLENS : *PACRYLICLENS) == 1 ? EVEREST_GLASS_IOR : 0.F;
+ 
+     const auto  TINT            = CHyprColor(CLEAR ? *PCLEARTINT : *PACRYLICTINT);
+     const auto  TINT_ALPHA      = std::clamp(sc<float>(TINT.a), 0.F, 1.F);
+@@ -107,6 +136,8 @@ void CAcrylicBlurMaterial::bindFinish(CRenderContext& ctx, WP<CShader> shader, c
+     shader->setUniformFloat(SHADER_ACRYLIC_CLARITY, std::clamp(CLARITY, 0.F, 1.F));
+     shader->setUniformFloat(SHADER_ACRYLIC_ABERRATION, std::clamp(ABERRATION, 0.F, 0.25F));
+     shader->setUniformFloat(SHADER_ACRYLIC_DIM, std::clamp(DIM, 0.F, 1.F));
++    shader->setUniformFloat(SHADER_ACRYLIC_IOR, IOR);
++    shader->setUniformFloat(SHADER_ACRYLIC_LENS_NORM, IOR > 1.F ? everestLensPeak(IOR) : 1.F);
+     shader->setUniformFloat4(SHADER_ACRYLIC_TINT, srgbToLinear(sc<float>(TINT.r)) * LUMINANCE_SCALE, srgbToLinear(sc<float>(TINT.g)) * LUMINANCE_SCALE,
+                              srgbToLinear(sc<float>(TINT.b)) * LUMINANCE_SCALE, TINT_DEPTH);
+     shader->setUniformFloat(SHADER_ACRYLIC_STRENGTH, std::clamp(context.strength, 0.F, 1.F));
+diff --git i/src/render/shaders/glsl/acrylicfinish.frag w/src/render/shaders/glsl/acrylicfinish.frag
+index a4178c5..b193f98 100644
+--- i/src/render/shaders/glsl/acrylicfinish.frag
++++ w/src/render/shaders/glsl/acrylicfinish.frag
+@@ -21,6 +21,8 @@ uniform float acrylicStrength;
+ uniform int acrylicTransferFunction;
+ uniform float acrylicLuminanceScale;
+ uniform float acrylicDim;
++uniform float acrylicIor;
++uniform float acrylicLensNorm;
+ uniform float noise;
+ uniform float brightness;
+ 
+@@ -100,6 +102,22 @@ vec2 roundedProfileNormal(vec2 position, vec2 halfSize, float radius, float powe
+     return gradient / max(length(gradient), 0.0001);
+ }
+ 
++// Everest: the rim as thick glass. In profile it is a quarter squircle (the
++// continuous-corner curve) as tall as the bulb is wide. A ray entering straight
++// down meets the curved face at angle theta, refracts to thetaT (Snell's law),
++// and crosses the glass height, shifting sideways by height * tan(theta - thetaT).
++// t runs from 0 at the outer edge to 1 where the rim meets the flat face.
++// Returns the shift (normalised by acrylicLensNorm) and sin(theta).
++vec2 everestLens(float t, float ior) {
++    float inner = 1.0 - clamp(t, 0.0, 1.0);
++    float q = max(1.0 - pow(inner, 4.0), 0.00001);
++    float height = pow(q, 0.25);
++    float slope = pow(inner, 3.0) * pow(q, -0.75);
++    float theta = atan(slope);
++    float thetaT = asin(clamp(sin(theta) / ior, -1.0, 1.0));
++    return vec2(height * tan(theta - thetaT) / max(acrylicLensNorm, 0.0001), sin(theta));
++}
++
+ float availableTextureTravel(vec2 origin, vec2 direction, vec2 minimumUV, vec2 maximumUV) {
+     float travel = 1e10;
+ 
+@@ -145,6 +163,13 @@ vec4 applyAcrylic(vec4 blurred) {
+     float lensEntry = smootherstep(0.0, 0.08, progress);
+     float lensExit = 1.0 - smootherstep(0.16, 1.0, progress);
+     float lens = lensEntry * lensExit;
++    // Everest: with an index of refraction set, the bend and the surface tilt
++    // that shades the rim both come from the physical profile instead.
++    if (acrylicIor > 1.0) {
++        vec2 physical = everestLens(progress, acrylicIor);
++        lens = clamp(physical.x, 0.0, 1.0);
++        curvature = physical.y;
++    }
+     float outerRim = 1.0 - smootherstep(0.0, max(bulbWidth * 0.07, 2.0), opticalDepth);
+     float caustic = smootherstep(0.04, 0.13, progress) * (1.0 - smootherstep(0.22, 0.48, progress));
+     float counterRim = smootherstep(0.18, 0.34, progress) * (1.0 - smootherstep(0.42, 0.72, progress));
