@@ -25,9 +25,27 @@ Each apply backs up `~/.config/hypr`, the saved workspace layouts and the GTK bu
 | Gesture | Action |
 | --- | --- |
 | Three fingers left / right | Move between Spaces |
-| Three fingers up | Application overview (the switcher; pick with a click, arrows, Return; Escape closes) |
+| Three fingers up / down | Open / close Mission Control (F3 too). Without Hymission, swipe up opens the app switcher instead |
 | Four-finger pinch in | Launchpad: the Dock's grid of every app |
 | Tap / two-finger click | Click / right click (Omarchy defaults) |
+
+## Mission Control
+
+Mission Control is Hymission 0.11.0, a native Hyprland plugin, built for exactly the installed Hyprland by:
+
+```bash
+everest/daily/build-mission-control
+```
+
+It needs no root: the pinned source is checksum-checked, the patches come from `dev/macos/packages/hymission` (including an ABI guard that makes the plugin refuse to load into any other Hyprland build), `cmake` comes from PyPI through `uv`, and the result goes to `~/.local/lib/everest/hymission/`. `everest.lua` loads it only on Hyprland 0.56.2 and configures it: windows of the current Space spread out, a Spaces strip on the left (with + for a new Space), titlebars hidden during the overview, no automatic search box, and room for the Dock. Click a window to go to it; F3 or a three-finger swipe opens and closes it.
+
+The plugin runs inside the compositor, so a bug in it can take the desktop down. To turn it off without editing anything (also from a text console, Ctrl+Alt+F2):
+
+```bash
+mkdir -p ~/.local/state/everest-daily && touch ~/.local/state/everest-daily/mission-control-off
+```
+
+Delete that file to turn it back on. After a Hyprland update the version check skips the plugin; rebuild it once the pins in the build script and `everest.lua` have been checked against the new version.
 
 ## Keyboard (Super is Command)
 
@@ -63,6 +81,6 @@ Drive it without a keyboard: `omarchy-shell everest.app-switcher next|previous|c
 
 - Holding Super and releasing it to switch has not been exercised with a physical keyboard here; IPC next/previous/commit/cancel, minimized restore and grouping were tested live.
 - Gestures were configured and their actions tested, but not swiped on the physical trackpad.
+- Mission Control was loaded into the live session, opened and closed repeatedly (window geometry unchanged afterwards), but selecting a window by click and the swipe were not exercised with physical input.
 - A zoomed window covers the Dock instead of stopping above it.
-- No Mission Control: Hymission is not installed for Hyprland 0.56.2.
 - Theme is still the active Omarchy theme (tokyo-night), not Everest.

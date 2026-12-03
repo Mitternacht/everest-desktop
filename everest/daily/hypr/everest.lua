@@ -66,16 +66,76 @@ hl.config({
   },
 })
 
+------------------------------------------------------------------------------
+-- Mission Control (Hymission)
+------------------------------------------------------------------------------
+-- A native plugin built by everest/daily/build-mission-control for exactly
+-- this Hyprland. It runs inside the compositor, so it is only loaded on the
+-- version it was built for, and never when the off switch exists:
+--   touch ~/.local/state/everest-daily/mission-control-off
+local home = os.getenv("HOME")
+local mission_control = home .. "/.local/lib/everest/hymission/hymission.so"
+local mission_control_built_for = "0.56.2"
+local function exists(path)
+  local file = io.open(path, "r")
+  if file then
+    file:close()
+    return true
+  end
+  return false
+end
+if hl.version() == mission_control_built_for and exists(mission_control)
+    and not exists(home .. "/.local/state/everest-daily/mission-control-off") then
+  -- Like the titlebar plugin: loading reloads the config, and that pass finds
+  -- hl.plugin.hymission below.
+  hl.plugin.load(mission_control)
+end
+local overview = hl.plugin and hl.plugin.hymission
+
+if overview then
+  hl.config({
+    plugin = {
+      hymission = {
+        only_active_workspace = 1,
+        only_active_monitor = 0,
+        show_special = 0,
+        workspace_strip_thickness = 130,
+        workspace_strip_gap = 20,
+        workspace_strip_force_show = 1,
+        workspace_change_keeps_overview = 1,
+        hide_bar_when_strip = 0,
+        hide_hyprbars_during_overview = 1,
+        outer_padding_bottom = 104,
+        search_auto_open = 0,
+        search_top_margin = 180,
+        gesture_invert_vertical = 0,
+        toggle_switch_mode = 0,
+        overview_focus_follows_mouse = 0,
+        selected_expand_scale = 1,
+        hover_expand_scale = 1,
+        backdrop_color = "rgba(07080a52)",
+        backdrop_blur = 1,
+      },
+    },
+  })
+end
+
 -- Trackpad, as on a Mac (tap to click and two-finger right click are
 -- Hyprland/Omarchy defaults):
 --   three fingers left / right   move between Spaces
---   three fingers up             application overview (the Command+Tab
---                                switcher; full Mission Control needs Hymission)
+--   three fingers up / down      Mission Control open / close (F3 too); the
+--                                Command+Tab switcher when Hymission is absent
 --   pinch in with four fingers   Launchpad: the Dock's grid of every app
-hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
-hl.gesture({ fingers = 3, direction = "up", action = function()
-  hl.exec_cmd("omarchy-shell everest.app-switcher next")
-end })
+if overview then
+  overview.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
+  overview.gesture({ fingers = 3, direction = "vertical", action = "toggle", args = "onlycurrentworkspace" })
+  o.rebind("F3", "Mission Control", function() overview.toggle("onlycurrentworkspace") end)
+else
+  hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
+  hl.gesture({ fingers = 3, direction = "up", action = function()
+    hl.exec_cmd("omarchy-shell everest.app-switcher next")
+  end })
+end
 hl.gesture({ fingers = 4, direction = "pinchin", action = function()
   hl.exec_cmd("omarchy-shell omarchy.dock apps")
 end })

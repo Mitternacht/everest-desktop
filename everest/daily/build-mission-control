@@ -1,0 +1,66 @@
+#!/bin/bash
+# Build Mission Control (Hymission 0.11.0) for the running stock Hyprland and
+# install it to ~/.local/lib/everest/hymission, where everest.lua loads it.
+# No root: cmake comes from PyPI through uv, everything else from the system.
+#
+#   everest/daily/build-mission-control [--source TARBALL]
+#
+# Uses the pinned source and patches from dev/macos/packages/hymission. The
+# ABI-guard patch makes the plugin refuse to load into any other Hyprland
+# build, and everest.lua only loads it on the version recorded below.
+set -euo pipefail
+
+here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+repo=$(cd -- "$here/../.." && pwd)
+recipe=$repo/dev/macos/packages/hymission
+commit=91326b304b165b5aa54d98c06baa186c6851de82
+sha256=7884a94da2edaa611e465b5a36f6d351afc08f2aefda6d6bca4474a298b14e76
+hyprland_pkg="hyprland 0.56.2-4"
+hyprland_commit=efb50993780079460b0cbed1363e2166a2de1d9f
+dest=$HOME/.local/lib/everest/hymission
+work=${XDG_CACHE_HOME:-$HOME/.cache}/everest-daily/hymission-$commit
+source=""
+
+if [[ ${1:-} == "--source" ]]; then
+  source=$2
+fi
+
+installed=$(pacman -Q hyprland)
+headers=$(sed -n 's/^#define GIT_COMMIT_HASH *"\([^"]*\)".*/\1/p' /usr/include/hyprland/src/version.h)
+if [[ $installed != "$hyprland_pkg" || $headers != "$hyprland_commit" ]]; then
+  echo "This build is pinned to $hyprland_pkg (commit $hyprland_commit); found $installed with headers $headers." >&2
+  echo "Update the pins in this script and in everest.lua only after checking Hymission against the new Hyprland." >&2
+  exit 1
+fi
+
+mkdir -p "$work"
+tarball=$work/hymission-$commit.tar.gz
+if [[ -n $source ]]; then
+  cp "$source" "$tarball"
+elif [[ ! -f $tarball ]]; then
+  curl -fL --proto '=https' -o "$tarball" "https://github.com/gfhdhytghd/hymission/archive/$commit.tar.gz"
+fi
+if [[ $(sha256sum "$tarball" | cut -d ' ' -f 1) != "$sha256" ]]; then
+  echo "Source checksum mismatch: $tarball" >&2
+  exit 1
+fi
+
+rm -rf "$work/src" "$work/build"
+mkdir -p "$work/src"
+tar -xzf "$tarball" -C "$work/src" --strip-components=1
+for patch in abi-guard omarchy-titlebars search-behavior; do
+  patch -d "$work/src" -Np1 -i "$recipe/$patch.patch"
+done
+
+cmake=(uv tool run --from cmake)
+"${cmake[@]}" cmake -S "$work/src" -B "$work/build" -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+"${cmake[@]}" cmake --build "$work/build" --parallel 4
+"${cmake[@]}" ctest --test-dir "$work/build" --output-on-failure
+
+mkdir -p "$dest"
+install -m 755 "$work/build/libhymission.so" "$dest/hymission.so"
+# Upstream looks for its search helper next to the plugin first.
+install -m 755 "$work/build/hymission-search-input" "$dest/hymission-search-input"
+printf 'hyprland=%s\nhyprland_commit=%s\nhymission=0.11.0\nsource=%s\npatches=abi-guard,omarchy-titlebars,search-behavior\n' \
+  "${hyprland_pkg#hyprland }" "$hyprland_commit" "$commit" >"$dest/compatibility"
+echo "Mission Control installed to $dest. Run: hyprctl reload"
