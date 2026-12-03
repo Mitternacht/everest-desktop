@@ -636,7 +636,7 @@ Panel {
               // Hero temperature read-out; deliberately oversized, outside
               // the Style.font.* scale.
               font.pixelSize: 56
-              font.bold: true
+              font.weight: Font.DemiBold
             }
             Text {
               textFormat: Text.PlainText
@@ -678,11 +678,10 @@ Panel {
             }
             Text {
               textFormat: Text.PlainText
-              text: (root.reportLocation || "").toUpperCase()
+              text: root.reportLocation || ""
               color: Qt.darker(root.bar.foreground, 1.4)
               font.family: root.bar.fontFamily
               font.pixelSize: Style.font.body
-              font.letterSpacing: 1
               anchors.verticalCenter: parent.verticalCenter
             }
           }
@@ -776,7 +775,6 @@ Panel {
                 color: Qt.darker(root.bar.foreground, 1.5)
                 font.family: root.bar.fontFamily
                 font.pixelSize: Style.font.bodySmall
-                font.letterSpacing: 1
               }
               Text {
                 textFormat: Text.PlainText
@@ -795,7 +793,6 @@ Panel {
                 color: Qt.darker(root.bar.foreground, 1.5)
                 font.family: root.bar.fontFamily
                 font.pixelSize: Style.font.bodySmall
-                font.letterSpacing: 1
               }
               Text {
                 textFormat: Text.PlainText
@@ -814,7 +811,6 @@ Panel {
                 color: Qt.darker(root.bar.foreground, 1.5)
                 font.family: root.bar.fontFamily
                 font.pixelSize: Style.font.bodySmall
-                font.letterSpacing: 1
               }
               Text {
                 textFormat: Text.PlainText
@@ -935,11 +931,10 @@ Panel {
 
                 Text {
                   textFormat: Text.PlainText
-                  text: root.dayName(modelData.date).toUpperCase()
+                  text: Util.capitalized(root.dayName(modelData.date))
                   color: Qt.darker(root.bar.foreground, 1.4)
                   font.family: root.bar.fontFamily
                   font.pixelSize: Style.font.caption
-                  font.letterSpacing: 1
                 }
 
                 Row {

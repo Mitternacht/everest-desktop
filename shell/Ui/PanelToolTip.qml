@@ -42,6 +42,7 @@ ToolTip {
     color: root.panelForeground
     font.family: root.fontFamily
     font.pixelSize: root.fontSize
+    font.letterSpacing: Style.tracking(root.fontSize)
     // Wraps only once an instance caps the tooltip's width.
     wrapMode: Text.WordWrap
     leftPadding: Border.left(root.panelBorderSpec) + Style.spacing.controlPaddingX

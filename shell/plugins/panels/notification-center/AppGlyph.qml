@@ -96,6 +96,7 @@ Item {
       opacity: 0.8
       font.family: Style.font.family
       font.pixelSize: Math.round(root.size * 0.5)
+      font.letterSpacing: Style.tracking(Math.round(root.size * 0.5))
       font.weight: Font.DemiBold
     }
   }

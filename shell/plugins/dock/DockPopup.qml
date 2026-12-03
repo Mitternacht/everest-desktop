@@ -191,6 +191,7 @@ PanelWindow {
           opacity: 0.7
           font.family: Style.font.family
           font.pixelSize: Style.font.body
+          font.letterSpacing: Style.tracking(Style.font.body)
         }
 
         Grid {
@@ -242,6 +243,7 @@ PanelWindow {
                 color: Commons.Color.foreground
                 font.family: Style.font.family
                 font.pixelSize: Style.font.caption
+                font.letterSpacing: Style.tracking(Style.font.caption)
               }
 
               MouseArea {

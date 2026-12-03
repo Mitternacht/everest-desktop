@@ -164,6 +164,7 @@ BorderSurface {
       color: root.tooltipForeground
       font.family: root.fontFamily
       font.pixelSize: Style.font.bodySmall
+      font.letterSpacing: Style.tracking(Style.font.bodySmall)
       leftPadding: Border.left(root._tooltipBorderSpec) + Style.spacing.controlPaddingX
       rightPadding: Border.right(root._tooltipBorderSpec) + Style.spacing.controlPaddingX
       topPadding: Border.top(root._tooltipBorderSpec) + Style.spacing.controlPaddingY
@@ -181,7 +182,8 @@ BorderSurface {
     text: root.text
     font.family: root.fontFamily
     font.pixelSize: root.fontSize
-    font.bold: false
+    font.letterSpacing: Style.tracking(root.fontSize)
+    font.weight: false ? Font.DemiBold : Font.Normal
   }
 
   Text {
@@ -191,7 +193,8 @@ BorderSurface {
     text: root.text
     font.family: root.fontFamily
     font.pixelSize: root.fontSize
-    font.bold: true
+    font.letterSpacing: Style.tracking(root.fontSize)
+    font.weight: Font.DemiBold
   }
 
   Row {
@@ -231,7 +234,8 @@ BorderSurface {
       color: root.selected ? root._selectedColor : root.foreground
       font.family: root.fontFamily
       font.pixelSize: root.fontSize
-      font.bold: root.selected
+      font.letterSpacing: Style.tracking(root.fontSize)
+      font.weight: root.selected ? Font.DemiBold : Font.Normal
       width: Math.max(0, Math.min(implicitWidth, root._labelRoom))
       fontSizeMode: Text.HorizontalFit
       minimumPixelSize: Math.round(root.fontSize * 0.75)

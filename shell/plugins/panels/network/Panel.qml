@@ -1446,6 +1446,7 @@ Panel {
           color: root.restricted ? root.bar.urgent : root.bar.foreground
           font.family: root.bar.fontFamily
           font.pixelSize: Style.font.display
+          font.letterSpacing: Style.tracking(Style.font.display)
           opacity: root.networkManagerAvailable ? 1.0 : 0.5
           anchors.left: parent.left
           anchors.verticalCenter: parent.verticalCenter
@@ -1538,7 +1539,8 @@ Panel {
             color: root.bar.foreground
             font.family: root.bar.fontFamily
             font.pixelSize: Style.font.title
-            font.bold: true
+            font.letterSpacing: Style.tracking(Style.font.title)
+            font.weight: Font.DemiBold
             elide: Text.ElideRight
           }
 
@@ -1548,15 +1550,15 @@ Panel {
             width: parent.width
             text: {
               // The sign-in button right below already says what a portal needs.
-              if (root.switchingNetwork) return Commons.I18n.t("network.connecting").toUpperCase()
+              if (root.switchingNetwork) return Commons.I18n.t("network.connecting")
               if (root.hasCaptivePortal) return ""
               if (root.restricted) return Commons.I18n.t("network.limitedAccessHeader")
               if (root.info.type === "wifi") {
-                if (root.canDisconnect) return root.connectionPhrase.toUpperCase()
+                if (root.canDisconnect) return root.connectionPhrase
                 if (root.kind === "disconnected") return Commons.I18n.t("network.notConnected")
                 return ""
               }
-              if (root.info.type === "ethernet") return root.connectionPhrase.toUpperCase()
+              if (root.info.type === "ethernet") return root.connectionPhrase
               if (root.kind === "disconnected") return Commons.I18n.t("network.notConnected")
               return ""
             }
@@ -1564,8 +1566,8 @@ Panel {
             color: root.restricted ? root.bar.urgent : Qt.darker(root.bar.foreground, 1.4)
             font.family: root.bar.fontFamily
             font.pixelSize: Style.font.caption
-            font.bold: true
-            font.letterSpacing: 1.2
+            font.letterSpacing: Style.tracking(Style.font.caption)
+            font.weight: Font.DemiBold
             elide: Text.ElideRight
           }
         }
@@ -2095,6 +2097,7 @@ Panel {
         color: row.statusColor
         font.family: root.bar.fontFamily
         font.pixelSize: Style.font.title
+        font.letterSpacing: Style.tracking(Style.font.title)
         anchors.left: parent.left
         anchors.verticalCenter: parent.verticalCenter
       }
@@ -2121,6 +2124,7 @@ Panel {
           color: row.forgetVisible ? root.bar.urgent : Qt.darker(root.bar.foreground, 1.4)
           font.family: root.bar.fontFamily
           font.pixelSize: Style.font.subtitle
+          font.letterSpacing: Style.tracking(Style.font.subtitle)
         }
 
         BorderSurface {
@@ -2165,6 +2169,7 @@ Panel {
           color: root.bar.foreground
           font.family: root.bar.fontFamily
           font.pixelSize: Style.font.body
+          font.letterSpacing: Style.tracking(Style.font.body)
           elide: Text.ElideRight
           width: parent.width
         }
@@ -2181,6 +2186,7 @@ Panel {
           color: row.statusColor
           font.family: root.bar.fontFamily
           font.pixelSize: Style.font.caption
+          font.letterSpacing: Style.tracking(Style.font.caption)
           elide: Text.ElideRight
           width: parent.width
         }
@@ -2234,6 +2240,7 @@ Panel {
         placeholderText: Commons.I18n.t("network.identity")
         font.family: Style.font.family
         font.pixelSize: Style.font.body
+        font.letterSpacing: Style.tracking(Style.font.body)
         foreground: root.bar.foreground
         horizontalPadding: Style.spacing.controlGap
         verticalPadding: Style.spacing.controlPaddingY
@@ -2261,6 +2268,7 @@ Panel {
         placeholderText: Commons.I18n.t("network.passphrase")
         font.family: Style.font.family
         font.pixelSize: Style.font.body
+        font.letterSpacing: Style.tracking(Style.font.body)
         foreground: root.bar.foreground
         horizontalPadding: Style.spacing.controlGap
         verticalPadding: Style.spacing.controlPaddingY
@@ -2295,6 +2303,7 @@ Panel {
           color: row.isFailed ? root.bar.urgent : root.bar.foreground
           font.family: root.bar.fontFamily
           font.pixelSize: Style.font.bodySmall
+          font.letterSpacing: Style.tracking(Style.font.bodySmall)
         }
       }
 
@@ -2365,6 +2374,7 @@ Panel {
     opacity: 0.6
     font.family: root.bar.fontFamily
     font.pixelSize: Style.font.bodySmall
+    font.letterSpacing: Style.tracking(Style.font.bodySmall)
   }
 
   component InfoValue: Text {
@@ -2372,5 +2382,6 @@ Panel {
     color: root.bar.foreground
     font.family: root.bar.fontFamily
     font.pixelSize: Style.font.bodySmall
+    font.letterSpacing: Style.tracking(Style.font.bodySmall)
   }
 }

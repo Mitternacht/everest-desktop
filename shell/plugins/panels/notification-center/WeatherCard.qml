@@ -30,6 +30,7 @@ TodayCard {
         color: Commons.Color.foreground
         font.family: Style.font.family
         font.pixelSize: Style.font.displayLarge
+        font.letterSpacing: Style.tracking(Style.font.displayLarge)
       }
 
       Text {
@@ -39,6 +40,7 @@ TodayCard {
         color: Commons.Color.foreground
         font.family: Style.font.family
         font.pixelSize: Style.font.displayLarge
+        font.letterSpacing: Style.tracking(Style.font.displayLarge)
         font.weight: Font.Light
       }
     }
@@ -52,6 +54,7 @@ TodayCard {
       opacity: 0.65
       font.family: Style.font.family
       font.pixelSize: Style.font.caption
+      font.letterSpacing: Style.tracking(Style.font.caption)
       elide: Text.ElideRight
     }
 
@@ -64,6 +67,7 @@ TodayCard {
       opacity: 0.65
       font.family: Style.font.family
       font.pixelSize: Style.font.caption
+      font.letterSpacing: Style.tracking(Style.font.caption)
       elide: Text.ElideRight
     }
 
@@ -76,6 +80,7 @@ TodayCard {
       opacity: 0.6
       font.family: Style.font.family
       font.pixelSize: Style.font.bodySmall
+      font.letterSpacing: Style.tracking(Style.font.bodySmall)
       wrapMode: Text.Wrap
     }
   }

@@ -121,16 +121,16 @@ function bandLabel(band, tr, fmt) {
 }
 
 // Under Automatic the pills are hidden, so the header carries the live band
-// instead -- "WI-FI BAND: 2.4GHZ". Once a band is pinned the pills are on
+// instead -- "Wi-Fi Band: 2.4 GHz". Once a band is pinned the pills are on
 // screen and say it themselves, so the header drops back to a plain label.
 function bandSectionTitle(selected, current, tr, fmt) {
   var t = typeof tr === "function" ? tr : function(key, english) { return english }
-  if (selected !== "auto") return t("network.wifiBand", "WI-FI BAND")
+  if (selected !== "auto") return t("network.wifiBand", "Wi-Fi Band")
 
   var label = bandLabel(current, tr, fmt)
-  if (label === "") return t("network.wifiBand", "WI-FI BAND")
+  if (label === "") return t("network.wifiBand", "Wi-Fi Band")
 
-  return t("network.wifiBandCurrent", "WI-FI BAND: %1").replace("%1", label.toUpperCase())
+  return t("network.wifiBandCurrent", "Wi-Fi Band: %1").replace("%1", label.replace(/ghz$/i, " GHz"))
 }
 
 function bandTooltip(band, tr, fmt) {
@@ -410,8 +410,8 @@ function wifiSectionTitle(wifiNetworks, index, tr) {
   var net = networks[index]
   if (!net) return ""
 
-  if (net.known && index === 0) return t("network.knownNetworks", "KNOWN NETWORKS")
-  if (!net.known && (index === 0 || (networks[index - 1] && networks[index - 1].known))) return t("network.otherNetworks", "OTHER NETWORKS")
+  if (net.known && index === 0) return t("network.knownNetworks", "Known Networks")
+  if (!net.known && (index === 0 || (networks[index - 1] && networks[index - 1].known))) return t("network.otherNetworks", "Other Networks")
   return ""
 }
 

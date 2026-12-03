@@ -183,6 +183,7 @@ Item {
     color: Commons.Color.foreground
     font.family: Style.font.family
     font.pixelSize: Style.font.body
+    font.letterSpacing: Style.tracking(Style.font.body)
     wrapMode: Text.WordWrap
     horizontalAlignment: Text.AlignLeft
   }
@@ -314,6 +315,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             text: I18n.t("softwareUpdate.title")
             font.pixelSize: Style.font.heading
+            font.letterSpacing: Style.tracking(Style.font.heading)
             font.weight: Font.DemiBold
           }
 
@@ -347,6 +349,7 @@ Item {
                 width: parent.width
                 text: root.headline()
                 font.pixelSize: Style.font.title
+                font.letterSpacing: Style.tracking(Style.font.title)
                 font.weight: Font.DemiBold
               }
 
@@ -364,6 +367,7 @@ Item {
                   : I18n.t("softwareUpdate.neverUpdated")
                 opacity: 0.6
                 font.pixelSize: Style.font.bodySmall
+                font.letterSpacing: Style.tracking(Style.font.bodySmall)
               }
 
               Label {
@@ -372,6 +376,7 @@ Item {
                 text: I18n.t("softwareUpdate.offline")
                 color: Commons.Color.urgent
                 font.pixelSize: Style.font.bodySmall
+                font.letterSpacing: Style.tracking(Style.font.bodySmall)
               }
 
               Flow {
@@ -399,6 +404,7 @@ Item {
                 text: I18n.t("softwareUpdate.terminalNote")
                 opacity: 0.6
                 font.pixelSize: Style.font.bodySmall
+                font.letterSpacing: Style.tracking(Style.font.bodySmall)
               }
             }
 
@@ -460,6 +466,7 @@ Item {
                     wrapMode: Text.NoWrap
                     elide: Text.ElideRight
                     font.pixelSize: Style.font.bodySmall
+                    font.letterSpacing: Style.tracking(Style.font.bodySmall)
                     text: packageRow.modelData.name
                   }
 
@@ -470,6 +477,7 @@ Item {
                     elide: Text.ElideMiddle
                     horizontalAlignment: Text.AlignRight
                     font.pixelSize: Style.font.bodySmall
+                    font.letterSpacing: Style.tracking(Style.font.bodySmall)
                     opacity: 0.65
                     text: packageRow.modelData.commits > 0
                       ? I18n.tn("softwareUpdate.commits", packageRow.modelData.commits).arg(I18n.formatNumber(packageRow.modelData.commits))
@@ -495,6 +503,7 @@ Item {
                   : I18n.t("softwareUpdate.restoreExplain")
                 opacity: 0.7
                 font.pixelSize: Style.font.bodySmall
+                font.letterSpacing: Style.tracking(Style.font.bodySmall)
               }
 
               Repeater {
@@ -514,6 +523,7 @@ Item {
                     wrapMode: Text.NoWrap
                     elide: Text.ElideRight
                     font.pixelSize: Style.font.bodySmall
+                    font.letterSpacing: Style.tracking(Style.font.bodySmall)
                     text: snapshotRow.modelData.time > 0 ? root.formatTime(snapshotRow.modelData.time) : snapshotRow.modelData.description
                   }
 
@@ -524,6 +534,7 @@ Item {
                     wrapMode: Text.NoWrap
                     elide: Text.ElideRight
                     font.pixelSize: Style.font.bodySmall
+                    font.letterSpacing: Style.tracking(Style.font.bodySmall)
                     opacity: 0.65
                     text: (snapshotRow.modelData.time > 0 ? snapshotRow.modelData.description + "  " : "") + "#" + snapshotRow.modelData.number
                   }
@@ -551,6 +562,7 @@ Item {
                 text: root.recoverySteps
                 opacity: 0.8
                 font.pixelSize: Style.font.bodySmall
+                font.letterSpacing: Style.tracking(Style.font.bodySmall)
                 lineHeight: 1.25
               }
             }

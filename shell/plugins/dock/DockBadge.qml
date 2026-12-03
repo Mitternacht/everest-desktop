@@ -35,6 +35,6 @@ Rectangle {
     color: "#ffffff"
     font.family: Style.font.family
     font.pixelSize: Math.round(badge.height * 0.64)
-    font.bold: true
+    font.weight: Font.DemiBold
   }
 }

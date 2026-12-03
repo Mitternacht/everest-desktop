@@ -38,6 +38,7 @@ TodayCard {
         color: root.low ? Commons.Color.urgent : Commons.Color.foreground
         font.family: Style.font.family
         font.pixelSize: Style.font.displayLarge
+        font.letterSpacing: Style.tracking(Style.font.displayLarge)
       }
 
       Text {
@@ -47,6 +48,7 @@ TodayCard {
         color: Commons.Color.foreground
         font.family: Style.font.family
         font.pixelSize: Style.font.displayLarge
+        font.letterSpacing: Style.tracking(Style.font.displayLarge)
         font.weight: Font.Light
       }
     }
@@ -73,6 +75,7 @@ TodayCard {
       opacity: 0.65
       font.family: Style.font.family
       font.pixelSize: Style.font.caption
+      font.letterSpacing: Style.tracking(Style.font.caption)
       elide: Text.ElideRight
     }
   }

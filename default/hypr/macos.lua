@@ -16,9 +16,10 @@ end
 local paths = require("default.hypr.paths")
 local effects_enabled = hl.get_config("animations.enabled") ~= false
 
--- Adwaita Sans is the Inter-derived UI face Omarchy already installs.
-hl.env("OMARCHY_UI_FONT", "Adwaita Sans")
-hl.env("OMARCHY_MENU_FONT", "Adwaita Sans")
+-- Inter (the inter-font package) where it is installed, else Adwaita Sans, the
+-- Inter-derived UI face Omarchy already installs.
+hl.env("OMARCHY_UI_FONT", "Inter Variable, Adwaita Sans")
+hl.env("OMARCHY_MENU_FONT", "Inter Variable, Adwaita Sans")
 -- Shell parts of default.hypr.macos-windows: the Dock publishes where its
 -- icons rest, the window menu and the switcher's App Exposé turn on.
 hl.env("EVEREST_WINDOW_MANAGEMENT", "1")

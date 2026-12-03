@@ -269,12 +269,11 @@ Item {
 
           Text {
             textFormat: Text.PlainText
-            text: (root.ssid || "Wi-Fi").toUpperCase()
+            text: root.ssid || "Wi-Fi"
             color: root.onScrimDim
             font.family: root.fontFamily
             font.pixelSize: Style.font.caption
-            font.bold: true
-            font.letterSpacing: 2
+            font.weight: Font.DemiBold
             elide: Text.ElideRight
             Layout.maximumWidth: Style.space(320)
             Layout.alignment: Qt.AlignHCenter

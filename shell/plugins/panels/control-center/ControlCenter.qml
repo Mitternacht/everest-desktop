@@ -306,6 +306,7 @@ Panel {
             color: Commons.Color.foreground
             font.family: Style.font.family
             font.pixelSize: Style.font.title
+            font.letterSpacing: Style.tracking(Style.font.title)
             font.weight: Font.DemiBold
           }
         }
@@ -432,6 +433,7 @@ Panel {
               color: Commons.Color.foreground
               font.family: Style.font.family
               font.pixelSize: Style.font.bodySmall
+              font.letterSpacing: Style.tracking(Style.font.bodySmall)
               font.weight: Font.DemiBold
             }
 
@@ -473,6 +475,7 @@ Panel {
                       opacity: segment.selected ? 1 : 0.7
                       font.family: Style.font.family
                       font.pixelSize: Style.font.bodySmall
+                      font.letterSpacing: Style.tracking(Style.font.bodySmall)
                       font.weight: segment.selected ? Font.DemiBold : Font.Normal
                     }
 
@@ -500,6 +503,7 @@ Panel {
                 opacity: 0.5
                 font.family: Style.font.family
                 font.pixelSize: Style.font.bodySmall
+                font.letterSpacing: Style.tracking(Style.font.bodySmall)
               }
             }
           }

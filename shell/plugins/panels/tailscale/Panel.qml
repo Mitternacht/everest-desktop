@@ -1245,7 +1245,7 @@ Panel {
         color: root.foreground
         font.family: root.fontFamily
         font.pixelSize: Style.font.body
-        font.bold: accountRow.selectedAccount
+        font.weight: accountRow.selectedAccount ? Font.DemiBold : Font.Normal
         elide: Text.ElideRight
         Layout.fillWidth: true
         Layout.alignment: Qt.AlignVCenter
@@ -1477,7 +1477,7 @@ Panel {
         color: root.foreground
         font.family: root.fontFamily
         font.pixelSize: Style.font.body
-        font.bold: exitNodeRow.activeExitNode
+        font.weight: exitNodeRow.activeExitNode ? Font.DemiBold : Font.Normal
         elide: Text.ElideRight
         width: parent.width - Style.space(22) - Style.space(8)
         anchors.verticalCenter: parent.verticalCenter
@@ -1549,7 +1549,7 @@ Panel {
           color: root.foreground
           font.family: root.fontFamily
           font.pixelSize: Style.font.body
-          font.bold: regionRow.activeExitNode
+          font.weight: regionRow.activeExitNode ? Font.DemiBold : Font.Normal
           elide: Text.ElideRight
         }
 

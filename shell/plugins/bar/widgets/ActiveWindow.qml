@@ -52,6 +52,7 @@ BarWidget {
       color: root.bar ? root.bar.barForeground : Commons.Color.foreground
       font.family: root.bar ? root.bar.fontFamily : Style.font.family
       font.pixelSize: Style.font.body
+      font.letterSpacing: Style.tracking(Style.font.body)
       // The application's name is bold in the menu bar, as on a Mac.
       font.weight: root.applicationMode ? Font.Bold : Font.Normal
       elide: Text.ElideRight

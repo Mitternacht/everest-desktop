@@ -165,12 +165,14 @@ Item {
     id: labelMetrics
     font.family: Style.font.menuFamily
     font.pixelSize: Style.font.body
+    font.letterSpacing: Style.tracking(Style.font.body)
   }
 
   FontMetrics {
     id: versionMetrics
     font.family: Style.font.menuFamily
     font.pixelSize: Style.font.caption
+    font.letterSpacing: Style.tracking(Style.font.caption)
   }
 
   // Apps installed or removed while the grid is closed are picked up when it
@@ -319,6 +321,7 @@ Item {
             opacity: root.filterText ? 1 : 0.58
             font.family: Style.font.menuFamily
             font.pixelSize: Style.font.heading
+            font.letterSpacing: Style.tracking(Style.font.heading)
             elide: Text.ElideRight
           }
         }
@@ -396,6 +399,7 @@ Item {
                 color: cell.selected ? Commons.Color.menu.selectedText : Commons.Color.menu.text
                 font.family: Style.font.menuFamily
                 font.pixelSize: Style.font.body
+                font.letterSpacing: Style.tracking(Style.font.body)
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignTop
                 wrapMode: Text.Wrap
@@ -416,6 +420,7 @@ Item {
                 opacity: 0.58
                 font.family: Style.font.menuFamily
                 font.pixelSize: Style.font.caption
+                font.letterSpacing: Style.tracking(Style.font.caption)
                 horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideRight
               }
@@ -467,6 +472,7 @@ Item {
             opacity: 0.7
             font.family: Style.font.menuFamily
             font.pixelSize: Style.font.title
+            font.letterSpacing: Style.tracking(Style.font.title)
           }
         }
       }
@@ -565,6 +571,7 @@ Item {
       color: Commons.Color.popups.text
       font.family: Style.font.family
       font.pixelSize: Style.font.body
+      font.letterSpacing: Style.tracking(Style.font.body)
     }
 
     MouseArea {

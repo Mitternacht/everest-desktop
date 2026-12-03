@@ -4,7 +4,7 @@ import qs.Commons as Commons
 import qs.Ui
 
 // A widget's platter in the Today column: the Control Center's raised glass
-// tile, with a small-caps title over whatever the widget draws.
+// tile, with a semibold title over whatever the widget draws.
 BorderSurface {
   id: root
 
@@ -36,17 +36,18 @@ BorderSurface {
         opacity: 0.6
         font.family: Style.font.family
         font.pixelSize: Style.font.caption
+        font.letterSpacing: Style.tracking(Style.font.caption)
       }
 
       Text {
         textFormat: Text.PlainText
-        text: root.title.toUpperCase()
+        text: root.title
         color: Commons.Color.foreground
         opacity: 0.6
         font.family: Style.font.family
         font.pixelSize: Style.font.caption
+        font.letterSpacing: Style.tracking(Style.font.caption)
         font.weight: Font.DemiBold
-        font.letterSpacing: 0.6
       }
     }
 

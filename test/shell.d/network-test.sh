@@ -233,8 +233,8 @@ assertDeepEqual(
   ['hasOwnProperty', 'Other'],
   'network holds wifi rows whatever their SSID, even one named like an Object method'
 )
-assertEqual(network.wifiSectionTitle(rows, 0), 'KNOWN NETWORKS', 'network labels known wifi section')
-assertEqual(network.wifiSectionTitle(rows, 2), 'OTHER NETWORKS', 'network labels other wifi section')
+assertEqual(network.wifiSectionTitle(rows, 0), 'Known Networks', 'network labels known wifi section')
+assertEqual(network.wifiSectionTitle(rows, 2), 'Other Networks', 'network labels other wifi section')
 
 const wifiRow = network.wifiRow({ connected: true, known: true, name: 'Home', signalStrength: 0.8, security: 1 })
 assertDeepEqual(
@@ -290,10 +290,10 @@ assertEqual(network.bandLabel('2.4'), '2.4ghz', 'network labels the 2.4GHz band'
 assertEqual(network.bandLabel('6'), '6ghz', 'network labels the 6GHz band')
 assertEqual(network.bandLabel('auto'), 'Auto', 'network labels the automatic band choice')
 
-assertEqual(network.bandSectionTitle('auto', '2.4'), 'WI-FI BAND: 2.4GHZ', 'network names the live band in the header under automatic')
-assertEqual(network.bandSectionTitle('auto', ''), 'WI-FI BAND', 'network omits an unknown band from the header')
-assertEqual(network.bandSectionTitle('5', '5'), 'WI-FI BAND', 'network drops the header band once the pills are showing')
-assertEqual(network.bandSectionTitle('5', '2.4'), 'WI-FI BAND', 'network keeps a plain header while a pin is settling')
+assertEqual(network.bandSectionTitle('auto', '2.4'), 'Wi-Fi Band: 2.4 GHz', 'network names the live band in the header under automatic')
+assertEqual(network.bandSectionTitle('auto', ''), 'Wi-Fi Band', 'network omits an unknown band from the header')
+assertEqual(network.bandSectionTitle('5', '5'), 'Wi-Fi Band', 'network drops the header band once the pills are showing')
+assertEqual(network.bandSectionTitle('5', '2.4'), 'Wi-Fi Band', 'network keeps a plain header while a pin is settling')
 
 assertDeepEqual(
   network.parseBandStatus('band\t5\navailable\t2.4 5 6\nselected\tauto\n'),

@@ -56,7 +56,8 @@ Item {
         color: root.foreground
         font.family: root.fontFamily
         font.pixelSize: Style.font.title
-        font.bold: true
+        font.letterSpacing: Style.tracking(Style.font.title)
+        font.weight: Font.DemiBold
         elide: Text.ElideRight
       }
 
@@ -83,7 +84,8 @@ Item {
           color: root.dim
           font.family: root.fontFamily
           font.pixelSize: Style.font.body
-          font.bold: true
+          font.letterSpacing: Style.tracking(Style.font.body)
+          font.weight: Font.DemiBold
         }
       }
     }
@@ -92,13 +94,13 @@ Item {
       id: metaText
       textFormat: Text.PlainText
       width: parent.width
-      text: root.meta.toUpperCase()
+      text: root.meta
       visible: text !== ""
       color: root.dim
       font.family: root.fontFamily
       font.pixelSize: Style.font.caption
-      font.bold: true
-      font.letterSpacing: 1.2
+      font.letterSpacing: Style.tracking(Style.font.caption)
+      font.weight: Font.DemiBold
       elide: Text.ElideRight
     }
   }

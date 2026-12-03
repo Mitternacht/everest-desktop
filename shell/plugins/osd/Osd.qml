@@ -88,7 +88,7 @@ Item {
   TextMetrics {
     id: messageMetrics
     font.family: Style.font.family
-    font.bold: true
+    font.weight: Font.DemiBold
     font.pixelSize: Style.font.title
     text: root.message
   }

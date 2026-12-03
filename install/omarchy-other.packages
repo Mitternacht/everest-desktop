@@ -63,3 +63,6 @@ openrazer-driver
 
 # Microsoft Surface
 linux-firmware-marvell
+
+# The Everest desktop profile's interface face; Adwaita Sans stands in without it
+inter-font

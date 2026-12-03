@@ -37,6 +37,7 @@ Rectangle {
     color: Commons.Color.popups.text
     font.family: Style.font.family
     font.pixelSize: Style.font.body
+    font.letterSpacing: Style.tracking(Style.font.body)
   }
 
   Text {
@@ -49,6 +50,7 @@ Rectangle {
     color: row.submenu ? Commons.Color.popups.text : Commons.Color.accent
     font.family: Style.font.family
     font.pixelSize: Style.font.body
+    font.letterSpacing: Style.tracking(Style.font.body)
   }
 
   MouseArea {

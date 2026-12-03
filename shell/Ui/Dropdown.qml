@@ -83,7 +83,8 @@ Item {
       color: Qt.darker(root.foreground, 1.4)
       font.family: root.fontFamily
       font.pixelSize: Style.font.caption
-      font.bold: true
+      font.letterSpacing: Style.tracking(Style.font.caption)
+      font.weight: Font.DemiBold
     }
 
     BorderSurface {
@@ -127,6 +128,7 @@ Item {
         color: root.foreground
         font.family: root.fontFamily
         font.pixelSize: Style.font.body
+        font.letterSpacing: Style.tracking(Style.font.body)
         elide: Text.ElideRight
       }
 
@@ -139,6 +141,7 @@ Item {
         color: Qt.darker(root.foreground, 1.2)
         font.family: root.fontFamily
         font.pixelSize: Style.font.body
+        font.letterSpacing: Style.tracking(Style.font.body)
       }
 
       MouseArea {
@@ -247,6 +250,7 @@ Item {
               color: index === optionList.currentIndex ? Style.hoverStateColor(root.foreground, root.accent) : root.foreground
               font.family: root.fontFamily
               font.pixelSize: Style.font.body
+              font.letterSpacing: Style.tracking(Style.font.body)
               elide: Text.ElideRight
             }
 

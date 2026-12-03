@@ -228,7 +228,7 @@ Panel {
 
   // English short day names, matching the rest of the interface.
   function weekdayLabel(weekday) {
-    return String(labelLocale.dayName(weekday, Locale.ShortFormat)).toUpperCase()
+    return Util.capitalized(labelLocale.dayName(weekday, Locale.ShortFormat))
   }
 
   WallClock {
@@ -332,7 +332,7 @@ Panel {
                   : root.contentForeground
                 font.family: root.contentFontFamily
                 font.pixelSize: 52
-                font.bold: true
+                font.weight: Font.DemiBold
               }
             }
 
@@ -387,7 +387,6 @@ Panel {
                   color: Qt.darker(root.contentForeground, 1.5)
                   font.family: root.contentFontFamily
                   font.pixelSize: Style.font.bodySmall
-                  font.letterSpacing: 1
                 }
 
                 TextField {
@@ -411,7 +410,6 @@ Panel {
                   color: Qt.darker(root.contentForeground, 1.5)
                   font.family: root.contentFontFamily
                   font.pixelSize: Style.font.bodySmall
-                  font.letterSpacing: 1
                 }
 
                 TextField {
@@ -437,7 +435,6 @@ Panel {
                 color: Qt.darker(root.contentForeground, 1.5)
                 font.family: root.contentFontFamily
                 font.pixelSize: Style.font.bodySmall
-                font.letterSpacing: 1
               }
 
               Text {
@@ -499,7 +496,6 @@ Panel {
                 color: Qt.darker(root.contentForeground, 1.5)
                 font.family: root.contentFontFamily
                 font.pixelSize: Style.font.bodySmall
-                font.letterSpacing: 1
               }
 
               Text {
@@ -600,8 +596,7 @@ Panel {
                       : Qt.darker(root.contentForeground, 1.9)
                     font.family: root.contentFontFamily
                     font.pixelSize: Style.font.caption
-                    font.letterSpacing: 1
-                    font.bold: true
+                    font.weight: Font.DemiBold
                   }
 
                   MouseArea {
@@ -638,8 +633,7 @@ Panel {
                     color: Qt.darker(root.contentForeground, 1.5)
                     font.family: root.contentFontFamily
                     font.pixelSize: Style.font.caption
-                    font.letterSpacing: 1
-                    font.bold: true
+                    font.weight: Font.DemiBold
                   }
                 }
               }
@@ -692,7 +686,7 @@ Panel {
                           : Qt.darker(root.contentForeground, 2.2)
                         font.family: root.contentFontFamily
                         font.pixelSize: Style.font.body
-                        font.bold: modelData.today
+                        font.weight: modelData.today ? Font.DemiBold : Font.Normal
                       }
                     }
                   }
@@ -738,14 +732,13 @@ Panel {
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.verticalCenter: parent.verticalCenter
                 // Fixed width so the chevrons hold still between a
-                // "MAY 2026" and a "SEPTEMBER 2026".
+                // "May 2026" and a "September 2026".
                 width: Style.space(130)
                 horizontalAlignment: Text.AlignHCenter
-                text: root.monthYearLabel.toUpperCase()
+                text: Util.capitalized(root.monthYearLabel)
                 color: Qt.darker(root.contentForeground, 1.4)
                 font.family: root.contentFontFamily
                 font.pixelSize: Style.font.body
-                font.letterSpacing: 1
               }
 
               PanelActionButton {

@@ -587,7 +587,7 @@ Panel {
       text: Commons.I18n.t("mv7plus.percentValue").arg(Commons.I18n.formatNumber(Math.round(rowSlider.liveValue)))
       color: root.dim
       font.pixelSize: Style.font.caption
-      font.bold: true
+      font.weight: Font.DemiBold
     }
   }
 
@@ -635,7 +635,7 @@ Panel {
           anchors.rightMargin: Style.space(8)
           anchors.verticalCenter: parent.verticalCenter
           text: block.label
-          font.bold: true
+          font.weight: Font.DemiBold
         }
 
         Txt {
@@ -645,7 +645,7 @@ Panel {
           text: block.valueText
           color: root.dim
           font.pixelSize: Style.font.bodySmall
-          font.bold: true
+          font.weight: Font.DemiBold
         }
       }
 

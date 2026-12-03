@@ -171,7 +171,7 @@ BarWidget {
             color: root.bar.foreground
             font.family: root.bar.fontFamily
             font.pixelSize: Style.font.subtitle
-            font.bold: true
+            font.weight: Font.DemiBold
             elide: Text.ElideRight
             width: parent.width
           }
@@ -301,7 +301,7 @@ BarWidget {
                   color: root.bar.foreground
                   font.family: root.bar.fontFamily
                   font.pixelSize: Style.font.bodySmall
-                  font.bold: sourceRow.selected
+                  font.weight: sourceRow.selected ? Font.DemiBold : Font.Normal
                   elide: Text.ElideRight
                   width: parent.width
                 }

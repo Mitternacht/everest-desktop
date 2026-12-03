@@ -293,7 +293,29 @@ QtObject {
   // Themes can override per-token via [font] in shell.toml, but the
   // family stays system-wide unless a separate desktop session selects an
   // explicit OMARCHY_UI_FONT without changing application/terminal aliases.
-  property string fontFamily: Quickshell.env("OMARCHY_UI_FONT") || "monospace"
+  property string fontFamily: firstInstalled(Quickshell.env("OMARCHY_UI_FONT") || "monospace")
+
+  // A session may name fonts in order of preference, "Inter Variable, Adwaita
+  // Sans": the first installed one wins, and the last stands for the rest.
+  function firstInstalled(list) {
+    var names = String(list).split(",").map(function(name) { return name.trim() }).filter(Boolean)
+    if (names.length < 2) return names.length ? names[0] : "monospace"
+    var installed = Qt.fontFamilies()
+    for (var i = 0; i < names.length - 1; i++) {
+      if (installed.indexOf(names[i]) >= 0) return names[i]
+    }
+    return names[names.length - 1]
+  }
+
+  // Letter spacing from Inter's dynamic metrics, which open small text up and
+  // draw large text together: tracking in em = -0.0223 + 0.185 e^(-0.1745 size).
+  // Only for Inter and its Adwaita Sans cut; other families keep their own.
+  readonly property bool trackedFamily: /^(Inter|Adwaita Sans)/.test(fontFamily)
+  function tracking(pixelSize) {
+    var size = Number(pixelSize)
+    if (!trackedFamily || !(size > 0)) return 0
+    return (-0.0223 + 0.185 * Math.exp(-0.1745 * size)) * size
+  }
 
   // The concrete family `monospace` resolves to right now, e.g.
   // "JetBrainsMono Nerd Font". Bind `font.family` to `fontFamily` (so the
@@ -342,7 +364,7 @@ QtObject {
   // value falls back to the shared fontconfig alias.
   readonly property string menuFontFamily: {
     var override = Quickshell.env("OMARCHY_MENU_FONT")
-    return (override && override.length > 0) ? override : fontFamily
+    return (override && override.length > 0) ? firstInstalled(override) : fontFamily
   }
 
   readonly property QtObject font: QtObject {
@@ -359,6 +381,17 @@ QtObject {
     readonly property int heading:      root.fontToken("heading",       root.fontPx(1.333))   // 16
     readonly property int display:      root.fontToken("display",       root.fontPx(2.0))     // 24
     readonly property int displayLarge: root.fontToken("display-large", root.fontPx(2.333))   // 28
+
+    // Apple's macOS text styles by name: 26, 22, 17, 15, 13, 12, 11 and 10 at a
+    // 13px base. Emphasis is semibold.
+    readonly property int largeTitle:   root.fontToken("large-title",   root.fontPx(2.0))     // 24
+    readonly property int title1:       root.fontToken("title-1",       root.fontPx(1.692))   // 20
+    readonly property int title2:       root.fontToken("title-2",       root.fontPx(1.308))   // 16
+    readonly property int title3:       root.fontToken("title-3",       root.fontPx(1.154))   // 14
+    readonly property int headline:     root.fontToken("headline",      body)                 // 12
+    readonly property int callout:      root.fontToken("callout",       root.fontPx(0.923))   // 11
+    readonly property int subheadline:  root.fontToken("subheadline",   root.fontPx(0.846))   // 10
+    readonly property int footnote:     root.fontToken("footnote",      root.fontPx(0.769))   // 9
 
     readonly property int iconSmall:    root.fontToken("icon-small",    bodySmall)
     readonly property int icon:         root.fontToken("icon",          title)

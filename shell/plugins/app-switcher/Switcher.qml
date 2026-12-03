@@ -308,6 +308,7 @@ Item {
         color: Commons.Color.menu.text
         font.family: Style.font.menuFamily
         font.pixelSize: Style.font.body
+        font.letterSpacing: Style.tracking(Style.font.body)
         elide: Text.ElideRight
       }
     }

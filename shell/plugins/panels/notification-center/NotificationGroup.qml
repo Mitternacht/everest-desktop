@@ -62,6 +62,7 @@ Column {
         color: Commons.Color.foreground
         font.family: Style.font.family
         font.pixelSize: Style.font.bodySmall
+        font.letterSpacing: Style.tracking(Style.font.bodySmall)
         font.weight: Font.DemiBold
         elide: Text.ElideRight
       }
@@ -75,6 +76,7 @@ Column {
         opacity: 0.5
         font.family: Style.font.family
         font.pixelSize: Style.font.caption
+        font.letterSpacing: Style.tracking(Style.font.caption)
       }
     }
 
@@ -197,6 +199,7 @@ Column {
       color: Commons.Color.foreground
       font.family: Style.font.family
       font.pixelSize: Style.font.caption
+      font.letterSpacing: Style.tracking(Style.font.caption)
       font.weight: Font.DemiBold
     }
 

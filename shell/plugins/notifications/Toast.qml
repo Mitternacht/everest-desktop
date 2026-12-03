@@ -374,6 +374,7 @@ Item {
             color: card.dimColor
             font.family: Style.font.family
             font.pixelSize: Style.font.body
+            font.letterSpacing: Style.tracking(Style.font.body)
             font.weight: Font.DemiBold
           }
         }
@@ -453,7 +454,8 @@ Item {
             color: Commons.Color.notifications.text
             font.family: "Liberation Sans"
             font.pixelSize: Style.font.title
-            font.bold: true
+            font.letterSpacing: Style.tracking(Style.font.title)
+            font.weight: Font.DemiBold
             wrapMode: Text.Wrap
             maximumLineCount: card.bodyOpen ? 8 : 3
             elide: Text.ElideRight
@@ -492,6 +494,7 @@ Item {
                 opacity: 0.9
                 font.family: Style.font.family
                 font.pixelSize: Style.font.body
+                font.letterSpacing: Style.tracking(Style.font.body)
               }
             }
           }
@@ -519,6 +522,7 @@ Item {
                 visible: opacity > 0.01
                 font.family: Style.font.family
                 font.pixelSize: Style.font.bodySmall
+                font.letterSpacing: Style.tracking(Style.font.bodySmall)
                 Behavior on opacity { NumberAnimation { duration: card.fade; easing.type: Easing.InOutQuad } }
               }
 
@@ -541,6 +545,7 @@ Item {
                   text: "✕"
                   color: shut.hot ? Commons.Color.notifications.text : card.dimColor
                   font.pixelSize: Math.round(Style.font.caption * 1.44)
+                  font.letterSpacing: Style.tracking(Math.round(Style.font.caption * 1.44))
                 }
 
                 MouseArea {
@@ -558,6 +563,7 @@ Item {
           id: metrics
           font.family: "Liberation Sans"
           font.pixelSize: Style.font.title
+          font.letterSpacing: Style.tracking(Style.font.title)
         }
 
         // StyledText, not RichText: it covers the tags Markup lets through,
@@ -576,6 +582,7 @@ Item {
           linkColor: Commons.Color.notifications.countdown
           font.family: "Liberation Sans"
           font.pixelSize: Style.font.title
+          font.letterSpacing: Style.tracking(Style.font.title)
           wrapMode: Text.Wrap
           maximumLineCount: card.bodyLines
           elide: Text.ElideRight

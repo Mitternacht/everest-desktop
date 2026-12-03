@@ -127,6 +127,7 @@ BorderSurface {
           color: Commons.Color.foreground
           font.family: Style.font.family
           font.pixelSize: Style.font.bodySmall
+          font.letterSpacing: Style.tracking(Style.font.bodySmall)
           font.weight: Font.DemiBold
           elide: Text.ElideRight
         }
@@ -142,6 +143,7 @@ BorderSurface {
           opacity: 0.55
           font.family: Style.font.family
           font.pixelSize: Style.font.caption
+          font.letterSpacing: Style.tracking(Style.font.caption)
         }
 
         // Clear this one: where its age was, while the pointer is on it.
@@ -162,6 +164,7 @@ BorderSurface {
             color: Commons.Color.foreground
             font.family: Style.font.family
             font.pixelSize: Style.font.caption
+            font.letterSpacing: Style.tracking(Style.font.caption)
           }
 
           MouseArea {
@@ -189,6 +192,7 @@ BorderSurface {
         opacity: 0.78
         font.family: Style.font.family
         font.pixelSize: Style.font.bodySmall
+        font.letterSpacing: Style.tracking(Style.font.bodySmall)
         wrapMode: Text.Wrap
         maximumLineCount: root.stacked ? 2 : 4
         elide: Text.ElideRight
@@ -219,6 +223,7 @@ BorderSurface {
               color: Commons.Color.foreground
               font.family: Style.font.family
               font.pixelSize: Style.font.caption
+              font.letterSpacing: Style.tracking(Style.font.caption)
               font.weight: Font.DemiBold
             }
 

@@ -509,6 +509,7 @@ Panel {
             color: root.bar.foreground
             font.family: root.bar.fontFamily
             font.pixelSize: Style.font.display
+            font.letterSpacing: Style.tracking(Style.font.display)
             anchors.left: parent.left
             anchors.verticalCenter: parent.verticalCenter
 
@@ -530,7 +531,8 @@ Panel {
               color: root.bar.foreground
               font.family: root.bar.fontFamily
               font.pixelSize: Style.font.title
-              font.bold: true
+              font.letterSpacing: Style.tracking(Style.font.title)
+              font.weight: Font.DemiBold
               elide: Text.ElideRight
               width: parent.width
             }
@@ -538,12 +540,12 @@ Panel {
             Text {
               id: heroStatus
               textFormat: Text.PlainText
-              text: root.heroStatusText.toUpperCase()
+              text: root.heroStatusText
               color: Qt.darker(root.bar.foreground, 1.4)
               font.family: root.bar.fontFamily
               font.pixelSize: Style.font.caption
-              font.bold: true
-              font.letterSpacing: 1.2
+              font.letterSpacing: Style.tracking(Style.font.caption)
+              font.weight: Font.DemiBold
               elide: Text.ElideRight
               width: parent.width
             }
@@ -557,7 +559,8 @@ Panel {
             color: root.bar.foreground
             font.family: root.bar.fontFamily
             font.pixelSize: Style.font.displayLarge
-            font.bold: true
+            font.letterSpacing: Style.tracking(Style.font.displayLarge)
+            font.weight: Font.DemiBold
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
 
@@ -693,6 +696,7 @@ Panel {
               color: Commons.Color.warning
               font.family: root.bar.fontFamily
               font.pixelSize: Style.font.caption
+              font.letterSpacing: Style.tracking(Style.font.caption)
               anchors.verticalCenter: parent.verticalCenter
             }
 
@@ -702,6 +706,7 @@ Panel {
               color: Commons.Color.warning
               font.family: root.bar.fontFamily
               font.pixelSize: Style.font.caption
+              font.letterSpacing: Style.tracking(Style.font.caption)
               elide: Text.ElideRight
               width: parent.width - s0ixWarnIcon.implicitWidth - parent.spacing
               anchors.verticalCenter: parent.verticalCenter
@@ -960,6 +965,7 @@ Panel {
             color: Commons.Color.urgent
             font.family: root.bar.fontFamily
             font.pixelSize: Style.font.caption
+            font.letterSpacing: Style.tracking(Style.font.caption)
             elide: Text.ElideRight
             width: parent.width
           }
@@ -1041,6 +1047,7 @@ Panel {
     opacity: 0.6
     font.family: root.bar.fontFamily
     font.pixelSize: Style.font.bodySmall
+    font.letterSpacing: Style.tracking(Style.font.bodySmall)
   }
 
   component InfoValue: Text {
@@ -1048,5 +1055,6 @@ Panel {
     color: root.bar.foreground
     font.family: root.bar.fontFamily
     font.pixelSize: Style.font.bodySmall
+    font.letterSpacing: Style.tracking(Style.font.bodySmall)
   }
 }

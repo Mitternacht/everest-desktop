@@ -710,6 +710,7 @@ Panel {
             color: root.bar.foreground
             font.family: root.bar.fontFamily
             font.pixelSize: Style.font.display
+            font.letterSpacing: Style.tracking(Style.font.display)
             opacity: root.adapter && root.adapter.enabled ? 1.0 : 0.5
           }
 
@@ -748,7 +749,8 @@ Panel {
               color: root.bar.foreground
               font.family: root.bar.fontFamily
               font.pixelSize: Style.font.title
-              font.bold: true
+              font.letterSpacing: Style.tracking(Style.font.title)
+              font.weight: Font.DemiBold
               elide: Text.ElideRight
               width: parent.width
             }
@@ -756,12 +758,12 @@ Panel {
             Text {
               id: heroStatus
               textFormat: Text.PlainText
-              text: root.heroStatusText.toUpperCase()
+              text: root.heroStatusText
               color: Qt.darker(root.bar.foreground, 1.4)
               font.family: root.bar.fontFamily
               font.pixelSize: Style.font.caption
-              font.bold: true
-              font.letterSpacing: 1.2
+              font.letterSpacing: Style.tracking(Style.font.caption)
+              font.weight: Font.DemiBold
               elide: Text.ElideRight
               width: parent.width
             }
@@ -882,6 +884,7 @@ Panel {
           color: Qt.darker(root.bar.foreground, 1.5)
           font.family: root.bar.fontFamily
           font.pixelSize: Style.font.bodySmall
+          font.letterSpacing: Style.tracking(Style.font.bodySmall)
           wrapMode: Text.WordWrap
           width: parent.width
         }
@@ -988,6 +991,7 @@ Panel {
         color: row.statusColor
         font.family: root.bar.fontFamily
         font.pixelSize: Style.font.heading
+        font.letterSpacing: Style.tracking(Style.font.heading)
         anchors.left: parent.left
         anchors.verticalCenter: parent.verticalCenter
       }
@@ -1007,6 +1011,7 @@ Panel {
           color: root.bar.foreground
           font.family: root.bar.fontFamily
           font.pixelSize: Style.font.body
+          font.letterSpacing: Style.tracking(Style.font.body)
           elide: Text.ElideRight
           width: parent.width
         }
@@ -1017,6 +1022,7 @@ Panel {
           color: row.statusColor
           font.family: root.bar.fontFamily
           font.pixelSize: Style.font.caption
+          font.letterSpacing: Style.tracking(Style.font.caption)
           elide: Text.ElideRight
           width: parent.width
         }

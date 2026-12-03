@@ -168,6 +168,7 @@ Item {
     color: Util.alpha(Commons.Color.menu.text, 0.6)
     font.family: Style.font.menuFamily
     font.pixelSize: Style.font.caption
+    font.letterSpacing: Style.tracking(Style.font.caption)
     elide: Text.ElideRight
   }
 
@@ -198,6 +199,7 @@ Item {
       color: rowMouse.containsMouse ? Commons.Color.menu.selectedText : Commons.Color.menu.text
       font.family: Style.font.menuFamily
       font.pixelSize: Style.font.body
+      font.letterSpacing: Style.tracking(Style.font.body)
       elide: Text.ElideRight
     }
     MouseArea {

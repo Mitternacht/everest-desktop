@@ -813,6 +813,7 @@ Panel {
               color: root.bar.foreground
               font.family: root.bar.fontFamily
               font.pixelSize: Style.font.display
+              font.letterSpacing: Style.tracking(Style.font.display)
               opacity: root.outputMuted ? 0.5 : 1.0
               anchors.left: parent.left
               anchors.verticalCenter: parent.verticalCenter
@@ -853,7 +854,8 @@ Panel {
                 color: root.bar.foreground
                 font.family: root.bar.fontFamily
                 font.pixelSize: Style.font.title
-                font.bold: true
+                font.letterSpacing: Style.tracking(Style.font.title)
+                font.weight: Font.DemiBold
                 elide: Text.ElideRight
                 width: parent.width
               }
@@ -864,12 +866,12 @@ Panel {
                 text: root.outputVolumeName(
                   outputSlider.dragging ? outputSlider.liveValue : root.outputVolume,
                   root.outputMuted
-                ).toUpperCase()
+                )
                 color: Qt.darker(root.bar.foreground, 1.4)
                 font.family: root.bar.fontFamily
                 font.pixelSize: Style.font.caption
-                font.bold: true
-                font.letterSpacing: 1.2
+                font.letterSpacing: Style.tracking(Style.font.caption)
+                font.weight: Font.DemiBold
                 elide: Text.ElideRight
                 width: parent.width
               }
@@ -905,7 +907,8 @@ Panel {
                 color: Qt.darker(root.bar.foreground, 1.4)
                 font.family: root.bar.fontFamily
                 font.pixelSize: Style.font.caption
-                font.bold: true
+                font.letterSpacing: Style.tracking(Style.font.caption)
+                font.weight: Font.DemiBold
                 anchors.right: parent.right
                 anchors.rightMargin: Style.space(6)
                 anchors.verticalCenter: parent.verticalCenter
@@ -992,7 +995,8 @@ Panel {
                 color: Qt.darker(root.bar.foreground, 1.4)
                 font.family: root.bar.fontFamily
                 font.pixelSize: Style.font.caption
-                font.bold: true
+                font.letterSpacing: Style.tracking(Style.font.caption)
+                font.weight: Font.DemiBold
                 anchors.right: parent.right
                 anchors.rightMargin: Style.space(6)
                 anchors.verticalCenter: parent.verticalCenter
@@ -1145,6 +1149,7 @@ Panel {
         color: root.bar.foreground
         font.family: root.bar.fontFamily
         font.pixelSize: Style.font.title
+        font.letterSpacing: Style.tracking(Style.font.title)
         width: Style.space(22)
         horizontalAlignment: Text.AlignHCenter
         anchors.verticalCenter: parent.verticalCenter
@@ -1156,7 +1161,8 @@ Panel {
         color: root.bar.foreground
         font.family: root.bar.fontFamily
         font.pixelSize: Style.font.body
-        font.bold: sinkRow.isActive
+        font.letterSpacing: Style.tracking(Style.font.body)
+        font.weight: sinkRow.isActive ? Font.DemiBold : Font.Normal
         elide: Text.ElideRight
         width: parent.width - Style.space(22) - Style.space(8)
         anchors.verticalCenter: parent.verticalCenter
@@ -1206,6 +1212,7 @@ Panel {
         color: root.bar.foreground
         font.family: root.bar.fontFamily
         font.pixelSize: Style.font.title
+        font.letterSpacing: Style.tracking(Style.font.title)
         width: Style.space(22)
         horizontalAlignment: Text.AlignHCenter
         anchors.verticalCenter: parent.verticalCenter
@@ -1217,7 +1224,8 @@ Panel {
         color: root.bar.foreground
         font.family: root.bar.fontFamily
         font.pixelSize: Style.font.body
-        font.bold: sourceRow.isActive
+        font.letterSpacing: Style.tracking(Style.font.body)
+        font.weight: sourceRow.isActive ? Font.DemiBold : Font.Normal
         elide: Text.ElideRight
         width: parent.width - Style.space(22) - Style.space(8)
         anchors.verticalCenter: parent.verticalCenter
@@ -1278,6 +1286,7 @@ Panel {
           color: root.bar.foreground
           font.family: root.bar.fontFamily
           font.pixelSize: Style.font.title
+          font.letterSpacing: Style.tracking(Style.font.title)
           width: Style.space(22)
           horizontalAlignment: Text.AlignHCenter
           anchors.verticalCenter: parent.verticalCenter
@@ -1299,7 +1308,8 @@ Panel {
           color: root.bar.foreground
           font.family: root.bar.fontFamily
           font.pixelSize: Style.font.body
-          font.bold: streamRow.isActive
+          font.letterSpacing: Style.tracking(Style.font.body)
+          font.weight: streamRow.isActive ? Font.DemiBold : Font.Normal
           elide: Text.ElideRight
           width: parent.width - streamMuteIcon.width - streamPct.width - Style.space(16)
           anchors.verticalCenter: parent.verticalCenter
@@ -1312,7 +1322,8 @@ Panel {
           color: Qt.darker(root.bar.foreground, 1.5)
           font.family: root.bar.fontFamily
           font.pixelSize: Style.font.caption
-          font.bold: true
+          font.letterSpacing: Style.tracking(Style.font.caption)
+          font.weight: Font.DemiBold
           width: Style.space(36)
           horizontalAlignment: Text.AlignRight
           anchors.verticalCenter: parent.verticalCenter

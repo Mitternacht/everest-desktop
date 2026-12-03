@@ -359,7 +359,7 @@ Item {
               color: root.foreground
               font.family: root.fontFamily
               font.pixelSize: Style.font.iconLarge
-              font.bold: true
+              font.weight: Font.DemiBold
             }
             Text {
               text: "Live previews of every type exported from qs.Ui. Use this as the visual reference when porting panels or building plugins. j/k or arrows to walk; h/l within rows; Enter to activate; Esc to close."
@@ -383,7 +383,7 @@ Item {
               color: root.foreground
               font.family: root.fontFamily
               font.pixelSize: Style.font.subtitle
-              font.bold: true
+              font.weight: Font.DemiBold
             }
 
             BorderSurface {
@@ -450,7 +450,7 @@ Item {
               color: root.foreground
               font.family: root.fontFamily
               font.pixelSize: Style.font.subtitle
-              font.bold: true
+              font.weight: Font.DemiBold
             }
             Text {
               text: "Style.font.* is the shell-wide type scale. Themes ship a single "
@@ -488,7 +488,7 @@ Item {
                   color: Qt.darker(root.foreground, 1.4)
                   font.family: root.fontFamily
                   font.pixelSize: Style.font.caption
-                  font.bold: true
+                  font.weight: Font.DemiBold
                 }
 
                 // Every Style.font.* token rendered at its actual size. The
@@ -562,7 +562,7 @@ Item {
                   color: Qt.darker(root.foreground, 1.4)
                   font.family: root.fontFamily
                   font.pixelSize: Style.font.caption
-                  font.bold: true
+                  font.weight: Font.DemiBold
                 }
 
                 Grid {
@@ -685,7 +685,7 @@ Item {
               color: root.foreground
               font.family: root.fontFamily
               font.pixelSize: Style.font.subtitle
-              font.bold: true
+              font.weight: Font.DemiBold
             }
             Text {
               text: "Small-caps-style intro label for a section."
@@ -740,7 +740,7 @@ Item {
               color: root.foreground
               font.family: root.fontFamily
               font.pixelSize: Style.font.subtitle
-              font.bold: true
+              font.weight: Font.DemiBold
             }
             Text {
               text: "1px horizontal rule. Default 0.12 alpha on foreground; tweak via strength."
@@ -782,7 +782,7 @@ Item {
               color: root.foreground
               font.family: root.fontFamily
               font.pixelSize: Style.font.subtitle
-              font.bold: true
+              font.weight: Font.DemiBold
             }
             Text {
               text: "Single highlight chrome for keyboard+mouse navigable items. Press h/l (anywhere in this window) to move the demo cursor. The middle item is also marked `current` to show how the two states layer."
@@ -867,7 +867,7 @@ Item {
               color: root.foreground
               font.family: root.fontFamily
               font.pixelSize: Style.font.subtitle
-              font.bold: true
+              font.weight: Font.DemiBold
             }
             Text {
               text: "The kit's only button. State flags compose from shared tokens: hasCursor / hover paints the hover-cursor fill; active/selected add the selected fill; selected borders are off by default; bordered opts into normal/hover-cursor borders; focusable uses the same defaults as hover-cursor. Click below or press h/l to walk the demo cursor."
@@ -1023,7 +1023,7 @@ Item {
               color: root.foreground
               font.family: root.fontFamily
               font.pixelSize: Style.font.subtitle
-              font.bold: true
+              font.weight: Font.DemiBold
             }
             Text {
               text: "Mutually-exclusive row of Buttons. Each chip uses Button's bordered chrome; selected and cursor states come from the same shared Style tokens as every other control. Click to pick or press h/l + Enter."
@@ -1073,7 +1073,7 @@ Item {
               color: root.foreground
               font.family: root.fontFamily
               font.pixelSize: Style.font.subtitle
-              font.bold: true
+              font.weight: Font.DemiBold
             }
             Text {
               text: "22×22 right-edge action button. Two flavors via hoverColor: default (foreground tint, e.g. confirm) and urgent (red tint, e.g. forget/unpair). Hover and click states are intrinsic; the row that owns it stays responsible for the cursor highlight."
@@ -1164,7 +1164,7 @@ Item {
               color: root.foreground
               font.family: root.fontFamily
               font.pixelSize: Style.font.subtitle
-              font.bold: true
+              font.weight: Font.DemiBold
             }
             Text {
               text: "Hover the swatch below to see the styled tooltip. Use this whenever a custom button or row needs a hover hint."
@@ -1228,7 +1228,7 @@ Item {
               color: root.foreground
               font.family: root.fontFamily
               font.pixelSize: Style.font.subtitle
-              font.bold: true
+              font.weight: Font.DemiBold
             }
             Text {
               text: "Volume / progress slider. Drag, click anywhere on the track, or scroll the wheel."
@@ -1308,7 +1308,7 @@ Item {
               color: root.foreground
               font.family: root.fontFamily
               font.pixelSize: Style.font.subtitle
-              font.bold: true
+              font.weight: Font.DemiBold
             }
             Text {
               text: "Single-line input. Inherits Qt Quick Controls TextField, swaps in the kit's focus chrome and selection styling. Toggle `password: true` for masked entry."
@@ -1391,7 +1391,7 @@ Item {
               color: root.foreground
               font.family: root.fontFamily
               font.pixelSize: Style.font.subtitle
-              font.bold: true
+              font.weight: Font.DemiBold
             }
             Text {
               text: "Labeled spin box for integer settings. Up/down arrows step the value; the field accepts typed input. Pair with `from`/`to`/`stepSize` to constrain range."
@@ -1441,7 +1441,7 @@ Item {
               color: root.foreground
               font.family: root.fontFamily
               font.pixelSize: Style.font.subtitle
-              font.bold: true
+              font.weight: Font.DemiBold
             }
             Text {
               text: "Title + description + switch. Click anywhere on the row to flip; caller updates `checked` in response. Uses the same normal / hover-cursor / focus tokens as Button and the checked switch track uses selected tokens."
@@ -1502,7 +1502,7 @@ Item {
               color: root.foreground
               font.family: root.fontFamily
               font.pixelSize: Style.font.subtitle
-              font.bold: true
+              font.weight: Font.DemiBold
             }
             Text {
               text: "The bare switch Toggle puts at the end of its row, for places with no room for a labeled row — a panel hero's trailingControl, for instance. Caller owns `checked` and flips it on `toggled()`. Set `busy` while an operation is in flight to swallow further clicks without disturbing hover or tooltips; services that track a desired state optimistically get an instant knob throw because `checked` is already the optimistic value."
@@ -1565,7 +1565,7 @@ Item {
               color: root.foreground
               font.family: root.fontFamily
               font.pixelSize: Style.font.subtitle
-              font.bold: true
+              font.weight: Font.DemiBold
             }
             Text {
               text: "Themed single-select with a panel-styled popup. Tab to focus the trigger, Enter/Space opens, j/k or arrows walk options, Enter selects. Options can be plain strings or { value, label } objects."
@@ -1620,7 +1620,7 @@ Item {
               color: root.foreground
               font.family: root.fontFamily
               font.pixelSize: Style.font.subtitle
-              font.bold: true
+              font.weight: Font.DemiBold
             }
             Text {
               text: "Dropdown with an embedded filter input. Type to narrow the list, Down to jump from the search to the first match, Enter to select. Use this for long option lists where plain scrolling is friction."
@@ -1691,7 +1691,7 @@ Item {
               color: root.foreground
               font.family: root.fontFamily
               font.pixelSize: Style.font.subtitle
-              font.bold: true
+              font.weight: Font.DemiBold
             }
             Text {
               text: "A miniature wifi-style row built from CursorSurface + PanelActionButton + PanelToolTip. This is what new panel rows should look like — no inline Rectangle/Text/MouseArea reimplementation."

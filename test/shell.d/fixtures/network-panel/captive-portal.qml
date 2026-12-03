@@ -115,7 +115,7 @@ ShellRoot {
 
   function settledLimitedChecks() {
     check(panel.restricted && !panel.hasCaptivePortal, "outage is not mislabelled as a portal")
-    check(!panel.testButton.visible && panel.testMeta.text === "LIMITED INTERNET ACCESS", "limited state has no login button")
+    check(!panel.testButton.visible && panel.testMeta.text === "Limited Internet Access", "limited state has no login button")
     NetworkMock.connectivity = NetworkConnectivity.Full
     NetworkMock.connectivity = NetworkConnectivity.Limited
     Qt.callLater(relapsedLimitedChecks)

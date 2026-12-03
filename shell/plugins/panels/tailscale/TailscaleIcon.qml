@@ -60,7 +60,7 @@ Item {
       color: Commons.Color.background
       font.family: Style.font.family
       font.pixelSize: Math.max(6, parent.height * 0.72)
-      font.bold: true
+      font.weight: Font.DemiBold
     }
   }
 

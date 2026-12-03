@@ -313,7 +313,7 @@ Item {
       color: Qt.darker(root.foreground, 1.4)
       font.family: root.fontFamily
       font.pixelSize: Style.font.caption
-      font.bold: true
+      font.weight: Font.DemiBold
     }
 
     BorderSurface {
@@ -645,7 +645,7 @@ Item {
                       color: Style.selectedStateColor(root.foreground, root.accent)
                       font.family: root.fontFamily
                       font.pixelSize: Math.round(checkbox.height * 0.85)
-                      font.bold: true
+                      font.weight: Font.DemiBold
                     }
                   }
 

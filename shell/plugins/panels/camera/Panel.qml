@@ -110,7 +110,7 @@ BarWidget {
         color: root.foreground
         font.family: root.fontFamily
         font.pixelSize: Style.font.bodySmall
-        font.bold: true
+        font.weight: Font.DemiBold
       }
 
       Text {

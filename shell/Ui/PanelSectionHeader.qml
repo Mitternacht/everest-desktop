@@ -2,7 +2,7 @@ import QtQuick
 import qs.Commons
 import qs.Commons as Commons
 
-// Small-caps-style label that introduces a panel section ("DNS provider",
+// Quiet semibold label that introduces a panel section ("DNS provider",
 // "Wi-Fi networks", "Output device", "Paired devices"). Sits between a
 // PanelSeparator and the content rows.
 Text {
@@ -19,7 +19,8 @@ Text {
   color: Qt.darker(foreground, 1.4)
   font.family: fontFamily
   font.pixelSize: fontSize
-  font.bold: true
+  font.letterSpacing: Style.tracking(fontSize)
+  font.weight: Font.DemiBold
 
   // Glyphs can paint above the box Text reserves for them: JetBrainsMono Nerd
   // Font's outlines run 10% of the em past its own ascent, and a patched or

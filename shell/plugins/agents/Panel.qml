@@ -2470,7 +2470,7 @@ Panel {
         color: choice.hasCursor ? Commons.Color.accent : root.foreground
         font.family: root.fontFamily
         font.pixelSize: Style.font.body
-        font.bold: true
+        font.weight: Font.DemiBold
       }
     }
 
@@ -2646,7 +2646,7 @@ Panel {
                 color: ownModel.shortfall ? root.dim : ownModel.hasCursor ? Commons.Color.accent : root.foreground
                 font.family: root.fontFamily
                 font.pixelSize: Style.font.body
-                font.bold: true
+                font.weight: Font.DemiBold
                 elide: Text.ElideRight
               }
 
@@ -2671,7 +2671,7 @@ Panel {
                   color: Commons.Color.accent
                   font.family: root.fontFamily
                   font.pixelSize: Style.font.caption
-                  font.bold: true
+                  font.weight: Font.DemiBold
                 }
               }
             }
@@ -2768,7 +2768,7 @@ Panel {
             color: moreRow.hasCursor ? Commons.Color.accent : root.foreground
             font.family: root.fontFamily
             font.pixelSize: Style.font.body
-            font.bold: !moreRow.modelData.opencode
+            font.weight: !moreRow.modelData.opencode ? Font.DemiBold : Font.Normal
             elide: Text.ElideRight
           }
 
@@ -2894,7 +2894,7 @@ Panel {
           color: root.foreground
           font.family: root.fontFamily
           font.pixelSize: Style.font.body
-          font.bold: true
+          font.weight: Font.DemiBold
           wrapMode: Text.WordWrap
         }
 
@@ -2930,8 +2930,7 @@ Panel {
             color: Commons.Color.accent
             font.family: root.fontFamily
             font.pixelSize: Style.font.display
-            font.bold: true
-            font.letterSpacing: 2
+            font.weight: Font.DemiBold
           }
         }
 
@@ -3183,7 +3182,7 @@ Panel {
         opacity: section.resting ? 0.45 : 1
         font.family: root.fontFamily
         font.pixelSize: Style.font.body
-        font.bold: true
+        font.weight: Font.DemiBold
       }
 
       // An account's name reads like its plan, before it: Claude Work · Max 20x.
@@ -3795,7 +3794,7 @@ Panel {
         color: tile.hot ? Commons.Color.accent : root.foreground
         font.family: root.fontFamily
         font.pixelSize: Style.font.body
-        font.bold: true
+        font.weight: Font.DemiBold
       }
     }
 
@@ -3881,7 +3880,7 @@ Panel {
     color: current ? Commons.Color.accent : (hot ? hotColor : idleColor)
     font.family: root.fontFamily
     font.pixelSize: Style.font.caption
-    font.bold: current
+    font.weight: current ? Font.DemiBold : Font.Normal
     font.underline: hot && !current
 
     MouseArea {

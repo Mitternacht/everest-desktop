@@ -138,6 +138,7 @@ Item {
     color: Util.mix(root.foreground, root.activeColor, activeBlend)
     font.family: root.fontFamily
     font.pixelSize: root.fontSize
+    font.letterSpacing: Style.tracking(root.fontSize)
     renderType: Text.NativeRendering
     rotation: root.textRotation
     scale: root.pressScale

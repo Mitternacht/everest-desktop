@@ -942,7 +942,7 @@ Panel {
                 color: root.bar.foreground
                 font.family: root.bar.fontFamily
                 font.pixelSize: Style.font.title
-                font.bold: true
+                font.weight: Font.DemiBold
                 elide: Text.ElideRight
                 width: parent.width
               }
@@ -956,8 +956,7 @@ Panel {
                 color: Qt.darker(root.bar.foreground, 1.4)
                 font.family: root.bar.fontFamily
                 font.pixelSize: Style.font.caption
-                font.bold: true
-                font.letterSpacing: 1.2
+                font.weight: Font.DemiBold
                 elide: Text.ElideRight
                 width: parent.width
               }
@@ -1043,7 +1042,7 @@ Panel {
                 color: Qt.darker(root.bar.foreground, 1.4)
                 font.family: root.bar.fontFamily
                 font.pixelSize: Style.font.caption
-                font.bold: true
+                font.weight: Font.DemiBold
                 anchors.right: parent.right
                 anchors.rightMargin: Style.space(6)
                 anchors.verticalCenter: parent.verticalCenter
@@ -1114,7 +1113,7 @@ Panel {
                 color: Qt.darker(root.bar.foreground, 1.4)
                 font.family: root.bar.fontFamily
                 font.pixelSize: Style.font.caption
-                font.bold: true
+                font.weight: Font.DemiBold
                 anchors.right: parent.right
                 anchors.rightMargin: Style.space(6)
                 anchors.verticalCenter: parent.verticalCenter
@@ -1225,7 +1224,7 @@ Panel {
                 color: Qt.darker(root.bar.foreground, 1.4)
                 font.family: root.bar.fontFamily
                 font.pixelSize: Style.font.caption
-                font.bold: true
+                font.weight: Font.DemiBold
                 anchors.right: parent.right
                 anchors.rightMargin: Style.space(6)
                 anchors.verticalCenter: parent.verticalCenter
@@ -1287,7 +1286,7 @@ Panel {
                 color: Qt.darker(root.bar.foreground, 1.4)
                 font.family: root.bar.fontFamily
                 font.pixelSize: Style.font.caption
-                font.bold: true
+                font.weight: Font.DemiBold
                 anchors.right: parent.right
                 anchors.rightMargin: Style.space(6)
                 anchors.verticalCenter: parent.verticalCenter
@@ -1544,7 +1543,7 @@ Panel {
     color: current ? Commons.Color.accent : (hot ? root.bar.foreground : Qt.darker(root.bar.foreground, 1.55))
     font.family: root.bar.fontFamily
     font.pixelSize: Style.font.caption
-    font.bold: current || hot
+    font.weight: current || hot ? Font.DemiBold : Font.Normal
     font.underline: current && picked
 
     MouseArea {
@@ -1668,7 +1667,7 @@ Panel {
           color: root.bar.foreground
           font.family: root.bar.fontFamily
           font.pixelSize: Style.font.caption
-          font.bold: screenRect.isCurrent
+          font.weight: screenRect.isCurrent ? Font.DemiBold : Font.Normal
           elide: Text.ElideRight
         }
 

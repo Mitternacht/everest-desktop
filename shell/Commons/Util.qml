@@ -57,6 +57,13 @@ QtObject {
 
   // Compose a base color with an opacity. Accepts a color object or a hex
   // string; null/undefined yields transparent black at the requested alpha.
+  // A label that starts a line, capitalized: day names come lowercase in many
+  // languages. Section labels are written in title case, never in capitals.
+  function capitalized(value) {
+    var text = String(value || "")
+    return text.charAt(0).toUpperCase() + text.slice(1)
+  }
+
   function alpha(c, opacity) {
     var a = clampAlpha(opacity)
     if (!c) return Qt.rgba(0, 0, 0, a)

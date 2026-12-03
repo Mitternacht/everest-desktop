@@ -35,12 +35,12 @@ TodayCard {
 
       Text {
         textFormat: Text.PlainText
-        text: root.labelLocale.dayName(root.today.getDay(), Locale.LongFormat).toUpperCase()
+        text: Util.capitalized(root.labelLocale.dayName(root.today.getDay(), Locale.LongFormat))
         color: Commons.Color.pick("glass.active", Commons.Color.accent)
         font.family: Style.font.family
         font.pixelSize: Style.font.caption
-        font.weight: Font.Bold
-        font.letterSpacing: 0.6
+        font.letterSpacing: Style.tracking(Style.font.caption)
+        font.weight: Font.DemiBold
       }
 
       Text {
@@ -49,6 +49,7 @@ TodayCard {
         color: Commons.Color.foreground
         font.family: Style.font.family
         font.pixelSize: Style.font.displayLarge * 1.5
+        font.letterSpacing: Style.tracking(Style.font.displayLarge * 1.5)
         font.weight: Font.Light
       }
 
@@ -62,6 +63,7 @@ TodayCard {
         opacity: 0.6
         font.family: Style.font.family
         font.pixelSize: Style.font.caption
+        font.letterSpacing: Style.tracking(Style.font.caption)
         elide: Text.ElideRight
       }
     }
@@ -84,6 +86,7 @@ TodayCard {
             opacity: 0.5
             font.family: Style.font.family
             font.pixelSize: Style.font.caption
+            font.letterSpacing: Style.tracking(Style.font.caption)
             font.weight: Font.DemiBold
           }
         }
@@ -121,6 +124,7 @@ TodayCard {
                 opacity: dayCell.modelData.inMonth ? (dayCell.modelData.weekend && !dayCell.modelData.today ? 0.6 : 1) : 0.25
                 font.family: Style.font.family
                 font.pixelSize: Style.font.caption
+                font.letterSpacing: Style.tracking(Style.font.caption)
                 font.weight: dayCell.modelData.today ? Font.Bold : Font.Normal
               }
             }

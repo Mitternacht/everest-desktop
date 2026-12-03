@@ -82,6 +82,7 @@ Item {
       opacity: 0.82
       font.family: parent.family
       font.pixelSize: Style.font.caption
+      font.letterSpacing: Style.tracking(Style.font.caption)
       font.weight: Font.Medium
     }
   }
@@ -1726,6 +1727,7 @@ Item {
             color: root.foreground
             font.family: root.fontFamily
             font.pixelSize: Style.font.heading
+            font.letterSpacing: Style.tracking(Style.font.heading)
             onTextChanged: if (text !== root.filterText) root.setFilter(text)
           }
 
@@ -1739,6 +1741,7 @@ Item {
             opacity: 0.58
             font.family: root.fontFamily
             font.pixelSize: Style.font.heading
+            font.letterSpacing: Style.tracking(Style.font.heading)
             elide: Text.ElideRight
           }
 
@@ -1891,6 +1894,7 @@ Item {
                   color: row.hasCursor ? root.selectedText : root.foreground
                   font.family: root.fontFamily
                   font.pixelSize: root.commandSurface ? Style.font.subtitle : Style.font.heading
+                  font.letterSpacing: Style.tracking(root.commandSurface ? Style.font.subtitle : Style.font.heading)
                   font.weight: Font.Medium
                   elide: Text.ElideRight
                 }
@@ -1905,6 +1909,7 @@ Item {
                   opacity: root.isSnapshotRow(row.itemId) ? 0.85 : 0.52
                   font.family: root.fontFamily
                   font.pixelSize: Style.font.bodySmall
+                  font.letterSpacing: Style.tracking(Style.font.bodySmall)
                   elide: Text.ElideRight
                 }
               }
@@ -1925,6 +1930,7 @@ Item {
                   opacity: 0.45
                   font.family: root.fontFamily
                   font.pixelSize: Style.font.body
+                  font.letterSpacing: Style.tracking(Style.font.body)
                   anchors.verticalCenter: parent.verticalCenter
                 }
 
@@ -1935,6 +1941,7 @@ Item {
                   opacity: row.kind === "menu" || row.kind === "link" ? 0.36 : 0
                   font.family: root.fontFamily
                   font.pixelSize: Style.font.heading
+                  font.letterSpacing: Style.tracking(Style.font.heading)
                   font.weight: Font.Normal
                   anchors.verticalCenter: parent.verticalCenter
                 }
@@ -2024,6 +2031,7 @@ Item {
               opacity: 0.8
               font.family: root.fontFamily
               font.pixelSize: Style.font.displayLarge
+              font.letterSpacing: Style.tracking(Style.font.displayLarge)
               horizontalAlignment: Text.AlignHCenter
               width: Style.space(320)
             }
@@ -2035,6 +2043,7 @@ Item {
               opacity: 0.7
               font.family: root.fontFamily
               font.pixelSize: Style.font.title
+              font.letterSpacing: Style.tracking(Style.font.title)
               horizontalAlignment: Text.AlignHCenter
               width: Style.space(320)
             }
@@ -2066,6 +2075,7 @@ Item {
               color: Commons.Color.muted
               font.family: root.fontFamily
               font.pixelSize: Style.font.caption
+              font.letterSpacing: Style.tracking(Style.font.caption)
             }
           }
           Row {
@@ -2079,6 +2089,7 @@ Item {
               color: Commons.Color.foreground
               font.family: root.fontFamily
               font.pixelSize: Style.font.caption
+              font.letterSpacing: Style.tracking(Style.font.caption)
               font.weight: Font.Medium
             }
             Keycap { label: "↵"; family: root.fontFamily }
@@ -2095,6 +2106,7 @@ Item {
               color: Commons.Color.muted
               font.family: root.fontFamily
               font.pixelSize: Style.font.caption
+              font.letterSpacing: Style.tracking(Style.font.caption)
             }
             Keycap { label: "esc"; family: root.fontFamily }
           }

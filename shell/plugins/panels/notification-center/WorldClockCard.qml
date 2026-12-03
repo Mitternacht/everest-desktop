@@ -58,6 +58,7 @@ TodayCard {
       opacity: 0.6
       font.family: Style.font.family
       font.pixelSize: Style.font.bodySmall
+      font.letterSpacing: Style.tracking(Style.font.bodySmall)
     }
 
     Repeater {
@@ -83,6 +84,7 @@ TodayCard {
             color: Commons.Color.foreground
             font.family: Style.font.family
             font.pixelSize: Style.font.bodySmall
+            font.letterSpacing: Style.tracking(Style.font.bodySmall)
             font.weight: Font.DemiBold
             elide: Text.ElideRight
           }
@@ -95,6 +97,7 @@ TodayCard {
             opacity: 0.55
             font.family: Style.font.family
             font.pixelSize: Style.font.caption
+            font.letterSpacing: Style.tracking(Style.font.caption)
             elide: Text.ElideRight
           }
         }
@@ -108,6 +111,7 @@ TodayCard {
           color: Commons.Color.foreground
           font.family: Style.font.family
           font.pixelSize: Style.font.heading
+          font.letterSpacing: Style.tracking(Style.font.heading)
           font.weight: Font.Light
         }
       }
