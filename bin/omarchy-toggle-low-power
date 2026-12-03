@@ -40,9 +40,8 @@ restore_remembered() {
   fi
 }
 
-# The built-in panel's current mode and its 60 Hz one at the same size, when it
-# runs faster than that.
-panel_modes() {
+# The built-in panel as it runs now, null without one.
+panel() {
   local internal
   internal=$(omarchy-hyprland-monitor-laptop)
 
@@ -52,18 +51,41 @@ panel_modes() {
     return
   fi
 
-  hyprctl monitors -j | jq -c --arg name "$internal" '
-    def rounded: . * 100 | round / 100;
-    first(.[] | select(.name == $name) | . as $monitor
-      | "\(.width)x\(.height)" as $size
-      | [.availableModes[]
-          | capture("^(?<size>[0-9]+x[0-9]+)@(?<rate>[0-9.]+)Hz$")
-          | select(.size == $size) | .rate | tonumber
-          | select(. >= 58 and . <= 61)] as $rates
-      | select($monitor.refreshRate > 61 and ($rates | length) > 0)
-      | { output: $name,
-          previous: "\($size)@\($monitor.refreshRate | rounded)",
-          low: "\($size)@\($rates | max | rounded)" }) // null'
+  hyprctl monitors -j | jq -c --arg name "$internal" 'first(.[] | select(.name == $name)) // null'
+}
+
+# Whether a panel at this rate and size can drop to 60 Hz, and the rate to put
+# back afterwards. Only rates are kept: the resolution stays the user's.
+panel_rate() {
+  panel | jq -c '
+    select(. != null) as $monitor
+    | "\(.width)x\(.height)" as $size
+    | select($monitor.refreshRate > 61 and any(.availableModes[];
+        capture("^(?<size>[0-9]+x[0-9]+)@(?<rate>[0-9.]+)Hz$")
+        | .size == $size and (.rate | tonumber) >= 58 and (.rate | tonumber) <= 61))
+    | { output: .name, previous: (.refreshRate * 100 | round / 100) }'
+}
+
+# A panel still at Low Power Mode's 60 Hz gets its old rate back, at whatever
+# size it has by now. One the user has since set to another rate is left alone.
+restore_rate() {
+  local before=$1 command
+
+  command=$(jq -rn --argjson state "$(<"$state")" --argjson before "$before" --argjson now "$(panel)" '
+    $state.panel as $kept
+    | select($kept != null and $before != null and $now != null)
+    | select($before.refreshRate >= 58 and $before.refreshRate <= 61)
+    | "\($now.width)x\($now.height)" as $size
+    | [$now.availableModes[]
+        | capture("^(?<size>[0-9]+x[0-9]+)@(?<rate>[0-9.]+)Hz$")
+        | select(.size == $size) | .rate | tonumber
+        | select((. - $kept.previous | fabs) < 0.5)] as $rates
+    | select(($rates | length) > 0 and ($now.refreshRate - $kept.previous | fabs) >= 0.5)
+    | "hl.monitor({ output = \"\($kept.output)\", mode = \"\($size)@\($kept.previous)\" })"')
+
+  if [[ -n $command ]]; then
+    hyprctl eval "$command" >/dev/null
+  fi
 }
 
 # Every animation the config sets, at three fifths of its duration.
@@ -88,16 +110,16 @@ on() {
     return 0
   fi
 
-  local profile="" source panel animations
+  local profile="" source rate animations
   source=$(power_source)
   if omarchy-powerprofiles-list | grep -qx power-saver; then
     profile=$(powerprofilesctl get)
   fi
-  panel=$(panel_modes)
+  rate=$(panel_rate)
   animations=$(shorter_animations)
 
   mkdir -p "${state%/*}" "${flag%/*}"
-  jq -n --arg profile "$profile" --arg source "$source" --argjson panel "$panel" \
+  jq -n --arg profile "$profile" --arg source "$source" --argjson panel "${rate:-null}" \
     --argjson ac "$(remembered ac)" --argjson battery "$(remembered battery)" \
     '{ profile: $profile, source: $source, panel: $panel, remembered: { ac: $ac, battery: $battery } }' >"$state.tmp"
   mv "$state.tmp" "$state"
@@ -105,8 +127,8 @@ on() {
   {
     echo '-- Written by omarchy-toggle-low-power; removed when Low Power Mode goes off.'
     echo 'require("default.hypr.low-power").apply({'
-    if [[ $panel != "null" ]]; then
-      jq -r '"  monitor = { output = \"\(.output)\", mode = \"\(.low)\" },"' <<<"$panel"
+    if [[ -n $rate ]]; then
+      jq -r '"  low_refresh = \"\(.output)\","' <<<"$rate"
     fi
     echo '  animations = {'
     printf '%s\n' "$animations"
@@ -128,13 +150,13 @@ off() {
     return 0
   fi
 
+  local before
+  before=$(panel)
   rm -f -- "${flag:?}"
   omarchy-restart-hyprctl
 
-  # A reload alone keeps a mode that was only ever set on the running session.
-  if jq -e '.panel != null' "$state" >/dev/null; then
-    hyprctl eval "$(jq -r '.panel | "hl.monitor({ output = \"\(.output)\", mode = \"\(.previous)\" })"' "$state")" >/dev/null
-  fi
+  # A reload alone keeps a rate that was only ever set on the running session.
+  restore_rate "$before"
 
   local profile source now
   profile=$(jq -r '.profile' "$state")
