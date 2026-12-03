@@ -18,6 +18,7 @@ hl = {
   dispatch = function(value) table.insert(events, value) end,
   timer = function(callback) table.insert(timers, callback) end,
   exec_cmd = function(command) table.insert(events, event("exec", command)) end,
+  unbind = function(chord) bindings[chord] = nil end,
   dsp = {
     send_key_state = function(spec) return event("key", spec) end,
     focus = function(spec) return event("focus", spec) end,
@@ -34,6 +35,7 @@ o = {
   rebind = function(chord, description, callback) bindings[chord] = callback end,
   bind = function(chord, description, callback) bindings[chord] = callback end,
   launch_terminal = function() return function() table.insert(events, event("terminal", active)) end end,
+  workspaces = { move_window = function(slot) return function() table.insert(events, event("move", slot)) end end },
 }
 local function reset() events, timers = {}, {} end
 local function press(chord)
@@ -54,6 +56,11 @@ for _, key in ipairs({ "W", "N", "T", "S", "O", "P", "F", "Z", "R", "L", "comma"
   timers[1]()
   assert(#events == 2 and events[2].spec.state == "up", "the synthetic key was left held")
 end
+-- Moving windows leaves Super+Shift+digit without taking the screenshot chords.
+assert(bindings["SUPER + SHIFT + code:12"] == "omarchy-capture-screenshot fullscreen", "Command+Shift+3 lost its screenshot")
+assert(bindings["SUPER + SHIFT + code:13"] == "omarchy-capture-screenshot smart", "Command+Shift+4 lost its screenshot")
+press("CTRL + SHIFT + code:12")
+assert(events[1].kind == "move" and events[1].spec == 3, "Ctrl+Shift+3 does not move the window to Space 3")
 press("SUPER + SHIFT + Z")
 assert(events[1].spec.mods == "CTRL SHIFT" and events[1].spec.key == "Z", "redo lost Shift")
 

@@ -124,6 +124,14 @@ end)
 -- terminal opens with its screenshot and the text read from it. Alt varies it,
 -- as on every plane, to explain the clipboard instead. They take the chords of
 -- the region's chat web app and Grok, which stay in the app launcher.
+-- Screenshots as on a Mac, by key position so they hold on QWERTZ: Command+
+-- Shift+3 the screen, +4 a dragged region or a clicked window, +5 the capture
+-- menu (recording, text, QR). Ctrl copies without saving a file.
+o.rebind("SUPER + SHIFT + code:12", "Screenshot of the screen", "omarchy-capture-screenshot fullscreen")
+o.rebind("SUPER + SHIFT + code:13", "Screenshot of a region or window", "omarchy-capture-screenshot smart")
+o.rebind("SUPER + SHIFT + code:14", "Capture menu", { menu = "capture" })
+o.rebind("SUPER + CTRL + SHIFT + code:12", "Copy the screen", "omarchy-capture-screenshot fullscreen copy")
+o.rebind("SUPER + CTRL + SHIFT + code:13", "Copy a region or window", "omarchy-capture-screenshot smart copy")
 o.rebind("SUPER + SHIFT + A", "Ask about this window", "omarchy-agent-ask window")
 o.rebind("SUPER + SHIFT + ALT + A", "Explain clipboard", "omarchy-agent-ask clipboard")
 -- By key position, as Omarchy binds the Quake console: the key above Tab, and
@@ -137,6 +145,15 @@ end
 -- those with another chord already (Super+Ctrl+F full screen, Super+Alt+L
 -- layout, Super+Ctrl+comma notifications) are not moved.
 if _G.omarchy_default_bindings ~= false then
+  -- Every Space's "move window here" leaves Super+Shift+digit together, not
+  -- only 3, 4 and 5, so the rule stays one rule.
+  for slot = 1, 10 do
+    local key = "code:" .. tostring(slot + 9)
+    if slot < 3 or slot > 5 then
+      hl.unbind("SUPER + SHIFT + " .. key)
+    end
+    o.bind("CTRL + SHIFT + " .. key, "Move window to Space " .. slot, o.workspaces.move_window(slot))
+  end
   o.bind("SUPER + ALT + W", "Close window", hl.dsp.window.close())
   o.bind("SUPER + ALT + T", "Toggle window floating/tiling", hl.dsp.window.float({ action = "toggle" }))
   o.bind("SUPER + ALT + O", "Pop window out (float & pin)", "omarchy-hyprland-window-pop")

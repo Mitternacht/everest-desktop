@@ -63,6 +63,8 @@ Three-finger horizontal gestures track Spaces directly, including reversal and c
 | Super+Alt+W | Close the window, for applications without Ctrl+W | same | (none) |
 | Super+Tab / Super+Shift+Tab | Application switcher, release commits | same | Next / previous Space |
 | Super+M | Minimize to the Dock | same | (same) |
+| Super+Shift+3 / 4 / 5 | Screenshot of the screen / of a dragged region or clicked window / capture menu; every shot is also copied | same | Move window to Space 3, 4, 5; every Space's move is now Ctrl+Shift+1-0 |
+| Super+Ctrl+Shift+3 / 4 | Copy the screen / a region or window to the clipboard, no file | same | (none) |
 | Super+Shift+A | [Ask the default agent about this window](../../docs/everest-actions.md#asking-the-agent-from-the-keyboard) | same | ChatGPT web app (in China, DeepSeek), still in the app launcher |
 | Super+Shift+Alt+A | Explain the clipboard with the default agent | same | Grok web app, still in the app launcher |
 | Super+Ctrl+F / Super+Alt+F | Full screen as its own Space / zoom | same | Tiled fullscreen / full width |
