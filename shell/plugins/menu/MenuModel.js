@@ -435,7 +435,8 @@ function searchScore(items, entry, query) {
 }
 
 // An optional command home starts with real Dock favorites, followed by the
-// existing application/appearance/system routes. Search still uses the full tree.
+// application, appearance, software update and system routes. Search still uses
+// the full tree.
 function commandHomeRows(rootRows, appRows, pins) {
   var byApp = Object.create(null)
   for (var i = 0; i < appRows.length; i++) byApp[appRows[i].appId] = appRows[i]
@@ -445,7 +446,7 @@ function commandHomeRows(rootRows, appRows, pins) {
     if (row && !seen[row.appId]) { favorites.push(row); seen[row.appId] = true }
   }
   if (!favorites.length) return rootRows
-  return favorites.concat(rootRows.filter(function(row) { return ["apps", "appearance", "system"].indexOf(row.itemId) >= 0 }))
+  return favorites.concat(rootRows.filter(function(row) { return ["apps", "appearance", "software-update", "system"].indexOf(row.itemId) >= 0 }))
 }
 
 function displayRow(items, itemOrder, checkedResults, disabledResults, entry, detail, score, section) {

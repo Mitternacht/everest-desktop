@@ -18,10 +18,25 @@ BarWidget {
     else updateProc.running = true
   }
 
-  function clear() { updateAvailable = false }
+  function clear() {
+    updateAvailable = false
+    // The Software Update window, if it is up, rereads what the update changed.
+    var shell = root.bar ? root.bar.shell : null
+    if (shell && typeof shell.callIfLoaded === "function") shell.callIfLoaded("everest.software-update", "updated", "")
+  }
 
   function runUpdate() {
     if (root.bar) root.bar.run("omarchy-launch-floating-terminal-with-presentation omarchy-update")
+  }
+
+  // "action": "window" on the bar entry opens the Software Update window,
+  // which offers the update itself; right-click still starts it straight away.
+  readonly property bool opensWindow: setting("action", "") === "window"
+
+  function press(pressed) {
+    var shell = root.bar ? root.bar.shell : null
+    if (!opensWindow || pressed === Qt.RightButton || !shell || typeof shell.toggle !== "function") runUpdate()
+    else shell.toggle("everest.software-update", "{}")
   }
 
   visible: updateAvailable
@@ -72,6 +87,6 @@ BarWidget {
     text: "\uf021"
     slotSize: Style.bar.statusSlot
     tooltipText: I18n.t("bar.pendingUpdates")
-    onPressed: root.runUpdate()
+    onPressed: function(button) { root.press(button) }
   }
 }

@@ -5,6 +5,9 @@
   "apps": {
     "label": "Apps"
   },
+  "software-update": {
+    "label": "Software Update…"
+  },
   "learn": {
     "label": "Learn"
   },
