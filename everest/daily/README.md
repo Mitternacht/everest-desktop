@@ -28,6 +28,7 @@ Icons come from the `everest-icons` package recipe (`dev/macos/design/packages/e
 - GTK apps and Chromium drop their own window buttons (`button-layout` is `appmenu:`), so the traffic lights are the only controls.
 - Click to focus and natural scrolling.
 - Rounded corners, hairline borders, soft shadows, and frosted blur behind see-through surfaces (switcher, OSD, notifications, menu, panels, app grid).
+- Apps reopen where and as large as they were: an app's first window gets the frame its last window had (saved per app in `~/.local/state/everest-daily/frames.tsv` when the last window closes, when focus leaves a window, and at logout); further windows of the same app cascade. Only windows Omarchy's floating open rule placed are remembered, so modal dialogs and apps with float rules of their own keep their own sizes. Delete a line from that file to forget an app's frame.
 - Everest motion: windows land in about 170 ms and leave in about 110 ms with a strong ease-out and a slight scale; Spaces settle in about 260 ms after a swipe. Omarchy's reduced-motion toggle still turns animations off.
 - A Command+Tab application switcher: the personal shell plugin `everest.app-switcher` (in `shell-plugins/`, installed to `~/.config/omarchy/plugins/` and listed in `shell.json`).
 

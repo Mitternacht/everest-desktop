@@ -682,6 +682,180 @@ for name, namespace in pairs({
   hl.layer_rule({ name = "everest-" .. name .. "-material", match = { namespace = namespace }, blur = true, ignore_alpha = 0.2 })
 end
 
+------------------------------------------------------------------------------
+-- Remembered window frames
+------------------------------------------------------------------------------
+-- An app's first window opens where and as large as its last one was, as on a
+-- Mac; a second window of the same app falls back to Omarchy's cascade. Only
+-- windows Omarchy's floating open rule placed are remembered (it already
+-- leaves out modal dialogs and apps that float on their own), and a frame is
+-- only reused while it still fits on a connected monitor.
+-- Frames live in ~/.local/state/everest-daily/frames.tsv:
+--   class <tab> x <tab> y <tab> width <tab> height   (monitor-relative x, y)
+local FRAMES = home .. "/.local/state/everest-daily/frames.tsv"
+local FRAME_RULE = "everest-frame-"
+local frames = {}
+
+local function load_frames()
+  local file = io.open(FRAMES, "r")
+  if not file then
+    return
+  end
+  for line in file:lines() do
+    local class, x, y, w, h = line:match("^([^\t]+)\t(%-?%d+)\t(%-?%d+)\t(%d+)\t(%d+)$")
+    if class then
+      frames[class] = { x = tonumber(x), y = tonumber(y), w = tonumber(w), h = tonumber(h) }
+    end
+  end
+  file:close()
+end
+
+local function save_frames()
+  os.execute("mkdir -p " .. o.shell_quote(home .. "/.local/state/everest-daily"))
+  local file = io.open(FRAMES .. ".tmp", "w")
+  if not file then
+    return
+  end
+  local classes = {}
+  for class in pairs(frames) do
+    table.insert(classes, class)
+  end
+  table.sort(classes)
+  for _, class in ipairs(classes) do
+    local f = frames[class]
+    file:write(string.format("%s\t%d\t%d\t%d\t%d\n", class, f.x, f.y, f.w, f.h))
+  end
+  file:close()
+  os.rename(FRAMES .. ".tmp", FRAMES)
+end
+
+local function has_tag(window, wanted)
+  for _, tag in ipairs(window.tags or {}) do
+    if tag:gsub("%*$", "") == wanted then
+      return true
+    end
+  end
+  return false
+end
+
+-- A frame is worth remembering for a normal floating app window on a real
+-- Space that Omarchy's open rule placed.
+local function rememberable(window)
+  return window and (window.class or "") ~= "" and window.floating and (window.fullscreen or 0) == 0
+    and window.workspace and not window.workspace.special and window.workspace.id >= 1
+    and has_tag(window, "omarchy-mode-opened")
+end
+
+local function fits(frame)
+  for _, monitor in ipairs(hl.get_monitors()) do
+    local scale = monitor.scale > 0 and monitor.scale or 1
+    if frame.x >= 0 and frame.y >= 0 and frame.x + frame.w <= monitor.width / scale + 1
+        and frame.y + frame.h <= monitor.height / scale + 1 then
+      return true
+    end
+  end
+  return false
+end
+
+local function regex_escape(text)
+  return (text:gsub("([%^%$%(%)%.%[%]%*%+%-%?%{%}|\\])", "\\%1"))
+end
+
+local rule_names = {}
+local function set_frame_rule(class, enabled)
+  local frame = frames[class]
+  local name = FRAME_RULE .. (rule_names[class] or tostring(#rule_names + 1))
+  if not rule_names[class] then
+    local count = 0
+    for _ in pairs(rule_names) do
+      count = count + 1
+    end
+    rule_names[class] = tostring(count + 1)
+    name = FRAME_RULE .. rule_names[class]
+  end
+  if enabled and frame and fits(frame) then
+    hl.window_rule({
+      name = name,
+      enabled = true,
+      match = { class = "^" .. regex_escape(class) .. "$", modal = false },
+      size = string.format("%d %d", frame.w, frame.h),
+      move = string.format("%d %d", frame.x, frame.y),
+    })
+  else
+    hl.window_rule({ name = name, enabled = false })
+  end
+end
+
+local function open_count(class, except)
+  local count = 0
+  for _, window in ipairs(hl.get_windows()) do
+    if window.class == class and window.address ~= except then
+      count = count + 1
+    end
+  end
+  return count
+end
+
+local function remember(window)
+  if not rememberable(window) then
+    return false
+  end
+  local monitor = window.monitor
+  frames[window.class] = {
+    x = math.floor(window.at.x - monitor.x + 0.5),
+    y = math.floor(window.at.y - monitor.y + 0.5),
+    w = math.floor(window.size.x + 0.5),
+    h = math.floor(window.size.y + 0.5),
+  }
+  return true
+end
+
+load_frames()
+-- Rules for apps with no window open now; apps already open get theirs when
+-- their last window closes.
+for class in pairs(frames) do
+  set_frame_rule(class, open_count(class) == 0)
+end
+
+hl.on("window.open", function(window)
+  if window and frames[window.class] then
+    -- The first window used the frame; later ones cascade.
+    set_frame_rule(window.class, false)
+  end
+end)
+
+hl.on("window.close", function(window)
+  if remember(window) then
+    save_frames()
+  end
+  if window and frames[window.class] and open_count(window.class, window.address) == 0 then
+    set_frame_rule(window.class, true)
+  end
+end)
+
+-- Keep frames current through a crash or power loss: remember the window
+-- focus is leaving, and everything at logout.
+local last_active = nil
+hl.on("window.active", function(window)
+  if last_active and (not window or last_active ~= window.address) then
+    for _, candidate in ipairs(hl.get_windows()) do
+      if candidate.address == last_active and remember(candidate) then
+        save_frames()
+      end
+    end
+  end
+  last_active = window and window.address or nil
+end)
+
+hl.on("hyprland.shutdown", function()
+  for _, window in ipairs(hl.get_windows()) do
+    remember(window)
+  end
+  save_frames()
+end)
+
+_G.everest_frames = { table = frames, path = FRAMES }
+
 -- The rest of the Command key, Mac text editing, and where the displaced
 -- Omarchy shortcuts went.
 require("hypr.everest-keys")
