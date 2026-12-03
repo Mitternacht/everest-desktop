@@ -451,6 +451,12 @@ function o.workspace_mode(spec)
   sync_open_rules()
 end
 
+-- Whether a workspace has a mode of its own, kept by its id. Full-screen
+-- Spaces (default.hypr.macos-windows) never move such a workspace along.
+function M.has_mode(id)
+  return modes[tostring(id)] ~= nil
+end
+
 local function theme_colors()
   local colors = {}
   -- omarchy-theme-set writes the current theme under ~/.local/state whatever

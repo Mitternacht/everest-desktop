@@ -50,7 +50,8 @@ local closing = {}
 local docks = {}
 
 local function plugin(name)
-  return hl.plugin and hl.plugin.hyprbars and hl.plugin.hyprbars[name]
+  local plugins = type(hl.plugin) == "table" and hl.plugin or {}
+  return type(plugins.hyprbars) == "table" and plugins.hyprbars[name] or nil
 end
 
 local function selector(window)
@@ -224,9 +225,13 @@ end
 
 -- Where Full Screen takes a window from the Space `origin`: the Space just to
 -- its right. When that one is taken, it and the ones after it up to the first
--- free slot move one along to make room. `taken` holds the ids that exist.
--- Nil when the monitor's ten slots are full from there on.
-function M.plan_space(origin, taken)
+-- free slot move one along to make room. `taken` holds the ids that exist and
+-- `pinned` those with a layout of their own, which stays with its number
+-- (workspace-modes keeps it by id), so a pinned Space never moves. Nil when
+-- the monitor's ten slots are full from there on, or a pinned Space is in the
+-- way: the window then goes full screen where it is.
+function M.plan_space(origin, taken, pinned)
+  pinned = pinned or {}
   local last = block_end(origin)
   local space = origin + 1
   if space > last then
@@ -235,6 +240,9 @@ function M.plan_space(origin, taken)
 
   local free = space
   while taken[free] do
+    if pinned[free] then
+      return nil
+    end
     free = free + 1
     if free > last then
       return nil
@@ -249,9 +257,11 @@ function M.plan_space(origin, taken)
 end
 
 -- Once the full-screen Space has gone, the Spaces moved along for it move
--- back, each only into a slot that is free again. `shifted` lists their ids
--- after the move, in order.
-function M.plan_return(shifted, taken)
+-- back, each only into a slot that is free again and none that has since
+-- taken a layout of its own. `shifted` lists their ids after the move, in
+-- order.
+function M.plan_return(shifted, taken, pinned)
+  pinned = pinned or {}
   local now = {}
   for id, present in pairs(taken) do
     now[id] = present
@@ -259,7 +269,7 @@ function M.plan_return(shifted, taken)
 
   local moves = {}
   for _, id in ipairs(shifted) do
-    if now[id] and not now[id - 1] then
+    if now[id] and not now[id - 1] and not pinned[id] then
       table.insert(moves, { from = id, to = id - 1 })
       now[id] = nil
       now[id - 1] = true
@@ -279,6 +289,69 @@ local function taken_in_block(id)
   return taken
 end
 
+local function pinned_in_block(id)
+  local modes = package.loaded["default.hypr.workspace-modes"]
+  local pinned = {}
+  if type(modes) == "table" and modes.has_mode then
+    for slot = block_end(id) - SLOTS + 1, block_end(id) do
+      pinned[slot] = modes.has_mode(slot) or nil
+    end
+  end
+  return pinned
+end
+
+local function tag(window, name, on)
+  hl.dispatch(hl.dsp.window.tag({ tag = (on and "+" or "-") .. name, window = window }))
+end
+
+local function set_tags(address, record, on)
+  local window = address and hl.get_window("address:" .. address)
+  if window then
+    tag(window, SPACE_TAG .. record.origin, on)
+    tag(window, SHIFT_TAG .. #record.shifted, on)
+  end
+end
+
+-- Every record of a full-screen Space, open or closing, names Spaces by id.
+-- A Space moving changes its id under all of them, not only the one that
+-- moved it: Chromium going full screen from Space 1 moves foot's full-screen
+-- Space 2 to 3, and foot's way back must say 3.
+local function each_record(fn)
+  for address, record in pairs(spaces) do
+    fn(record, address)
+  end
+  for _, record in pairs(closing) do
+    fn(record, nil)
+  end
+end
+
+local function renumbered(from, to)
+  local moved_closing = {}
+  each_record(function(record, address)
+    if record.origin == from then
+      set_tags(address, record, false)
+      record.origin = to
+      set_tags(address, record, true)
+    end
+    if record.space == from then
+      record.space = to
+    end
+    for index, id in ipairs(record.shifted) do
+      if id == from then
+        record.shifted[index] = to
+      end
+    end
+  end)
+  for id, record in pairs(closing) do
+    if id == from then
+      moved_closing[to] = record
+    else
+      moved_closing[id] = record
+    end
+  end
+  closing = moved_closing
+end
+
 local function renumber(from, to)
   local workspace = hl.get_workspace(from)
   if not workspace then
@@ -289,10 +362,7 @@ local function renumber(from, to)
   else
     hl.dispatch(hl.dsp.workspace.change_id({ workspace = tostring(from), id = to }))
   end
-end
-
-local function tag(window, name, on)
-  hl.dispatch(hl.dsp.window.tag({ tag = (on and "+" or "-") .. name, window = window }))
+  renumbered(from, to)
 end
 
 -- The record lives in the window's tags too, so a config reload, which
@@ -303,12 +373,9 @@ local function remember_space(window, record)
   tag(window, SHIFT_TAG .. #record.shifted, true)
 end
 
-local function forget_space(address, window, record)
+local function forget_space(address, record)
+  set_tags(address, record, false)
   spaces[address] = nil
-  if window then
-    tag(window, SPACE_TAG .. record.origin, false)
-    tag(window, SHIFT_TAG .. #record.shifted, false)
-  end
 end
 
 local function recover_spaces()
@@ -346,15 +413,18 @@ local function enter_space(window)
     return
   end
 
-  local plan = M.plan_space(origin, taken_in_block(origin))
+  local plan = M.plan_space(origin, taken_in_block(origin), pinned_in_block(origin))
   if not plan then
     return
   end
 
-  local shifted = {}
   for _, shift in ipairs(plan.shifts) do
     renumber(shift.from, shift.to)
-    table.insert(shifted, 1, shift.to)
+  end
+  -- Recorded after the moves, which renumber the other records.
+  local shifted = {}
+  for index = #plan.shifts, 1, -1 do
+    table.insert(shifted, plan.shifts[index].to)
   end
   remember_space(window, { origin = origin, space = plan.space, shifted = shifted })
   hl.dispatch(hl.dsp.window.move({ workspace = tostring(plan.space), follow = true, window = window }))
@@ -362,13 +432,17 @@ end
 
 -- Leaving full screen brings the window back to its Space, where it takes
 -- its old frame again, with anything else opened over it. The Space empties
--- and goes; the Spaces moved along for it move back once it has.
+-- and goes; the Spaces moved along for it move back once it has. The view
+-- follows only when the full-screen Space is the one showing: an app leaving
+-- full screen, or closing, out of sight does not pull the view away.
 local function leave_space(address, window)
   local record = spaces[address]
   if not record then
     return
   end
-  forget_space(address, window, record)
+  local showing = hl.get_workspace(record.space)
+  showing = showing and showing.visible == true
+  forget_space(address, record)
 
   for _, other in ipairs(hl.get_workspace_windows(tostring(record.space))) do
     if other.address ~= address then
@@ -378,8 +452,8 @@ local function leave_space(address, window)
 
   closing[record.space] = record
   if window and window.workspace and window.workspace.id == record.space then
-    hl.dispatch(hl.dsp.window.move({ workspace = tostring(record.origin), follow = true, window = window }))
-  else
+    hl.dispatch(hl.dsp.window.move({ workspace = tostring(record.origin), follow = showing, window = window }))
+  elseif showing then
     hl.dispatch(hl.dsp.focus({ workspace = tostring(record.origin) }))
   end
   if not hl.get_workspace(record.space) then
@@ -389,11 +463,21 @@ end
 
 function M.space_removed(id)
   local record = closing[id]
+  -- The Space is gone from every other record's list of moved Spaces too.
+  each_record(function(other, address)
+    for index = #other.shifted, 1, -1 do
+      if other.shifted[index] == id then
+        set_tags(address, other, false)
+        table.remove(other.shifted, index)
+        set_tags(address, other, true)
+      end
+    end
+  end)
   if not record then
     return
   end
   closing[id] = nil
-  for _, move in ipairs(M.plan_return(record.shifted, taken_in_block(record.origin))) do
+  for _, move in ipairs(M.plan_return(record.shifted, taken_in_block(record.origin), pinned_in_block(record.origin))) do
     renumber(move.from, move.to)
   end
 end
@@ -421,7 +505,7 @@ end
 local function moved(window, workspace)
   local record = spaces[window.address]
   if record and workspace and workspace.id ~= record.space then
-    forget_space(window.address, window, record)
+    forget_space(window.address, record)
     closing[record.space] = record
   end
 end
@@ -508,10 +592,13 @@ function M.tile(what, address)
 end
 
 -- App Exposé for a named application, from the Dock's Show All Windows and
--- the application switcher's Down arrow.
-local overview = nil
+-- the application switcher's Down arrow, when default.hypr.macos found the
+-- matching Hymission. Its own chord and swipe live there, beside Mission
+-- Control's.
 function M.expose(class)
   return function()
+    local macos = package.loaded["default.hypr.macos"]
+    local overview = type(macos) == "table" and macos.overview_available and type(hl.plugin) == "table" and hl.plugin.hymission
     if overview and type(class) == "string" and class:match("^[%w._-]+$") then
       overview.open("forceall,class:" .. class)
     end
@@ -550,24 +637,7 @@ local function bind_chords()
   o.bind("SUPER + CTRL + ALT + BACKSPACE", "Return window to its previous size", M.tile("restore"))
 end
 
--- options.overview: the matched Hymission functions, when Mission Control
--- is available.
-function M.setup(options)
-  options = options or {}
-
-  bind_chords()
-
-  overview = options.overview
-  if overview then
-    -- App Exposé, a variant of Mission Control on F3, and a four-finger swipe
-    -- down, as on a Mac: every window of the focused application, on all of
-    -- its Spaces. The same chord or swipe, or Escape, leaves it.
-    o.bind("ALT + F3", "Show all windows of the application", function()
-      overview.toggle("forceall,activeapp")
-    end)
-    overview.gesture({ fingers = 4, direction = "down", action = "toggle", args = "forceall,activeapp" })
-  end
-
+function M.setup()
   on("window.fullscreen", fullscreen_changed)
   on("window.move_to_workspace", moved)
   on("window.close", closed)
@@ -590,6 +660,8 @@ function M.setup(options)
     end)
     on("hyprbars.drag_start", drag_start)
   end
+
+  bind_chords()
 end
 
 return M
