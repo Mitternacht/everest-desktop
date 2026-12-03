@@ -19,7 +19,8 @@ local lights = {
   -- First button sits nearest the left edge.
   { color = "rgb(ff5f57)", icon = "×", action = "hyprctl dispatch 'hl.dsp.window.close({ " .. window .. " })'" },
   { color = "rgb(febc2e)", icon = "−", action = "omarchy-hyprland-window-minimize %WINDOW%" },
-  { color = "rgb(28c840)", icon = "+", action = "hyprctl dispatch 'hl.dsp.window.fullscreen({ mode = \"maximized\", action = \"toggle\", " .. window .. " })'" },
+  -- Zoom between the top bar and the Dock; everest_zoom lives in everest.lua.
+  { color = "rgb(28c840)", icon = "+", action = "hyprctl eval 'everest_zoom(\"%WINDOW%\")'" },
 }
 
 bars.add_button = function(_)

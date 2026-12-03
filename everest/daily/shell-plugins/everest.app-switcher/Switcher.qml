@@ -47,6 +47,8 @@ Item {
         name: entry ? entry.name : window.appId, icon: entry && entry.icon ? entry.icon : window.appId,
         parent: !!window.parent, workspaceId: workspace ? workspace.id : -1,
         minimized: !!workspace && Model.isMinimizedWorkspace(workspace.name),
+        // Hidden with Command+H (everest.lua tags it); restored all at once.
+        hidden: (ipc.tags || []).some(function(tag) { return String(tag).replace(/\*$/, "") === "everest-hidden" }),
         focusOrder: ipc.focusHistoryID !== undefined ? Number(ipc.focusHistoryID) : 999999,
         toplevel: window })
     }
@@ -105,9 +107,16 @@ Item {
     if (window.minimized) {
       var workspace = Hyprland.focusedWorkspace
       if (!workspace || workspace.id < 1) return
-      steps.push("hl.dsp.window.set_prop({ prop = \"no_anim\", value = \"1\", " + target + " })")
-      steps.push("hl.dsp.window.move({ workspace = \"" + workspace.id + "\", " + target + " })")
-      after.push("hl.dsp.window.set_prop({ prop = \"no_anim\", value = \"unset\", " + target + " })")
+      // An app hidden with Command+H comes back with every hidden window, as
+      // on a Mac; a minimized window comes back alone.
+      var restore = window.hidden ? group.windows.filter(function(candidate) { return candidate.hidden }) : [window]
+      restore.forEach(function(candidate) {
+        var other = "window = \"address:" + Model.address(candidate.address) + "\""
+        steps.push("hl.dsp.window.set_prop({ prop = \"no_anim\", value = \"1\", " + other + " })")
+        steps.push("hl.dsp.window.move({ workspace = \"" + workspace.id + "\", " + other + " })")
+        if (candidate.hidden) steps.push("hl.dsp.window.tag({ tag = \"-everest-hidden\", " + other + " })")
+        after.push("hl.dsp.window.set_prop({ prop = \"no_anim\", value = \"unset\", " + other + " })")
+      })
     }
     steps.push("hl.dsp.focus({ " + target + " })")
     steps.push("hl.dsp.window.alter_zorder({ mode = \"top\", " + target + " })")

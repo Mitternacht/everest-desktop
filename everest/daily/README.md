@@ -14,7 +14,7 @@ Each apply backs up `~/.config/hypr`, the saved workspace layouts and the GTK bu
 ## What changes
 
 - Every workspace floats by default (Omarchy's own Appearance > Workspace Layout setting), which also shows the Omarchy Dock.
-- Titlebars get traffic lights on the left (close, minimize, zoom), grey when inactive, and a centered proportional title. Double-click a titlebar to zoom.
+- Titlebars get traffic lights on the left (close, minimize, zoom), grey when inactive, and a centered proportional title. The green light, a titlebar double-click and Super+Alt+F zoom the window to fill the space between the top bar and the Dock (not over it); zooming again returns it to its earlier frame.
 - GTK apps and Chromium drop their own window buttons (`button-layout` is `appmenu:`), so the traffic lights are the only controls.
 - Click to focus and natural scrolling.
 - Rounded corners, hairline borders, soft shadows, and frosted blur behind see-through surfaces.
@@ -78,7 +78,10 @@ Delete that file to turn it back on. After a Hyprland update the version check s
 | Super+Tab / Shift+Tab | Application switcher: hold Super, press Tab to step, release to switch (Escape cancels, arrows also step) |
 | Super+\` | Next window of the same application |
 | Super+M | Minimize to the Dock |
-| Super+Ctrl+F / Super+Alt+F | Full screen / zoom |
+| Super+H / Super+Alt+H | Hide the application (all its windows) / hide the other applications on this Space; Command+Tab to the app brings all its hidden windows back |
+| Super+Shift+3 / 4 / 5 | Screenshot of the screen / of a region or clicked window / capture menu (recording, text, QR). Add Ctrl to copy without saving |
+| Ctrl+Shift+1…0 | Move the window to Space N (Omarchy had this on Super+Shift+N) |
+| Super+Ctrl+F / Super+Alt+F | Full screen / zoom above the Dock |
 | Super+Ctrl+Left / Right | Previous / next Space (no wrap-around) |
 | F3 / Super+F3 | Mission Control / Show Desktop |
 | Super+Space | Omarchy launcher |
@@ -100,5 +103,7 @@ Drive it without a keyboard: `omarchy-shell everest.app-switcher next|previous|c
 - Holding Super and releasing it to switch has not been exercised with a physical keyboard here; IPC next/previous/commit/cancel, minimized restore and grouping were tested live.
 - Swipes were verified through Hyprland's gesture manager with the probe (three and four fingers, both directions, repeatedly, and right after config reloads) but not on the physical trackpad. Pinch gestures cannot be injected by the probe; their actions were tested directly.
 - Mission Control was loaded into the live session, opened and closed repeatedly (window geometry unchanged afterwards), but selecting a window by click and the swipe were not exercised with physical input.
-- A zoomed window covers the Dock instead of stopping above it.
+- The Dock's height for zoom is a measured constant (`DOCK_BAND = 54` in `everest.lua`) for the Dock's default icon size; change it if the Dock is resized. An auto-hiding Dock is read from `shell.json` and gets the full height.
+- Clicking a hidden app in the Dock brings back one window per click (the first-party Dock restores like minimize); Command+Tab restores all of them.
+- Hide Others stays on the current Space, because the Dock restores windows to the Space in front of you.
 - Theme is still the active Omarchy theme (tokyo-night), not Everest.

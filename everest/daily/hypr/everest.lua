@@ -434,3 +434,202 @@ o.bind("SUPER + ALT + O", "Pop window out (float & pin)", "omarchy-hyprland-wind
 o.bind("SUPER + CTRL + ALT + S", "Toggle scratchpad", hl.dsp.workspace.toggle_special("scratchpad"))
 o.bind("SUPER + ALT + grave", "Toggle Quake console", hl.dsp.workspace.toggle_special("qconsole"))
 o.bind("SUPER + ALT + comma", "Dismiss, invoke, or focus last notification", { ipc = "notifications.act" })
+
+------------------------------------------------------------------------------
+-- Zoom (green light, titlebar double-click, Super+Alt+F)
+------------------------------------------------------------------------------
+-- Hyprland's maximized mode fills the whole reserved area and covers the Dock.
+-- Zoom here is a frame change instead: the window fills the space between the
+-- top bar and the Dock, and the frame it came from rides on a tag
+-- (everest-unzoom-X_Y_W_H) so a second zoom puts it back. Moving or resizing a
+-- zoomed window makes the next zoom start over from the new frame, as on a Mac.
+local UNZOOM = "everest-unzoom-"
+-- Height of the visible Dock above the bottom edge in logical pixels: its
+-- 36 px icons in 6 px insets plus the 3 px gap, measured on this panel.
+local DOCK_BAND = 54
+
+local function dock_autohides()
+  local file = io.open(home .. "/.config/omarchy/shell.json", "r")
+  if not file then
+    return false
+  end
+  local text = file:read("*a")
+  file:close()
+  local dock = text:match('"dock"%s*:%s*(%b{})')
+  return dock ~= nil and dock:find('"autohide"%s*:%s*true') ~= nil
+end
+local dock_hidden = dock_autohides()
+
+local function normalize(address)
+  return (tostring(address or ""):gsub("^address:", ""):gsub("^0x", ""):lower())
+end
+
+local function window_by_address(address)
+  local wanted = normalize(address)
+  for _, window in ipairs(hl.get_windows()) do
+    if normalize(window.address) == wanted then
+      return window
+    end
+  end
+  return nil
+end
+
+local function unzoom_tag(window)
+  for _, tag in ipairs(window.tags or {}) do
+    local clean = tag:gsub("%*$", "")
+    if clean:sub(1, #UNZOOM) == UNZOOM then
+      return clean
+    end
+  end
+  return nil
+end
+
+local function zoom_frame(window)
+  local monitor = window.monitor
+  local scale = monitor.scale > 0 and monitor.scale or 1
+  local width, height = monitor.width / scale, monitor.height / scale
+  local r = monitor.reserved
+  local border = hl.get_config("general.border_size") or 1
+  local floating_space = false
+  for _, tag in ipairs(window.tags or {}) do
+    if tag:gsub("%*$", "") == "omarchy-floating-workspace" then
+      floating_space = true
+    end
+  end
+  local titlebar = floating_space and (hl.get_config("plugin.hyprbars.bar_height") or 0) or 0
+  local bottom = r.bottom + (floating_space and not dock_hidden and DOCK_BAND or 0)
+  local x = monitor.x + r.left + border
+  local y = monitor.y + r.top + titlebar + border
+  -- Round: a 1.6 scale is stored as 1.6000000238, so 2560 / scale is 1599.99998.
+  local function round(value)
+    return math.floor(value + 0.5)
+  end
+  return round(x), round(y),
+    round(width - r.left - r.right - 2 * border),
+    round(height - bottom - r.top - titlebar - 2 * border)
+end
+
+local function set_frame(window, x, y, w, h)
+  hl.dispatch(hl.dsp.window.resize({ x = w, y = h, window = window }))
+  hl.dispatch(hl.dsp.window.move({ x = x, y = y, window = window }))
+end
+
+local function zoom(window)
+  if not window then
+    return
+  end
+  -- Tiled windows and anything already in a fullscreen state keep Hyprland's
+  -- own maximize.
+  if not window.floating or (window.fullscreen or 0) ~= 0 then
+    hl.dispatch(hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle", window = window }))
+    return
+  end
+  local zx, zy, zw, zh = zoom_frame(window)
+  local tag = unzoom_tag(window)
+  local zoomed = math.abs(window.at.x - zx) <= 2 and math.abs(window.at.y - zy) <= 2
+    and math.abs(window.size.x - zw) <= 2 and math.abs(window.size.y - zh) <= 2
+  if tag then
+    hl.dispatch(hl.dsp.window.tag({ tag = "-" .. tag, window = window }))
+  end
+  if tag and zoomed then
+    local x, y, w, h = tag:sub(#UNZOOM + 1):match("^(%-?%d+)_(%-?%d+)_(%d+)_(%d+)$")
+    if x then
+      set_frame(window, tonumber(x), tonumber(y), tonumber(w), tonumber(h))
+    end
+    return
+  end
+  local from = string.format("%s%d_%d_%d_%d", UNZOOM, window.at.x, window.at.y, window.size.x, window.size.y)
+  hl.dispatch(hl.dsp.window.tag({ tag = "+" .. from, window = window }))
+  set_frame(window, zx, zy, zw, zh)
+end
+
+-- The titlebar buttons and double-click run shell commands; they reach the
+-- zoom through this global (see everest-early.lua).
+function _G.everest_zoom(address)
+  zoom(address and window_by_address(address) or hl.get_active_window())
+end
+o.rebind("SUPER + ALT + F", "Zoom", function() zoom(hl.get_active_window()) end)
+if hl.plugin and hl.plugin.hyprbars then
+  hl.config({ plugin = { hyprbars = { on_double_click = "hyprctl eval 'everest_zoom(\"%WINDOW%\")'" } } })
+end
+
+------------------------------------------------------------------------------
+-- Hide (Super+H) and Hide Others (Super+Alt+H)
+------------------------------------------------------------------------------
+-- Hidden windows go where minimized ones do, with the tag the Dock reads to
+-- bring them back, plus everest-hidden so Command+Tab restores every hidden
+-- window of an app at once.
+local HIDDEN = "everest-hidden"
+
+local function hide(window)
+  local workspace = window.workspace
+  if not workspace or workspace.special or workspace.id < 1 then
+    return
+  end
+  for _, tag in ipairs(window.tags or {}) do
+    local clean = tag:gsub("%*$", "")
+    if clean:sub(1, #"omarchy-minimized-from-") == "omarchy-minimized-from-" then
+      hl.dispatch(hl.dsp.window.tag({ tag = "-" .. clean, window = window }))
+    end
+  end
+  hl.dispatch(hl.dsp.window.tag({ tag = "+omarchy-minimized-from-" .. workspace.id, window = window }))
+  hl.dispatch(hl.dsp.window.tag({ tag = "+" .. HIDDEN, window = window }))
+  hl.dispatch(hl.dsp.window.move({ workspace = "special:minimized", follow = false, window = window }))
+end
+
+local function hide_application()
+  local active = hl.get_active_window()
+  if not active or (active.class or "") == "" then
+    return
+  end
+  local workspace = active.workspace
+  for _, window in ipairs(hl.get_windows()) do
+    if window.class == active.class then
+      hide(window)
+    end
+  end
+  -- Focus would otherwise stay on a hidden window.
+  if workspace and not workspace.special then
+    hl.dispatch(hl.dsp.focus({ workspace = tostring(workspace.id) }))
+  end
+end
+
+-- Hide Others keeps to this Space: the Dock brings a minimized window back to
+-- the Space in front of you, which would pile other Spaces' windows here.
+local function hide_others()
+  local active = hl.get_active_window()
+  local workspace = hl.get_active_workspace()
+  if not workspace or workspace.special then
+    return
+  end
+  for _, window in ipairs(hl.get_workspace_windows(tostring(workspace.id))) do
+    if not active or window.class ~= active.class then
+      hide(window)
+    end
+  end
+end
+
+o.rebind("SUPER + H", "Hide application", hide_application)
+o.rebind("SUPER + ALT + H", "Hide other applications", hide_others)
+
+------------------------------------------------------------------------------
+-- Screenshots, as on a Mac
+------------------------------------------------------------------------------
+-- Super+Shift+3 the whole screen, Super+Shift+4 a region or a clicked window,
+-- Super+Shift+5 the capture menu (recording, text, QR). Add Ctrl to copy only.
+-- Omarchy's "move window to workspace N" moves from Super+Shift+N to
+-- Ctrl+Shift+N for every N.
+for slot = 1, 10 do
+  local key = "code:" .. tostring(slot + 9)
+  hl.unbind("SUPER + SHIFT + " .. key)
+  o.bind("CTRL + SHIFT + " .. key, "Move window to Space " .. slot, o.workspaces.move_window(slot))
+end
+o.bind("SUPER + SHIFT + code:12", "Screenshot of the screen", "omarchy-capture-screenshot fullscreen")
+o.bind("SUPER + SHIFT + code:13", "Screenshot of a region or window", "omarchy-capture-screenshot smart")
+o.bind("SUPER + SHIFT + code:14", "Capture menu", { menu = "capture" })
+o.bind("SUPER + CTRL + SHIFT + code:12", "Copy the screen", "omarchy-capture-screenshot fullscreen copy")
+o.bind("SUPER + CTRL + SHIFT + code:13", "Copy a region or window", "omarchy-capture-screenshot smart copy")
+
+_G.everest_actions.zoom = zoom
+_G.everest_actions.hide = hide_application
+_G.everest_actions.hide_others = hide_others
