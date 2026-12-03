@@ -147,6 +147,7 @@
   "download.failed": "Download failed",
   "download.none": "No video found for download",
   "download.open": "Open",
+  "everest.agentLooked": "%1 looked at %2",
   "drive.confirmNewLoginPassword": "Confirm new password",
   "drive.confirmNewPassword": "Confirm new encryption password",
   "drive.currentPassword": "Current encryption password",

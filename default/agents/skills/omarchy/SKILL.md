@@ -31,6 +31,7 @@ matching guide before starting:
 - [`system.md`](system.md) - environment variables, toggles, language, power, network, audio, security, updates
 - [`hooks.md`](hooks.md) - automation hooks that run on system events
 - [`capture.md`](capture.md) - screenshots, screen recordings, OCR and QR capture, and file sharing
+- [`everest.md`](everest.md) - on the Everest macOS-like desktop: seeing and arranging windows, Spaces, the Dock and panels
 
 Making something new has a skill of its own: `omarchy-make-theme`, `omarchy-make-plugin`, `omarchy-make-app`, and `omarchy-make-game`. Reporting a bug or contributing a fix upstream follows `omarchy-contribute`.
 
