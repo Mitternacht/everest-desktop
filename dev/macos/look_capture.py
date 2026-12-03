@@ -256,6 +256,8 @@ def nested(args):
   start = ["start", "--hidden", "--private-bus", "--scale", args.scale, "--mode", args.mode]
   if args.packages:
     start += ["--packages", args.packages]
+  if args.theme:
+    start += ["--theme", args.theme]
   nested_preview(start, run_dir)
   try:
     state = json.loads((run_dir / "state.json").read_text())
@@ -265,11 +267,6 @@ def nested(args):
     env.update(state["env"])
     desktop = Desktop(env, str(run_dir / "prefix/session/bin/hyprctl"), output="HEADLESS-1")
     time.sleep(4)
-    if args.theme:
-      # The theme picks the compositor's glass set too, as it reloads.
-      run(["omarchy-theme-set", args.theme], env={**env, "OMARCHY_THEME_OFFLINE": "1"}, check=True)
-      desktop.hypr("reload")
-      time.sleep(4)
     if args.wallpaper:
       desktop.shell("background", "setInstant", str(Path(args.wallpaper).resolve()))
       time.sleep(2)
@@ -356,7 +353,7 @@ def main():
   nesting.add_argument("--packages")
   nesting.add_argument("--mode", default="1920x1080@60")
   nesting.add_argument("--scale", default="1")
-  nesting.add_argument("--theme", help="switch the preview to this theme first, e.g. everest")
+  nesting.add_argument("--theme", help="start the preview with this theme, e.g. everest")
   nesting.add_argument("--wallpaper", help="show this wallpaper instead of the theme's")
   nesting.add_argument("--only", action="append", choices=NESTED_SURFACES, help="capture only these surfaces")
   nesting.set_defaults(handler=nested)

@@ -7,6 +7,7 @@ and GSettings store, so nothing touches the daily desktop's configuration.
   dev/macos/nested-preview start [--hidden]   start it (in a window, or on a hidden output)
       [--mode WxH@HZ] [--scale N]             size of the hidden output (default 1920x1080@60 at 1x)
       [--private-bus]                         give it a session bus of its own, so its notifications stay inside
+      [--theme NAME]                          start with another theme, selected without touching the host
   dev/macos/nested-preview shot FILE.png      screenshot the nested desktop
   dev/macos/nested-preview run COMMAND...     run a command inside it (hyprctl, omarchy-shell, apps)
   dev/macos/nested-preview open COMMAND...    launch an application in it, on a private D-Bus session
@@ -242,6 +243,14 @@ def start(args):
   hyprctl.write_text(stage.native_wrapper(prefix, "usr/bin/hyprctl", guard=False))
   hyprctl.chmod(0o755)
 
+  if args.theme:
+    # Headless: only the private home changes. A live switch would also run the
+    # hooks that reach the machine (boot splash colours, keyboard lighting).
+    choosing = {**os.environ, **environment, "OMARCHY_THEME_HEADLESS": "1"}
+    for name in ("HYPRLAND_INSTANCE_SIGNATURE", "DISPLAY", "DBUS_SESSION_BUS_ADDRESS"):
+      choosing.pop(name, None)
+    subprocess.run([str(FORK / "bin/omarchy-theme-set"), args.theme], env=choosing, capture_output=True, check=True)
+
   launcher = runtime / "run-hyprland"
   exports = "".join(f"export {name}={shlex.quote(value)}\n" for name, value in environment.items())
   launcher.write_text(
@@ -428,6 +437,7 @@ def main():
   starting.add_argument("--hidden", action="store_true", help="render on a hidden 1920x1080 output instead of a window")
   starting.add_argument("--mode", default="1920x1080@60", help="hidden output mode")
   starting.add_argument("--scale", default="1", help="hidden output scale")
+  starting.add_argument("--theme", help="start with this theme instead of everest-dark")
   starting.add_argument("--private-bus", action="store_true", help="run on a session bus of its own")
   starting.add_argument("--packages", default=str(FORK.parent / "native/packages"), help="dev/macos/build-native output directory")
   starting.set_defaults(handler=start)
