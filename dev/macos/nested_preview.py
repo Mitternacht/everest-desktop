@@ -143,6 +143,13 @@ def prepare(run, packages_dir):
     stub.chmod(0o755)
   (stubs / "uwsm-app").write_text(UWSM_APP)
   (stubs / "uwsm-app").chmod(0o755)
+  # The session bus is the host's, whose gvfs would empty the daily trash.
+  gio = stubs / "gio"
+  gio.write_text('#!/bin/bash\n# Emptying the trash reaches only the nested home.\n'
+                 'if [[ $1 == "trash" && " $* " == *" --empty "* ]]; then\n'
+                 '  exec find "${XDG_DATA_HOME:?}/Trash/files" "${XDG_DATA_HOME:?}/Trash/info" -mindepth 1 -delete\n'
+                 'else\n  exec /usr/bin/gio "$@"\nfi\n')
+  gio.chmod(0o755)
   return prefix, home, stubs
 
 

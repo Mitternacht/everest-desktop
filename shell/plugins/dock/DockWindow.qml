@@ -81,7 +81,7 @@ PanelWindow {
   readonly property bool autohide: !!dock && (dock.visibility === "hidden" || fullscreenMode === 1 || (dock.visibility === "first-app" && occupied))
   property bool revealed: false
   readonly property bool menuOpen: menuItem !== null || settingsMenu
-  readonly property bool tucked: autohide && !(revealed || menuOpen || dragging || movingDock || holdOpen || insertIndex >= 0)
+  readonly property bool tucked: autohide && !(revealed || menuOpen || extras.busy || dragging || movingDock || holdOpen || insertIndex >= 0)
   readonly property bool contentShown: shown && !tucked
 
   readonly property int gap: glass ? Math.max(0, Number(appearanceConfig.margin ?? Style.space(8))) : Style.spacing.xs
@@ -90,11 +90,16 @@ PanelWindow {
   // straight to the edge of the dock.
   readonly property int slotSize: Math.max(iconSize, Math.round(Number(appearanceConfig.slotSize) || iconSize + Style.spacing.md * 2))
   readonly property int iconInset: Math.round((slotSize - iconSize) / 2)
+  // How large magnification makes the icon under the pointer.
+  readonly property real magnifiedScale: Math.max(1, Math.min(128, Number(appearanceConfig.magnifiedSize) || iconSize * 1.6) / iconSize)
   // An app that is starting pulses down to this.
   readonly property real pulseOpacity: 0.7
-  // Room inward of the dock for its menus: the tallest, the apps button's,
-  // has five rows.
-  readonly property int popupRoom: Style.spacing.popupRowHeight * 5 + Style.spacing.sm * 2 + Style.normalBorderWidth * 2 + gap * 2
+  // Room inward of the dock for its menus, the tallest of which, the Dock's
+  // settings, has five rows, and for icons magnification raises out of it.
+  readonly property int popupRoom: Style.spacing.popupRowHeight * 5 + Style.spacing.sm * 2 + Style.normalBorderWidth * 2 + gap * 2 + dockMagnifier.room
+  property alias magnifier: dockMagnifier
+  // The app slots' places among the Dock's slots, after the apps button.
+  readonly property int appBase: showApps ? 1 : 0
   // A submenu opens beside the menu, which a vertical dock needs the width for.
   // It is as wide as the widest choice any of the submenus holds, so none is
   // clipped by the window, and the window does not resize as one opens.
@@ -165,7 +170,7 @@ PanelWindow {
   function trackMove(point) {
     if (!window.dock) return
     window.dock.moveScreen = window.screen
-    window.dock.moveLength = window.vertical ? body.height : body.width
+    window.dock.moveLength = window.restLength
     window.dock.moveThickness = window.slotSize
     window.dock.moveEdge = DockModel.nearestEdge(point.x, point.y, window.screen.width, window.screen.height, window.barEdge)
   }
@@ -191,6 +196,17 @@ PanelWindow {
     return Qt.point(x, y)
   }
 
+  // The dock's length at rest. body is as long as magnification has made it,
+  // which changes with every move of the pointer, so whatever tells of the
+  // dock's geometry goes by this and restX and restY.
+  readonly property real restLength: {
+    var length = window.surfaceInset * 2
+    for (var i = 0; i < dockMagnifier.slots.length; i++) length += dockMagnifier.slots[i]
+    return length
+  }
+  readonly property real restX: window.vertical ? body.x : Math.round((window.width - restLength) / 2)
+  readonly property real restY: window.vertical ? Math.round((window.height - restLength) / 2) : body.y
+
   // The macOS desktop flies a minimized window into its app's icon and keeps
   // tiled windows clear of a dock that stays out (default/hypr/
   // macos-windows.lua). It is told where the icons rest, out of their tuck,
@@ -215,12 +231,15 @@ PanelWindow {
 
   function layoutLiteral() {
     var at = window.origin()
+    // At rest, not as magnified: body grows with the pointer, and a report
+    // per pointer move would flood the compositor.
+    var thickness = window.slotSize + window.surfaceInset * 2
     var restX = window.position === "left" ? window.gap
-      : window.position === "right" ? window.width - body.width - window.gap
-      : Math.round((window.width - body.width) / 2)
+      : window.position === "right" ? window.width - thickness - window.gap
+      : Math.round((window.width - window.restLength) / 2)
     var restY = window.position === "top" ? window.gap
-      : window.position === "bottom" ? window.height - body.height - window.gap
-      : Math.round((window.height - body.height) / 2)
+      : window.position === "bottom" ? window.height - thickness - window.gap
+      : Math.round((window.height - window.restLength) / 2)
     var x0 = screen.x + at.x + restX + window.surfaceInset + window.iconInset
     var y0 = screen.y + at.y + restY + window.surfaceInset + window.iconInset
     var icons = []
@@ -246,11 +265,11 @@ PanelWindow {
   // dock or close to it on the inward side.
   function moveExternalDrag(screenX, screenY) {
     var at = window.origin()
-    var point = Qt.point(screenX - at.x - body.x, screenY - at.y - body.y)
+    var point = Qt.point(screenX - at.x - window.restX, screenY - at.y - window.restY)
     var reach = window.slotSize
     var along = window.vertical ? point.y : point.x
     var across = window.vertical ? point.x : point.y
-    var length = window.vertical ? body.height : body.width
+    var length = window.restLength
     var depth = window.vertical ? body.width : body.height
     var near = along >= -window.slotSize && along <= length + window.slotSize && across >= -reach && across <= depth + reach
     if (window.shown && window.autohide && near) window.revealed = true
@@ -277,6 +296,21 @@ PanelWindow {
     var count = window.dock ? window.dock.itemModel.count : 0
     return Math.max(0, Math.min(count, Math.round((along - first) / window.slotSize)))
   }
+  // Where a slot is on the screen, as deep as the Dock and whatever stands
+  // out of it, for what opens beside it.
+  function screenRect(slot) {
+    var at = window.origin()
+    var center = slot.mapToItem(window.contentItem, slot.width / 2, slot.height / 2)
+    var out = dockMagnifier.overflow
+    if (window.vertical)
+      return Qt.rect(at.x + body.x - (window.position === "right" ? out : 0), at.y + center.y - slot.height / 2, body.width + out, slot.height)
+    return Qt.rect(at.x + center.x - slot.width / 2, at.y + body.y - (window.position === "bottom" ? out : 0), slot.width, body.height + out)
+  }
+
+  function resumeAutohide() {
+    if (window.autohide) hideTimer.restart()
+  }
+
   property var menuItem: null
   property Item menuSlot: null
   // The apps button's menu: where the dock sits, the layout, and when the dock
@@ -354,8 +388,8 @@ PanelWindow {
   function popupX(slot, popup) {
     if (!slot) return 0
     var center = slot.mapToItem(window.contentItem, slot.width / 2, 0).x
-    if (window.position === "left") return body.x + body.width + window.gap
-    if (window.position === "right") return body.x - window.gap - popup.width
+    if (window.position === "left") return body.x + body.width + dockMagnifier.overflow + window.gap
+    if (window.position === "right") return body.x - dockMagnifier.overflow - window.gap - popup.width
     return Math.max(window.gap, Math.min(window.width - popup.width - window.gap, center - popup.width / 2))
   }
 
@@ -383,8 +417,8 @@ PanelWindow {
   function popupY(slot, popup) {
     if (!slot) return 0
     var center = slot.mapToItem(window.contentItem, 0, slot.height / 2).y
-    if (window.position === "top") return body.y + body.height + window.gap
-    if (window.position === "bottom") return body.y - window.gap - popup.height
+    if (window.position === "top") return body.y + body.height + dockMagnifier.overflow + window.gap
+    if (window.position === "bottom") return body.y - dockMagnifier.overflow - window.gap - popup.height
     return Math.max(window.gap, Math.min(window.height - popup.height - window.gap, center - popup.height / 2))
   }
 
@@ -410,6 +444,7 @@ PanelWindow {
   mask: Region {
     item: window.contentShown ? body : null
 
+    Region { item: window.contentShown && dockMagnifier.overflow > 0 ? magnifiedZone : null }
     Region { item: window.shown && window.autohide ? edgeTrigger : null }
     Region { item: menu.visible ? menu : null }
     Region { item: submenu.visible ? submenu : null }
@@ -422,7 +457,7 @@ PanelWindow {
     // Long enough to cross a gap between the edge and the icons, no longer.
     interval: 150
     onTriggered: {
-      if (!bodyHover.hovered && !edgeHover.hovered && !window.menuOpen && !window.dragging && !window.movingDock && !window.holdOpen) window.revealed = false
+      if (!bodyHover.hovered && !edgeHover.hovered && !window.menuOpen && !extras.busy && !window.dragging && !window.movingDock && !window.holdOpen) window.revealed = false
     }
   }
 
@@ -458,6 +493,15 @@ PanelWindow {
     width: window.vertical ? depth : length
     height: window.vertical ? length : depth
 
+    // A file dragged to the edge brings a hidden Dock out, to be dropped on
+    // the Trash.
+    DropArea {
+      anchors.fill: parent
+      enabled: extras.showTrash && window.autohide
+      onEntered: window.revealed = true
+      onExited: hideTimer.restart()
+    }
+
     HoverHandler {
       id: edgeHover
       onHoveredChanged: {
@@ -465,6 +509,41 @@ PanelWindow {
         else hideTimer.restart()
       }
     }
+  }
+
+  DockMagnifier {
+    id: dockMagnifier
+
+    active: !!window.dock && window.dock.magnification
+    hovered: magnifyHover.hovered && window.contentShown
+    held: window.menuOpen || extras.open
+    flat: window.dragging || window.movingDock || window.insertIndex >= 0 || extras.dragOver
+    iconSize: window.iconSize
+    slotSize: window.slotSize
+    headroom: window.iconInset + window.surfaceInset
+    maxScale: window.magnifiedScale
+    slots: {
+      var out = []
+      var count = window.appBase + appRepeater.count
+      for (var i = 0; i < count; i++) out.push(window.slotSize)
+      return out.concat(extras.restSlots)
+    }
+    grows: {
+      var out = []
+      var count = window.appBase + appRepeater.count
+      for (var i = 0; i < count; i++) out.push(true)
+      return out.concat(extras.restGrows)
+    }
+  }
+
+  // The room above the Dock that raised icons stand in.
+  Item {
+    id: magnifiedZone
+
+    x: window.position === "left" ? body.x + body.width : window.position === "right" ? body.x - width : body.x
+    y: window.position === "top" ? body.y + body.height : window.position === "bottom" ? body.y - height : body.y
+    width: window.vertical ? dockMagnifier.overflow : body.width
+    height: window.vertical ? body.height : dockMagnifier.overflow
   }
 
   HyprlandFocusGrab {
@@ -598,10 +677,10 @@ PanelWindow {
 
     x: window.position === "left" ? window.gap - tuck
       : window.position === "right" ? window.width - width - window.gap + tuck
-      : Math.round((window.width - width) / 2)
+      : Math.round((window.width - width) / 2 + dockMagnifier.shift)
     y: window.position === "top" ? window.gap - tuck
       : window.position === "bottom" ? window.height - height - window.gap + tuck
-      : Math.round((window.height - height) / 2)
+      : Math.round((window.height - height) / 2 + dockMagnifier.shift)
 
     // The translucent tint lets the compositor's layer blur supply the
     // background material. The highlight is shell chrome, not refraction.
@@ -629,6 +708,21 @@ PanelWindow {
       Loader { anchors.fill: parent; active: window.opticalMaterial; sourceComponent: GlassRim { radius: window.surfaceRadius } }
     }
 
+    // Follows the pointer for magnification, over raised icons too, which
+    // stand out of the Dock.
+    HoverHandler {
+      id: magnifyHover
+      enabled: dockMagnifier.active
+      margin: dockMagnifier.overflow
+      onPointChanged: {
+        if (!hovered) return
+        // Reckoned against the Dock at rest, so the answer does not feed
+        // back into where the pointer seems to be.
+        var at = point.scenePosition
+        dockMagnifier.track((window.vertical ? at.y - window.restY : at.x - window.restX) - window.surfaceInset)
+      }
+    }
+
     HoverHandler {
       id: bodyHover
       onHoveredChanged: if (!hovered && window.autohide) hideTimer.restart()
@@ -643,7 +737,7 @@ PanelWindow {
     Grid {
       id: slots
       anchors.centerIn: parent
-      columns: window.vertical ? 1 : Math.max(1, appRepeater.count + (window.showApps ? 1 : 0))
+      columns: window.vertical ? 1 : Math.max(1, appRepeater.count + (window.showApps ? 1 : 0) + (extras.visible ? 1 : 0))
 
       AppsSlot { visible: window.showApps }
 
@@ -652,6 +746,12 @@ PanelWindow {
         model: window.dock ? window.dock.itemModel : null
 
         delegate: AppSlot {}
+      }
+
+      DockExtras {
+        id: extras
+        dockWindow: window
+        firstIndex: window.appBase + appRepeater.count
       }
     }
   }
@@ -665,13 +765,23 @@ PanelWindow {
     property bool pressed: mouse.pressed
     property string label: ""
     property alias mouse: mouse
+    // The slot's place among the Dock's slots, and how magnification has
+    // raised it: its icon's scale, and the length that takes.
+    property int magIndex: 0
+    readonly property real magScale: dockMagnifier.scaleAt(magIndex)
+    readonly property real extra: dockMagnifier.extraAt(magIndex)
 
-    width: window.slotSize
-    height: window.slotSize
+    width: window.vertical ? window.slotSize : window.slotSize + extra
+    height: window.vertical ? window.slotSize + extra : window.slotSize
 
     MouseArea {
       id: mouse
       anchors.fill: parent
+      // Over the part of a magnified icon that stands out of the Dock too.
+      anchors.topMargin: window.position === "bottom" ? -slot.extra : 0
+      anchors.bottomMargin: window.position === "top" ? -slot.extra : 0
+      anchors.leftMargin: window.position === "right" ? -slot.extra : 0
+      anchors.rightMargin: window.position === "left" ? -slot.extra : 0
       hoverEnabled: true
       cursorShape: Qt.PointingHandCursor
       acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
@@ -699,6 +809,8 @@ PanelWindow {
 
   component AppsSlot: Slot {
     id: appsSlot
+
+    magIndex: 0
 
     label: Commons.I18n.t("dock.searchApps")
     property real displayedShift: window.insertIndex >= 0 ? -window.slotSize / 2 : 0
@@ -778,14 +890,17 @@ PanelWindow {
     // rather than taken from a font, so its edges stay crisp on the
     // transparent dock and it fills its slot like the app icons beside it.
     Item {
-      x: window.iconInset
-      y: window.iconInset
+      x: Math.round((appsSlot.width - width) / 2)
+      y: Math.round((appsSlot.height - height) / 2)
       width: window.iconSize
       height: window.iconSize
-      scale: appsSlot.hovered ? 1.15 : 1
+      // The hover pop eases; magnification, which takes its place, follows
+      // the pointer as it is.
+      property real pop: appsSlot.hovered && !dockMagnifier.active ? 1.15 : 1
+      scale: pop * appsSlot.magScale
       transformOrigin: window.popOrigin
 
-      Behavior on scale { NumberAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic } }
+      Behavior on pop { NumberAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic } }
 
       Grid {
         // Snapped to device pixels, so a scaled display can use its half steps.
@@ -818,6 +933,7 @@ PanelWindow {
 
     required property int index
     required property string key
+    magIndex: window.appBase + index
     readonly property var modelData: window.dock ? window.dock.itemFor(key) : null
     readonly property bool launching: !!window.dock && window.dock.isLaunching(key)
     readonly property bool lifted: window.dragIndex === index
@@ -859,8 +975,10 @@ PanelWindow {
     // The slot, and the pointer handling in it, stays where it is; only the
     // icon moves. Reading the pointer through a slot that moves with it would
     // feed each move back into the next.
+    // Taken in the window: magnification moves the Dock itself as a drag
+    // begins and flattens it.
     function bodyPoint(event) {
-      return appSlot.mapToItem(body, event.x, event.y)
+      return appSlot.mapToItem(window.contentItem, event.x, event.y)
     }
 
     mouse.onPressed: function(event) {
@@ -917,8 +1035,8 @@ PanelWindow {
 
     // Apps are drawn in full, running or not, and one that is starting pulses.
     AppIcon {
-      x: window.iconInset
-      y: window.iconInset
+      x: Math.round((appSlot.width - width) / 2)
+      y: Math.round((appSlot.height - height) / 2)
       width: window.iconSize
       height: window.iconSize
       source: window.dock && appSlot.modelData ? window.dock.iconFor(appSlot.modelData) : ""
@@ -927,10 +1045,16 @@ PanelWindow {
         x: window.vertical ? 0 : appSlot.displayedShift
         y: window.vertical ? appSlot.displayedShift : 0
       }
-      scale: appSlot.lifted || appSlot.hovered ? 1.15 : 1
+      property real pop: appSlot.lifted || (appSlot.hovered && !dockMagnifier.active) ? 1.15 : 1
+      scale: pop * appSlot.magScale
       transformOrigin: window.popOrigin
 
-      Behavior on scale { NumberAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic } }
+      Behavior on pop { NumberAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic } }
+
+      DockBadge {
+        count: window.dock ? window.dock.badgeCount(appSlot.key) : 0
+        iconSize: window.iconSize
+      }
     }
 
     Rectangle {
@@ -1088,6 +1212,17 @@ PanelWindow {
         text: Commons.I18n.t("dock.showAllWindows")
         onTriggered: {
           window.dock.showAllWindows(menu.item)
+          window.closeMenu()
+        }
+      }
+
+      PopupMenuRow {
+        visible: window.settingsMenu
+        text: Commons.I18n.t("dock.magnification")
+        checked: !!window.dock && window.dock.magnification
+        onHoveredChanged: if (hovered) window.openSubmenu = ""
+        onTriggered: {
+          Util.execDetached("omarchy-dock magnification " + (window.dock.magnification ? "off" : "on"))
           window.closeMenu()
         }
       }

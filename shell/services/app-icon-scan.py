@@ -8,6 +8,11 @@ import re
 import subprocess
 
 
+FILE_TYPES = ("-name", "text-x-generic.*", "-o", "-name", "text-x-script.*", "-o", "-name", "application-pdf.*",
+              "-o", "-name", "application-zip.*", "-o", "-name", "package-x-generic.*", "-o", "-name", "image-x-generic.*",
+              "-o", "-name", "video-x-generic.*", "-o", "-name", "audio-x-generic.*")
+
+
 def configured_theme(config):
   override = os.environ.get("QS_ICON_THEME", "").strip()
   if override:
@@ -31,7 +36,10 @@ def scan(directory, pixmaps=False):
   else:
     # GNU find detects directory-link cycles; following shared app directories
     # is required by themes that split light/dark symbolic palettes.
-    args += ["-follow", "-type", "f", "(", "-path", "*/apps/*", "-o", "-path", "*/devices/*", ")"]
+    # With them, the folder and file type icons the Dock draws.
+    args += ["-follow", "-type", "f", "(", "-path", "*/apps/*", "-o", "-path", "*/devices/*",
+             "-o", "(", "-path", "*/places/*", "-name", "folder*", ")",
+             "-o", "(", "-path", "*/mimetypes/*", "(", *FILE_TYPES, ")", ")", ")"]
   args += ["(", "-name", "*.svg", "-o", "-name", "*.png", ")"]
   result = subprocess.run(args, capture_output=True, text=True)
   return result.stdout.splitlines()

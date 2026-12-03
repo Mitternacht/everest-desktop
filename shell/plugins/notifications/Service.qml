@@ -701,6 +701,8 @@ Item {
     // repeats, and the copy it supersedes is closed at its sender.
     var key = known || keyForDuplicate(row, notification) || nextKey()
     row.key = key
+    // New words on a card have not been read, whatever came before them.
+    forgetSeen(key)
     // An unnamed sender's toast is grouped by its own key, known only now.
     row.groupKey = Markup.regroup(row)
 
@@ -1342,7 +1344,36 @@ Item {
   // Persisted rows: on screen oldest first, history newest first.
   property var liveEntries: []
   property var historyEntries: []
+  // Keys of cards on screen whose app the user has been to since.
+  property var seenLive: ({})
+  // What waits to be read, for the Dock's badges.
+  readonly property var unread: Store.unread(liveEntries, historyEntries, seenLive)
+
+  function markSeen(keys) {
+    var wanted = Object.create(null)
+    var live = Object.assign({}, seenLive), marked = false
+    for (var i = 0; i < (keys || []).length; i++) {
+      var key = String(keys[i])
+      wanted[key] = true
+      if (!live[key] && Store.liveEntry(liveEntries, key)) {
+        live[key] = true
+        marked = true
+      }
+    }
+    if (marked) seenLive = live
+    var history = Store.markSeen(historyEntries, wanted)
+    if (history === historyEntries) return
+    historyEntries = history
+    saveSoon("history")
+  }
   property var unsaved: ({})
+
+  function forgetSeen(key) {
+    if (!seenLive[key]) return
+    var rest = Object.assign({}, seenLive)
+    delete rest[key]
+    seenLive = rest
+  }
 
   function storePut(row) {
     // The transient hint asks to by-pass persistence: such a card is not
@@ -1362,11 +1393,13 @@ Item {
   function storeClose(key, reason) {
     var entry = Store.liveEntry(liveEntries, key)
     if (!entry) return
-    storeDrop(key)
+    // Recorded first: dropping the row also forgets whether it was seen.
     if (reason !== "cleared") storeRecord(entry, reason)
+    storeDrop(key)
   }
 
   function storeDrop(key) {
+    forgetSeen(key)
     if (!Store.liveEntry(liveEntries, key)) return
     liveEntries = Store.dropLive(liveEntries, key)
     saveSoon("live")
@@ -1375,7 +1408,11 @@ Item {
   // Straight to history: a row that closed, or one quiet kept off the screen.
   function storeRecord(row, reason) {
     var now = Date.now() / 1000
-    historyEntries = Store.addHistory(historyEntries, Store.closedEntry(row, reason, now), now)
+    var closed = Store.closedEntry(row, reason, now)
+    // A card whose app was visited while it was up has been seen.
+    if (seenLive[closed.key]) closed.closed_reason = "seen"
+    forgetSeen(closed.key)
+    historyEntries = Store.addHistory(historyEntries, closed, now)
     saveSoon("history")
   }
 
