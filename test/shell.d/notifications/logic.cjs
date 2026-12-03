@@ -422,7 +422,7 @@ function newCapacityScope() {
     arriving: '', jumping: false, travel: 24, arriveDuration: 250, leaveDuration: 200, placements: {},
     notificationWidth: 380,
     held: [], doNotDisturb: false,
-    liveEntries: [], historyEntries: [], unsaved: {}, liveLoaded: false,
+    liveEntries: [], historyEntries: [], seenLive: {}, unsaved: {}, liveLoaded: false,
     saveTimer: { running: false, start() {} },
     deckDisplayName: '',
     hyprRevision: 0,
@@ -1229,6 +1229,23 @@ const eq = (actual, expected, message) => assert.deepEqual(plain(actual), plain(
   eq(s.historyEntries.map(e => e.summary + ':' + e.closed_reason), ['Silenced:silenced', 'Shown:expired'])
   assert.equal(s.liveEntries.length, 0)
   assert.ok(s.unsaved.live && s.unsaved.history)
+}
+
+{ // The Dock counts what has not been read: cards on screen and history that
+  // timed out or was silenced, until the app has been visited.
+  const s = newCapacityScope()
+  runIn(s, 'markSeen')
+  s.admit(s.fakeNotification(1, 'Timed out'))
+  s.finishClose(s.keyForOriginal(1), 'expired')
+  s.admit(s.fakeNotification(2, 'Dismissed'))
+  s.finishClose(s.keyForOriginal(2), 'dismissed')
+  s.admit(s.fakeNotification(3, 'On screen'))
+  const unread = () => Store.unread(s.liveEntries, s.historyEntries, s.seenLive)
+  assert.equal(unread().length, 2)
+  s.markSeen(unread().map(e => e.key))
+  assert.equal(unread().length, 0)
+  s.finishClose(s.keyForOriginal(3), 'expired')
+  assert.equal(unread().length, 0, 'a card seen while up stays read once it times out')
 }
 
 { // A transient card is shown but never stored, so the next login does not

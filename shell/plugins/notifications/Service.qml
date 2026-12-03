@@ -1342,6 +1342,28 @@ Item {
   // Persisted rows: on screen oldest first, history newest first.
   property var liveEntries: []
   property var historyEntries: []
+  // Keys of cards on screen whose app the user has been to since.
+  property var seenLive: ({})
+  // What waits to be read, for the Dock's badges.
+  readonly property var unread: Store.unread(liveEntries, historyEntries, seenLive)
+
+  function markSeen(keys) {
+    var wanted = Object.create(null)
+    var live = Object.assign({}, seenLive), marked = false
+    for (var i = 0; i < (keys || []).length; i++) {
+      var key = String(keys[i])
+      wanted[key] = true
+      if (!live[key] && Store.liveEntry(liveEntries, key)) {
+        live[key] = true
+        marked = true
+      }
+    }
+    if (marked) seenLive = live
+    var history = Store.markSeen(historyEntries, wanted)
+    if (history === historyEntries) return
+    historyEntries = history
+    saveSoon("history")
+  }
   property var unsaved: ({})
 
   function storePut(row) {
@@ -1375,7 +1397,10 @@ Item {
   // Straight to history: a row that closed, or one quiet kept off the screen.
   function storeRecord(row, reason) {
     var now = Date.now() / 1000
-    historyEntries = Store.addHistory(historyEntries, Store.closedEntry(row, reason, now), now)
+    var closed = Store.closedEntry(row, reason, now)
+    // A card whose app was visited while it was up has been seen.
+    if (seenLive[closed.key]) closed.closed_reason = "seen"
+    historyEntries = Store.addHistory(historyEntries, closed, now)
     saveSoon("history")
   }
 

@@ -52,6 +52,8 @@ function snapshot(n, key, urgencyEnum) {
     // Else the desktop-entry hint, which names the app's .desktop file and so,
     // usually, its icon. normalise() drops it when it is a path (Chrome's).
     appIcon: Security.bounded(n.appIcon || named || n.desktopEntry, 256),
+    // The sender's .desktop file, which is how the Dock finds its icon.
+    desktopEntry: Security.bounded(n.desktopEntry, 256),
     summary: id.summary,
     body: id.body,
     // What the sender sent, so a replay keeps the source anchor.
@@ -68,7 +70,7 @@ function snapshot(n, key, urgencyEnum) {
 }
 
 // The fields an in-place update (replaces_id) must write through to the row.
-var ROLES = ["originalId", "senderPid", "execArgv", "execActions", "glyph", "transient", "sticky", "app", "appIcon", "summary", "body", "rawBody", "bodyRich",
+var ROLES = ["originalId", "senderPid", "execArgv", "execActions", "glyph", "transient", "sticky", "app", "appIcon", "desktopEntry", "summary", "body", "rawBody", "bodyRich",
              "bodyLine", "source", "groupKey", "image", "urgency",
              "expireTimeout", "duration", "ts",
              "code", "codes", "link"]
@@ -106,7 +108,7 @@ var RESTORE_GRACE = 20000
 // from the first row it sees and silently drops keys that row lacked, so every
 // row goes through normalise() and carries every field.
 var SHAPE = {
-  key: "", originalId: 0, senderPid: 0, execArgv: "", execActions: "", glyph: "", transient: false, sticky: false, app: "", appIcon: "", summary: "", body: "",
+  key: "", originalId: 0, senderPid: 0, execArgv: "", execActions: "", glyph: "", transient: false, sticky: false, app: "", appIcon: "", desktopEntry: "", summary: "", body: "",
   bodyRich: "", bodyLine: "", rawBody: "", source: "", groupKey: "", image: "",
   code: "", codes: "", link: "",
   urgency: 1, expireTimeout: 0, duration: 0, ts: 0,
@@ -125,6 +127,7 @@ function normalise(row) {
   out.summary = out.summary.slice(0, Security.MAX_SUMMARY)
   out.source = out.source.slice(0, Security.MAX_SOURCE)
   out.appIcon = /^[a-zA-Z0-9_.-]{1,256}$/.test(out.appIcon) ? out.appIcon : ""
+  out.desktopEntry = /^[a-zA-Z0-9_.-]{1,256}$/.test(out.desktopEntry) ? out.desktopEntry : ""
   out.link = Security.safeHttpUrl(out.link)
   out.glyph = Security.safeGlyph(out.glyph)
   var argv = Security.parseExecArgv(out.execArgv)
@@ -179,7 +182,7 @@ var HISTORY_ROW_CHARS = 4096
 // What a stored row keeps. Derived text is recomputed on restore; codes,
 // links and images never persist, so a stored row cannot assert a
 // capability.
-var STORED = ["key", "originalId", "senderPid", "execArgv", "execActions", "glyph", "sticky", "app", "appIcon", "summary", "body",
+var STORED = ["key", "originalId", "senderPid", "execArgv", "execActions", "glyph", "sticky", "app", "appIcon", "desktopEntry", "summary", "body",
               "rawBody", "source", "groupKey", "urgency", "expireTimeout", "duration", "ts"]
 
 function storedSize(row) { return JSON.stringify(row).length }
@@ -236,6 +239,40 @@ function addHistory(entries, entry, now) {
     }
   }
   return retain([winner].concat(rest), now)
+}
+
+// A history row closed one of these ways was never answered: it timed out, or
+// quiet kept it off the screen.
+var UNANSWERED = { expired: true, silenced: true, fullscreen: true }
+
+// The notifications still waiting to be read, which the Dock counts on app
+// icons: the cards on screen and the unanswered history, less those seen.
+function unread(live, history, seen) {
+  var out = [], listed = Object.create(null)
+  function add(entry) {
+    if (listed[entry.key] || (seen && seen[entry.key])) return
+    listed[entry.key] = true
+    out.push({ key: entry.key, app: entry.app || "", desktopEntry: entry.desktopEntry || "", appIcon: entry.appIcon || "", source: entry.source || "" })
+  }
+  for (var i = 0; i < (live || []).length; i++) add(live[i])
+  for (var j = 0; j < (history || []).length; j++)
+    if (UNANSWERED[history[j].closed_reason]) add(history[j])
+  return out
+}
+
+// History with the unanswered rows among keys marked seen, or the same array
+// when none were.
+function markSeen(history, keys) {
+  var changed = false
+  var out = history.map(function(entry) {
+    if (!keys[entry.key] || !UNANSWERED[entry.closed_reason]) return entry
+    changed = true
+    var copy = {}
+    for (var k in entry) copy[k] = entry[k]
+    copy.closed_reason = "seen"
+    return copy
+  })
+  return changed ? out : history
 }
 
 // A newer row for the same key replaces the old one in place; the oldest go
