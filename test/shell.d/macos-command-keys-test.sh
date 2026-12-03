@@ -17,6 +17,7 @@ hl = {
   get_workspace_windows = function() return windows end,
   dispatch = function(value) table.insert(events, value) end,
   timer = function(callback) table.insert(timers, callback) end,
+  exec_cmd = function(command) table.insert(events, event("exec", command)) end,
   dsp = {
     send_key_state = function(spec) return event("key", spec) end,
     focus = function(spec) return event("focus", spec) end,
@@ -84,6 +85,8 @@ assert(events[1].spec.window == third, "reverse application cycle did not wrap")
 active = nil
 press("SUPER + Q")
 assert(#events == 0, "quit without an active application closed windows")
+press("SUPER + comma")
+assert(#events == 1 and events[1].kind == "exec" and events[1].spec == "omarchy-shell everest.settings open", "Command+comma on the desktop did not open System Settings")
 LUA
 then
   fail "Command keys reach GUI apps, protect terminal jobs, and target the active application"

@@ -111,7 +111,15 @@ o.rebind("SUPER + Z", "Undo", command("CTRL", "Z"))
 o.rebind("SUPER + SHIFT + Z", "Redo", command("CTRL SHIFT", "Z"))
 o.rebind("SUPER + R", "Reload", command("CTRL", "R"))
 o.rebind("SUPER + L", "Location bar", command("CTRL", "L"))
-o.rebind("SUPER + comma", "Settings", command("CTRL", "comma"))
+-- With no window focused the desktop is the application, and its settings are
+-- System Settings. Terminals do nothing on this chord, as with the others.
+o.rebind("SUPER + comma", "Settings", function()
+  if hl.get_active_window() then
+    command("CTRL", "comma")()
+  else
+    hl.exec_cmd("omarchy-shell everest.settings open")
+  end
+end)
 -- By key position, as Omarchy binds the Quake console: the key above Tab, and
 -- the one left of Z, where ISO layouts such as German put it on a Mac.
 for _, key in ipairs({ "code:49", "code:94" }) do

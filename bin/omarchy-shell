@@ -63,6 +63,11 @@ if [[ $1 == "shell" && ( $2 == "summon" || $2 == "toggle" ) ]] && (( $# == 3 ));
   set -- "$1" "$2" "$3" "{}"
 fi
 
+# System Settings opens at the pane it last showed when none is named.
+if [[ $1 == "everest.settings" && $2 == "open" ]] && (( $# == 2 )); then
+  set -- "$1" "$2" ""
+fi
+
 # The shell answers on its own socket first: socat starts in ~5ms where a qs
 # ipc client takes ~45ms. Fields are split by unit separators and the request
 # ends with a record separator, so an argument holding either goes through qs
