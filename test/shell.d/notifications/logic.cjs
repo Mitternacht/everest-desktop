@@ -406,7 +406,7 @@ const capacityFunctions = ['pinDeckDisplay', 'showsOn', 'fullscreenOn',
   'nextKey', 'rowIndexFor', 'keyForOriginal', 'keyForDuplicate', 'handleNotification', 'watchNotification', 'showRow', 'release', 'closeToast',
   'closeToasts', 'unmarkLeaving', 'finishDeparted', 'newestLive', 'finishLeaving', 'finishClose', 'clearAll', 'dismissNewest', 'releaseHeld', 'restoreRows', 'actionsOf', 'senderActions', 'dismissOne',
   'deedsFor', 'runDeed', 'invokeAction', 'invokeSenderAction', 'actOnNewest', 'act', 'clickable', 'activate', 'openWindows', 'windowForPid', 'focusWindow',
-  'storePut', 'storeClose', 'storeDrop', 'storeRecord', 'saveSoon', 'loadLive']
+  'storePut', 'storeClose', 'storeDrop', 'storeRecord', 'saveSoon', 'loadLive', 'clearFromCenter', 'forgetHistory']
 
 function newCapacityScope() {
   const toasts = { rows: [],
@@ -1345,6 +1345,27 @@ const eq = (actual, expected, message) => assert.deepEqual(plain(actual), plain(
   assert.equal(open.placements.a1.width, 220)
   assert.equal(open.placements.a2.width, 380, 'opening a deck restores each card to its own width')
   assert.equal(open.width, 450)
+}
+
+{ // Cleared from the Notification Center: the card closes at its sender, and
+  // neither it nor a stored entry is left in history for the replay to bring back.
+  const s = newCapacityScope()
+  const onScreen = s.fakeNotification(1, 'Still on screen')
+  const closed = s.fakeNotification(2, 'Already closed')
+  s.admit(onScreen, closed)
+  const liveKey = s.keyForOriginal(1), closedKey = s.keyForOriginal(2)
+  s.finishClose(closedKey, 'expired')
+  assert.deepEqual(Array.from(s.historyEntries, e => e.key), [closedKey])
+  s.clearFromCenter([liveKey, closedKey])
+  s.drainCallLater()
+  assert.equal(s.toasts.count, 0)
+  assert.equal(onScreen.dismissals, 1, 'the sender hears its notification was dismissed')
+  assert.equal(s.historyEntries.length, 0, 'nothing cleared is left in history')
+  assert.equal(s.liveEntries.length, 0, 'nor in the saved deck')
+  const dismissed = s.fakeNotification(3, 'Dismissed from its toast')
+  s.admit(dismissed)
+  s.finishClose(s.keyForOriginal(3), 'dismissed')
+  assert.equal(s.historyEntries.length, 1, 'a card closed any other way still moves to history')
 }
 
 console.log('notification logic: passed')

@@ -59,6 +59,80 @@ Item {
   // Persisted: nothing on screen says the desktop is quiet, so a reload must not lift it.
   function saveQuiet() { saveSoon("quiet") }
 
+  // ------------------------------------------------- notification center
+  //
+  // The Notification Center (shell/plugins/panels/notification-center) reads
+  // the cards on screen and the history; it owns no store of its own. While it
+  // is open the deck steps aside and its cards stop counting down, so what the
+  // center lists is still live (with the sender's buttons) when it closes.
+  readonly property ListModel cards: toasts
+  property var centerHolders: []
+  readonly property bool centerOpen: centerHolders.length > 0
+
+  function setCenterOpen(holder, open) {
+    var rest = centerHolders.filter(function(item) { return item !== holder })
+    if (open) rest.push(holder)
+    if (rest.length !== centerHolders.length || open !== (centerHolders.indexOf(holder) >= 0))
+      centerHolders = rest
+  }
+
+  // Cleared from the center: a card on screen closes at its sender, and a
+  // stored one leaves history. Neither comes back through the history replay.
+  function clearFromCenter(keys) {
+    var wanted = (keys || []).map(String)
+    var live = wanted.filter(function(key) { return !!service.liveKeys[key] })
+    if (live.length) closeToasts(live, "cleared", true)
+    forgetHistory(wanted)
+    return wanted.length
+  }
+
+  function forgetHistory(keys) {
+    var drop = Object.create(null)
+    for (var i = 0; i < (keys || []).length; i++) drop[String(keys[i])] = true
+    var kept = historyEntries.filter(function(entry) { return !drop[entry.key] })
+    if (kept.length === historyEntries.length) return
+    historyEntries = kept
+    saveSoon("history")
+  }
+
+  function storedEntry(key) {
+    for (var i = 0; i < historyEntries.length; i++)
+      if (historyEntries[i].key === key) return historyEntries[i]
+    return null
+  }
+
+  // A stored entry's click, as activate() would have run it on the card: the
+  // Omarchy --exec command, else the sender's window, site or app. The
+  // sender's own buttons went with its card. Done, it leaves the center.
+  function activateStored(key) {
+    var entry = storedEntry(String(key || ""))
+    if (!entry) return false
+    var row = Store.restored(entry)
+    var argv = Security.parseExecArgv(row.execArgv)
+    if (argv) {
+      Util.execArgv(argv)
+    } else {
+      var win = windowForPid(row.senderPid) || windowForSource(row.source)
+      if (win) focusWindow(win)
+      else if (Markup.hostname(row.source))
+        Security.openExternalUrl("https://" + Markup.hostname(row.source) + "/")
+      else if (String(row.link || "")) Security.openExternalUrl(String(row.link))
+      else if (String(row.app || "")) Util.execArgv(["omarchy-hyprland-focus-app", String(row.app)])
+    }
+    forgetHistory([entry.key])
+    return true
+  }
+
+  // An --action button on a stored entry runs like it would have on the card.
+  function runStoredAction(key, index) {
+    var entry = storedEntry(String(key || ""))
+    var actions = Security.parseExecActions(entry ? entry.execActions : "")
+    if (!actions || index < 0 || index >= actions.length) return false
+    Util.execArgv(actions[index].argv)
+    forgetHistory([entry.key])
+    return true
+  }
+
   readonly property int gap: Style.space(6)
 
   // ------------------------------------------------------------- the bar
@@ -1283,12 +1357,13 @@ Item {
     saveSoon("live")
   }
 
-  // A row that closes moves from live to history.
+  // A row that closes moves from live to history, unless it was cleared from
+  // the Notification Center, which means gone.
   function storeClose(key, reason) {
     var entry = Store.liveEntry(liveEntries, key)
     if (!entry) return
     storeDrop(key)
-    storeRecord(entry, reason)
+    if (reason !== "cleared") storeRecord(entry, reason)
   }
 
   function storeDrop(key) {
@@ -1600,7 +1675,7 @@ Item {
       id: surface
       required property var modelData
       screen: modelData
-      readonly property bool showingNotifications: service.showsOn(String(modelData.name))
+      readonly property bool showingNotifications: service.showsOn(String(modelData.name)) && !service.centerOpen
       readonly property var margins: service.marginsFor(String(modelData.name))
       readonly property int maxCardWidth: Math.min(service.maxNotificationWidth,
           Math.max(service.notificationWidth, Math.round(screen.width * 0.6)))
@@ -1753,7 +1828,7 @@ Item {
                         && service.openDeck === Layout.groupKeyFor(model)
               // Hover opens the body only when there is nothing else to open.
               sole: toasts.count === 1
-              paused: service.expanded
+              paused: service.expanded || service.centerOpen
 
               drawnWidth: service.at(model.key, "width") || targetWidth
               drawnHeight: service.at(model.key, "height")
