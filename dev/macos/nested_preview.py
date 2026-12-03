@@ -38,6 +38,22 @@ HOST_ACTIONS = ("pkill", "killall", "systemctl", "loginctl", "uwsm", "uwsm-app",
                 "omarchy-restart-walker", "omarchy-update-available", "omarchy-hyprland-monitor-watch",
                 "dbus-update-activation-environment", "systemd-run")
 
+NESTED_POWERPROFILES = """#!/bin/bash
+# A stand-in that keeps the nested desktop's power profile to itself.
+state="${0%/*}/power-profile"
+current=$(cat "$state" 2>/dev/null || echo balanced)
+case $1 in
+get) echo "$current" ;;
+set) echo "$2" >"$state" ;;
+list)
+  for profile in performance balanced power-saver; do
+    if [[ $profile == "$current" ]]; then mark="*"; else mark=" "; fi
+    printf '%s %s:\n\n' "$mark" "$profile"
+  done
+  ;;
+esac
+"""
+
 NESTED_CONFIG = """-- Nested Everest preview: the daily desktop's user manager and D-Bus
 -- activation environment stay untouched, so nothing here calls uwsm,
 -- systemctl or dbus-update-activation-environment.
@@ -120,6 +136,10 @@ def prepare(run, packages_dir):
     stub = stubs / name
     stub.write_text("#!/bin/bash\n# The nested preview never acts on the host session.\nexit 0\n")
     stub.chmod(0o755)
+  # Power profiles belong to the host too: the nested desktop gets its own.
+  profiles = stubs / "powerprofilesctl"
+  profiles.write_text(NESTED_POWERPROFILES)
+  profiles.chmod(0o755)
   return prefix, home, stubs
 
 

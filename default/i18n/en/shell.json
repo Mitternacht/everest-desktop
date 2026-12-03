@@ -303,6 +303,8 @@
   "common.uninstallConfirm": "Do you want to uninstall %1?",
   "controlCenter.doNotDisturb": "Do Not Disturb",
   "controlCenter.heading": "Controls",
+  "controlCenter.lowPower": "Low Power Mode",
+  "controlCenter.lowPowerHint": "Power saver, 60 Hz display, no blur or shadows, shorter animations",
   "controlCenter.notificationHistory": "Notification history",
   "controlCenter.title": "Control Center",
   "diskSpeedtest.failed": "Disk speed test failed",

@@ -8,6 +8,8 @@
 
 The existing separate panels remain the default. The Control Center reuses the active Audio and Display panel objects for DSP-aware volume routing and serialized hardware brightness writes. If those two icons are removed from the layout, it lazily creates hidden adapters from the same existing implementations. Network and Bluetooth toggles use Quickshell's live backend state and Omarchy's persistent Bluetooth helper; unavailable hardware is displayed as unavailable. Power profiles are read on opening and written through the existing AC/battery-aware profile helper. Night Light, Stay Awake, Do Not Disturb and notification history use the running shell services. No recurring process polling is added.
 
+The Low Power Mode tile runs `omarchy toggle low-power`: the power-saver profile through `omarchy-powerprofiles-set`, a 60 Hz mode for a faster built-in panel, no blur or shadows, and animations at three fifths of their duration, in Hyprland and the shell. What was there before is kept in `~/.local/state/omarchy/low-power.json` and put back when the mode goes off; the compositor half is the `low-power` Hyprland toggle, applied through `default/hypr/low-power.lua`. The tile reads the state when the panel opens.
+
 The popup supplies its own tint and rounding through the shared `KeyboardPanel.cardBackground` and `cardRadius` options. These options retain the previous defaults for all other panels. To enable background blur for this surface in the test profile, use:
 
 ```lua

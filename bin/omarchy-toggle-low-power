@@ -1,0 +1,180 @@
+#!/bin/bash
+
+# omarchy:summary=Toggle Low Power Mode: power saver, a 60 Hz laptop display, no blur or shadows, shorter animations
+# omarchy:args=[toggle|on|off|status]
+# omarchy:examples=omarchy toggle low-power | omarchy toggle low-power off | omarchy toggle low-power status
+
+set -euo pipefail
+
+# What was there before, kept while the mode is on and put back when it goes off.
+state="$HOME/.local/state/omarchy/low-power.json"
+flag="$HOME/.local/state/omarchy/toggles/hypr/low-power.lua"
+profiles_dir="${OMARCHY_POWERPROFILES_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/powerprofiles}"
+
+power_source() {
+  if [[ $(busctl get-property org.freedesktop.UPower /org/freedesktop/UPower org.freedesktop.UPower OnBattery 2>/dev/null) == "b true" ]]; then
+    echo battery
+  else
+    echo ac
+  fi
+}
+
+# The profile remembered for AC or battery, as JSON: null when none is.
+remembered() {
+  if [[ -f $profiles_dir/$1 ]]; then
+    jq -Rs . "$profiles_dir/$1"
+  else
+    echo null
+  fi
+}
+
+# Puts the remembered profile for AC or battery back as it was, none included.
+restore_remembered() {
+  local source=${1:?}
+
+  if jq -e --arg source "$source" '.remembered[$source] != null' "$state" >/dev/null; then
+    mkdir -p "$profiles_dir"
+    jq -j --arg source "$source" '.remembered[$source]' "$state" >"$profiles_dir/$source"
+  else
+    rm -f -- "${profiles_dir:?}/${source:?}"
+  fi
+}
+
+# The built-in panel's current mode and its 60 Hz one at the same size, when it
+# runs faster than that.
+panel_modes() {
+  local internal
+  internal=$(omarchy-hyprland-monitor-laptop)
+
+  # The name is written into generated Lua, so only a plain connector name may pass.
+  if [[ ! $internal =~ ^[A-Za-z0-9._-]+$ ]]; then
+    echo null
+    return
+  fi
+
+  hyprctl monitors -j | jq -c --arg name "$internal" '
+    def rounded: . * 100 | round / 100;
+    first(.[] | select(.name == $name) | . as $monitor
+      | "\(.width)x\(.height)" as $size
+      | [.availableModes[]
+          | capture("^(?<size>[0-9]+x[0-9]+)@(?<rate>[0-9.]+)Hz$")
+          | select(.size == $size) | .rate | tonumber
+          | select(. >= 58 and . <= 61)] as $rates
+      | select($monitor.refreshRate > 61 and ($rates | length) > 0)
+      | { output: $name,
+          previous: "\($size)@\($monitor.refreshRate | rounded)",
+          low: "\($size)@\($rates | max | rounded)" }) // null'
+}
+
+# Every animation the config sets, at three fifths of its duration.
+shorter_animations() {
+  hyprctl animations -j | jq -r '
+    (.[1] | map(.name)) as $curves
+    | .[0][]
+    | select(.overridden and .enabled and .speed > 0)
+    | select(.name | test("^[A-Za-z]+$"))
+    | select(.bezier as $bezier | $bezier == "default" or ($curves | index($bezier)))
+    | select((.bezier | test("^[A-Za-z0-9_-]+$")) and (.style | test("^[A-Za-z0-9 %._-]*$")))
+    | "    { leaf = \"\(.name)\", enabled = true, speed = \(.speed * 60 | round / 100), bezier = \"\(.bezier)\""
+      + (if .style == "" then "" else ", style = \"\(.style)\"" end) + " },"'
+}
+
+is_on() {
+  [[ -f $state ]]
+}
+
+on() {
+  if is_on; then
+    return 0
+  fi
+
+  local profile="" source panel animations
+  source=$(power_source)
+  if omarchy-powerprofiles-list | grep -qx power-saver; then
+    profile=$(powerprofilesctl get)
+  fi
+  panel=$(panel_modes)
+  animations=$(shorter_animations)
+
+  mkdir -p "${state%/*}" "${flag%/*}"
+  jq -n --arg profile "$profile" --arg source "$source" --argjson panel "$panel" \
+    --argjson ac "$(remembered ac)" --argjson battery "$(remembered battery)" \
+    '{ profile: $profile, source: $source, panel: $panel, remembered: { ac: $ac, battery: $battery } }' >"$state.tmp"
+  mv "$state.tmp" "$state"
+
+  {
+    echo '-- Written by omarchy-toggle-low-power; removed when Low Power Mode goes off.'
+    echo 'require("default.hypr.low-power").apply({'
+    if [[ $panel != "null" ]]; then
+      jq -r '"  monitor = { output = \"\(.output)\", mode = \"\(.low)\" },"' <<<"$panel"
+    fi
+    echo '  animations = {'
+    printf '%s\n' "$animations"
+    echo '  },'
+    echo '})'
+  } >"$flag"
+
+  # Remembered for both, so plugging in or unplugging keeps it.
+  if [[ -n $profile ]]; then
+    omarchy-powerprofiles-set ac power-saver
+    omarchy-powerprofiles-set battery power-saver
+  fi
+
+  omarchy-restart-hyprctl
+}
+
+off() {
+  if ! is_on; then
+    return 0
+  fi
+
+  rm -f -- "${flag:?}"
+  omarchy-restart-hyprctl
+
+  # A reload alone keeps a mode that was only ever set on the running session.
+  if jq -e '.panel != null' "$state" >/dev/null; then
+    hyprctl eval "$(jq -r '.panel | "hl.monitor({ output = \"\(.output)\", mode = \"\(.previous)\" })"' "$state")" >/dev/null
+  fi
+
+  local profile source now
+  profile=$(jq -r '.profile' "$state")
+  if [[ -n $profile ]]; then
+    source=$(jq -r '.source' "$state")
+    now=$(power_source)
+    # On the same power source, the profile that was running comes back.
+    if [[ $now == "$source" ]]; then
+      omarchy-powerprofiles-set "$now" "$profile" || true
+    fi
+    restore_remembered ac
+    restore_remembered battery
+    # Plugged or unplugged meanwhile: what is remembered for this source applies.
+    if [[ $now != "$source" ]]; then
+      omarchy-powerprofiles-set "$now" || true
+    fi
+  fi
+
+  rm -f -- "${state:?}"
+}
+
+case ${1:-toggle} in
+toggle)
+  if is_on; then
+    off
+  else
+    on
+  fi
+  ;;
+on) on ;;
+off) off ;;
+status)
+  if is_on; then
+    echo on
+  else
+    echo off
+  fi
+  ;;
+*)
+  echo "Usage: omarchy-toggle-low-power [toggle|on|off|status]" >&2
+  exit 1
+  ;;
+esac
