@@ -62,9 +62,7 @@ Item {
     implicitWidth: Math.max(implicitHeight, keyLabel.implicitWidth + Style.space(10))
     implicitHeight: Style.space(20)
     radius: Style.space(5)
-    color: Util.alpha(Commons.Color.foreground, 0.07)
-    border.width: 1
-    border.color: Util.alpha(Commons.Color.foreground, 0.1)
+    color: Util.alpha(Commons.Color.foreground, 0.12)
 
     Rectangle {
       x: parent.radius
@@ -169,6 +167,9 @@ Item {
   readonly property bool layerGlass: !Style.reduceMotion && !!shell && !!shell.shellConfig
     && !!shell.shellConfig.materials && shell.shellConfig.materials.layerGeometry === true
   readonly property bool glassCard: commandSurface && layerGlass
+  // Secondary text on the glass: the muted grey and a faint placeholder vanish
+  // where the card sits over a bright window.
+  readonly property color footerText: glassCard ? Util.alpha(foreground, 0.84) : Commons.Color.muted
   property color scrim: layerGlass ? "transparent" : Commons.Color.menu.scrim
   property color selectedBackground: Commons.Color.menu.selectedBackground
   property color selectedText: Commons.Color.menu.selectedText
@@ -1738,7 +1739,7 @@ Item {
             visible: !root.filterText && !filterInput.preeditText
             text: root.commandSurface && root.activeMenu === "root" ? Commons.I18n.t("menu.searchAppsAndCommands") : root.dmenuActive ? (root.dmenuPrompt + "…") : ((root.item(root.activeMenu) ? (root.item(root.activeMenu).title || root.item(root.activeMenu).label) : "Go") + "…")
             color: root.foreground
-            opacity: 0.58
+            opacity: root.glassCard ? 0.78 : 0.58
             font.family: root.fontFamily
             font.pixelSize: Style.font.heading
             font.letterSpacing: Style.tracking(Style.font.heading)
@@ -2072,7 +2073,7 @@ Item {
               leftPadding: Style.space(4)
               text: Commons.I18n.t("menu.navigateLabel")
               textFormat: Text.PlainText
-              color: Commons.Color.muted
+              color: root.footerText
               font.family: root.fontFamily
               font.pixelSize: Style.font.caption
               font.letterSpacing: Style.tracking(Style.font.caption)
@@ -2103,7 +2104,7 @@ Item {
               anchors.verticalCenter: parent.verticalCenter
               text: Commons.I18n.t("menu.closeLabel")
               textFormat: Text.PlainText
-              color: Commons.Color.muted
+              color: root.footerText
               font.family: root.fontFamily
               font.pixelSize: Style.font.caption
               font.letterSpacing: Style.tracking(Style.font.caption)
