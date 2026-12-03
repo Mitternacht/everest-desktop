@@ -9,6 +9,9 @@
     "label": "System Settings…",
     "description": "Wi-Fi, sound, displays, appearance, Dock and input"
   },
+  "software-update": {
+    "label": "Software Update…"
+  },
   "learn": {
     "label": "Learn"
   },

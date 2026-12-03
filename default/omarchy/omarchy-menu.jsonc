@@ -29,6 +29,7 @@
   "install": {"icon":"󰉉","label":"Install"},
   "remove": {"icon":"󰭌","label":"Remove","aliases":["uninstall"]},
   "update": {"icon":"","label":"Update","aliases":["restart","refresh"]},
+  "software-update": {"icon":"󰚰","label":"Software Update…","action":"omarchy-shell shell summon everest.software-update"},
   "learn": {"icon":"󰧑","label":"Learn"},
   "system": {"icon":"","label":"System","aliases":["power-menu"]},
 

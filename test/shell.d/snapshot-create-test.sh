@@ -9,6 +9,12 @@ snapshot="$ROOT/bin/omarchy-snapshot"
 test_tmp=$(mktemp -d)
 trap 'rm -rf "$test_tmp"' EXIT
 
+# create records the snapshot list under the user's state directory: never the
+# real one.
+export HOME="$test_tmp/home" XDG_STATE_HOME="$test_tmp/state" XDG_CONFIG_HOME="$test_tmp/config" \
+  XDG_CACHE_HOME="$test_tmp/cache" XDG_DATA_HOME="$test_tmp/data" XDG_RUNTIME_DIR="$test_tmp/run"
+mkdir -p "$HOME" "$XDG_RUNTIME_DIR"
+
 fake_bin="$test_tmp/bin"
 mkdir -p "$fake_bin"
 
@@ -77,6 +83,40 @@ grep -qFx 'snapper -c root create -c number -d 4.0.0 -p' "$test_tmp/calls.log" |
 grep -qFx 'snapper -c root cleanup number' "$test_tmp/calls.log" ||
   fail "snapshot create prunes older snapshots"
 pass "snapshot create snapshots every configured Snapper config"
+
+# Listing Limine's snapshots takes root, so create leaves a copy the Software
+# Update window can read back without it.
+printf '#!/bin/bash\necho limine\n' >"$fake_bin/omarchy-boot-backend"
+cat >"$fake_bin/snapper" <<'STUB'
+#!/bin/bash
+if [[ "$*" == *"list-configs"* ]]; then
+  printf 'config,subvolume\nroot,/\n'
+elif [[ "$*" == *" create "*" -p" ]]; then
+  echo 9
+elif [[ "$*" == *" list "* ]]; then
+  printf '%b' "${TEST_LISTING-number,date,description\n9,2026-12-03 13:05:14,4.0.0\n}"
+fi
+STUB
+chmod +x "$fake_bin/omarchy-boot-backend"
+rm -rf "$XDG_STATE_HOME"
+recorded() {
+  PATH="$fake_bin:$PATH" bash "$snapshot" "$@"
+}
+[[ $(recorded recorded) == $'limine\nnorecord' ]] || fail "nothing is recorded before a snapshot"
+TEST_LOG="$test_tmp/calls.log" recorded create >/dev/null
+[[ $(recorded recorded) == $'limine\nnumber,date,description\n9,2026-12-03 13:05:14,4.0.0' ]] ||
+  fail "snapshot create records the list for unprivileged readers" "$(recorded recorded)"
+TEST_LOG="$test_tmp/calls.log" TEST_LISTING="" recorded create >/dev/null
+[[ $(recorded recorded) == *"9,2026-12-03"* ]] || fail "output that is no listing keeps the last record" "$(recorded recorded)"
+pass "snapshot create records Limine's snapshots for reading without root"
+
+printf '#!/bin/bash\necho none\n' >"$fake_bin/omarchy-boot-backend"
+rm -rf "$XDG_STATE_HOME"
+TEST_LOG="$test_tmp/calls.log" recorded create >/dev/null
+[[ ! -e $XDG_STATE_HOME/omarchy/snapshots.csv && $(recorded recorded) == "none" ]] ||
+  fail "without a boot loader there are no bootable snapshots to record" "$(recorded recorded)"
+rm "$fake_bin/omarchy-boot-backend"
+pass "without a boot loader nothing is recorded"
 
 # On systemd-boot an update only goes ahead once its rollback point boots: the
 # new root snapshot must have an entry after the sync.

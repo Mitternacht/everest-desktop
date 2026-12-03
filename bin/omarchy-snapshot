@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # omarchy:summary=Create, list, boot into or restore system snapshots
-# omarchy:args=<create|list|boot NUMBER|restore [NUMBER|backup|--cancel]>
+# omarchy:args=<create|list|recorded|boot NUMBER|restore [NUMBER|backup|--cancel]>
 # omarchy:examples=omarchy snapshot create | omarchy snapshot boot 12 | omarchy snapshot restore 12
 # omarchy:requires-sudo=true
 
@@ -9,7 +9,8 @@ set -e
 
 COMMAND="$1"
 STORE=${OMARCHY_BOOT_STORE:-/var/lib/omarchy/boot}
-USAGE="Usage: omarchy-snapshot <create|list|boot NUMBER|restore [NUMBER|backup|--cancel]>"
+USAGE="Usage: omarchy-snapshot <create|list|recorded|boot NUMBER|restore [NUMBER|backup|--cancel]>"
+RECORD=${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/snapshots.csv
 
 if [[ -z $COMMAND ]]; then
   echo "$USAGE" >&2
@@ -32,6 +33,22 @@ booted_snapshot() {
 snapshot_entries() {
   [[ -f $STORE/entries ]] && awk -F'\t' '$1 ~ /^snapshot-[0-9]+$/ { sub(/^snapshot-/, "", $1); print $1 "\t" $2 "\t" $3 }' "$STORE/entries" | sort -rn
   return 0
+}
+
+# Listing Limine's snapshots takes root, so whenever this command already has it,
+# keep a copy the user can read, for the Software Update window.
+record_snapshots() {
+  local list temp
+  [[ $backend == limine ]] || return 0
+  list=$(sudo snapper --iso --csvout -c root list --columns number,date,description) || return 1
+  # Anything without snapper's header isn't a listing, and must not replace one.
+  [[ ${list%%$'\n'*} == "number,date,description" ]] || return 1
+  mkdir -p "${RECORD%/*}" || return 1
+  temp=$(mktemp "$RECORD.XXXXXX") || return 1
+  if ! { printf '%s\n' "$list" >"$temp" && mv -f "$temp" "$RECORD"; }; then
+    rm -f "$temp"
+    return 1
+  fi
 }
 
 confirm_reboot() {
@@ -81,6 +98,8 @@ create)
     fi
   fi
 
+  [[ -z $root_number ]] || record_snapshots || true
+
   echo "$(omarchy-i18n snapshot.bootSelectable)"
   ;;
 list)
@@ -88,6 +107,21 @@ list)
     snapshot_entries | awk -F'\t' '{ print $1 "\t" $3 }'
   else
     sudo snapper -c root list
+    record_snapshots || true
+  fi
+  ;;
+recorded)
+  # Never asks for a password: the boot loader's name, then the snapshots as far
+  # as the user can read them.
+  echo "$backend"
+  if [[ $backend == systemd-boot ]]; then
+    snapshot_entries | awk -F'\t' '{ print $1 "\t" $3 }'
+  elif [[ $backend == limine ]]; then
+    if [[ -f $RECORD ]]; then
+      cat "$RECORD"
+    else
+      echo norecord
+    fi
   fi
   ;;
 boot)

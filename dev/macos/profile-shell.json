@@ -13,6 +13,7 @@
       "centerEnd": [],
       "right": [
         { "id": "omarchy.indicators" },
+        { "id": "omarchy.system-update", "action": "window" },
         { "id": "omarchy.network" },
         { "id": "omarchy.audio" },
         { "id": "omarchy.power" },
