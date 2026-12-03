@@ -35,3 +35,8 @@ hl.config({
     },
   },
 })
+
+-- Over this material the Dock draws only a 5-10% frost, below the profile's
+-- 0.2 blur cutoff, which left its glass clear. Here the shell registers the
+-- Dock's card shape and blur stays inside it, so a lower cutoff is safe.
+hl.layer_rule({ name = "macos-dock-material", match = { namespace = "^omarchy-dock$" }, blur = true, ignore_alpha = 0.02 })
