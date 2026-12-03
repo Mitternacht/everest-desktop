@@ -1,0 +1,306 @@
+{
+  "version": 1,
+  "capabilities": {
+    "read": { "default": true, "summary": "List windows, Spaces, monitors, apps, panels and the Dock" },
+    "arrange": { "default": true, "summary": "Focus, move, resize, tile, minimize and restore windows; switch Spaces" },
+    "ui": { "default": true, "summary": "Open and close shell panels, Mission Control and the app grid" },
+    "capture": { "default": true, "summary": "Screenshot a single window" },
+    "notifications": { "default": true, "summary": "Read recent notifications (verification codes stay redacted)" },
+    "launch": { "default": false, "summary": "Start applications" },
+    "close": { "default": false, "summary": "Close windows and quit applications" },
+    "input": { "default": false, "summary": "Send key presses and type text into windows" },
+    "settings": { "default": false, "summary": "Change desktop settings: Dock pins, Do Not Disturb" }
+  },
+  "actions": [
+    {
+      "name": "windows.list",
+      "owner": "compositor",
+      "capability": "read",
+      "summary": "Every mapped window, minimized ones included, in focus order",
+      "args": {
+        "space": { "type": "integer", "description": "Only windows on this Space" },
+        "include_minimized": { "type": "boolean", "description": "Include windows minimized to the Dock (default true)" }
+      },
+      "result": "Array of windows"
+    },
+    {
+      "name": "windows.active",
+      "owner": "compositor",
+      "capability": "read",
+      "summary": "The focused window",
+      "args": {},
+      "result": "A window, or null when nothing is focused"
+    },
+    {
+      "name": "windows.focus",
+      "owner": "compositor",
+      "capability": "arrange",
+      "summary": "Focus a window and raise it, switching to its Space and restoring it from the Dock when minimized",
+      "args": {
+        "window": { "type": "string", "description": "Window id (its address, as windows.list reports it) or \"active\"", "required": true }
+      },
+      "result": "The window"
+    },
+    {
+      "name": "windows.move",
+      "owner": "compositor",
+      "capability": "arrange",
+      "summary": "Move a window to another Space, or to a position on screen",
+      "args": {
+        "window": { "type": "string", "description": "Window id or \"active\" (default)" },
+        "space": { "type": "integer", "description": "Space to move it to; the view stays where it is" },
+        "x": { "type": "integer", "description": "Left edge in layout coordinates (needs y)" },
+        "y": { "type": "integer", "description": "Top edge in layout coordinates (needs x)" }
+      },
+      "result": "The window after the move"
+    },
+    {
+      "name": "windows.resize",
+      "owner": "compositor",
+      "capability": "arrange",
+      "summary": "Resize a floating window",
+      "args": {
+        "window": { "type": "string", "description": "Window id or \"active\" (default)" },
+        "width": { "type": "integer", "description": "Width in layout pixels", "required": true },
+        "height": { "type": "integer", "description": "Height in layout pixels", "required": true }
+      },
+      "result": "The window after the resize"
+    },
+    {
+      "name": "windows.tile",
+      "owner": "compositor",
+      "capability": "arrange",
+      "summary": "Tile a window into part of its screen, or hand it to the Space's tiling layout",
+      "args": {
+        "window": { "type": "string", "description": "Window id or \"active\" (default)" },
+        "region": { "type": "string", "enum": ["left", "right", "top", "bottom", "top-left", "top-right", "bottom-left", "bottom-right", "fill", "center", "grid"], "description": "Where it goes: a half, a quarter, the whole usable area (fill), centered, or grid (the tiling layout)", "required": true }
+      },
+      "result": "The window and the area it was given"
+    },
+    {
+      "name": "windows.minimize",
+      "owner": "compositor",
+      "capability": "arrange",
+      "summary": "Minimize a window to the Dock",
+      "args": {
+        "window": { "type": "string", "description": "Window id or \"active\" (default)" }
+      },
+      "result": "The window"
+    },
+    {
+      "name": "windows.restore",
+      "owner": "compositor",
+      "capability": "arrange",
+      "summary": "Bring a minimized window back to the Space it left, and focus it",
+      "args": {
+        "window": { "type": "string", "description": "Window id", "required": true }
+      },
+      "result": "The window"
+    },
+    {
+      "name": "windows.fullscreen",
+      "owner": "compositor",
+      "capability": "arrange",
+      "summary": "Put a window into full screen or zoom (maximized), take it out, or toggle",
+      "args": {
+        "window": { "type": "string", "description": "Window id or \"active\" (default)" },
+        "mode": { "type": "string", "enum": ["fullscreen", "zoom"], "description": "Full screen, or zoom to the usable area (default fullscreen)" },
+        "state": { "type": "string", "enum": ["toggle", "on", "off"], "description": "Default toggle" }
+      },
+      "result": "The window"
+    },
+    {
+      "name": "windows.close",
+      "owner": "compositor",
+      "capability": "close",
+      "summary": "Close a window, as its close button would; the application may ask to save",
+      "args": {
+        "window": { "type": "string", "description": "Window id", "required": true }
+      },
+      "result": "The id of the window asked to close"
+    },
+    {
+      "name": "windows.screenshot",
+      "owner": "host",
+      "capability": "capture",
+      "summary": "PNG of one window's own contents, never what overlaps it",
+      "args": {
+        "window": { "type": "string", "description": "Window id or \"active\" (default)" },
+        "max_width": { "type": "integer", "description": "Scale down to at most this many pixels wide (default 1600)" }
+      },
+      "result": "The window and the path of the PNG"
+    },
+    {
+      "name": "spaces.list",
+      "owner": "compositor",
+      "capability": "read",
+      "summary": "Every Space with its monitor, layout and window count",
+      "args": {},
+      "result": "Array of Spaces"
+    },
+    {
+      "name": "spaces.switch",
+      "owner": "compositor",
+      "capability": "arrange",
+      "summary": "Show a Space on its monitor",
+      "args": {
+        "space": { "type": "integer", "description": "Space number", "required": true }
+      },
+      "result": "The Space"
+    },
+    {
+      "name": "monitors.list",
+      "owner": "compositor",
+      "capability": "read",
+      "summary": "Every monitor with its layout geometry, scale and the area windows may use",
+      "args": {},
+      "result": "Array of monitors"
+    },
+    {
+      "name": "overview.toggle",
+      "owner": "compositor",
+      "capability": "ui",
+      "summary": "Open or close Mission Control",
+      "args": {},
+      "result": "Whether Mission Control is available"
+    },
+    {
+      "name": "apps.list",
+      "owner": "shell",
+      "capability": "read",
+      "summary": "Installed applications as the launcher shows them, with running and pinned state",
+      "args": {
+        "query": { "type": "string", "description": "Only apps whose name or id contains this text" }
+      },
+      "result": "Array of apps"
+    },
+    {
+      "name": "apps.launch",
+      "owner": "shell",
+      "capability": "launch",
+      "summary": "Start an application by its desktop id",
+      "args": {
+        "app": { "type": "string", "description": "Desktop id, as apps.list reports it", "required": true }
+      },
+      "result": "The app"
+    },
+    {
+      "name": "apps.quit",
+      "owner": "compositor",
+      "capability": "close",
+      "summary": "Quit an application: close every window of its class, minimized ones included",
+      "args": {
+        "app": { "type": "string", "description": "Window class, as windows.list reports it in app", "required": true }
+      },
+      "result": "The ids of the windows asked to close"
+    },
+    {
+      "name": "dock.state",
+      "owner": "shell",
+      "capability": "read",
+      "summary": "The Dock's position, visibility, pinned apps and minimized windows",
+      "args": {},
+      "result": "Dock state"
+    },
+    {
+      "name": "dock.app_grid",
+      "owner": "shell",
+      "capability": "ui",
+      "summary": "Open or close the app grid",
+      "args": {
+        "open": { "type": "boolean", "description": "false closes it (default true)" }
+      },
+      "result": "Whether the grid was asked to open"
+    },
+    {
+      "name": "dock.pin",
+      "owner": "shell",
+      "capability": "settings",
+      "summary": "Keep an app in the Dock",
+      "args": {
+        "app": { "type": "string", "description": "Desktop id", "required": true }
+      },
+      "result": "The pinned apps in Dock order"
+    },
+    {
+      "name": "dock.unpin",
+      "owner": "shell",
+      "capability": "settings",
+      "summary": "Remove an app from the Dock",
+      "args": {
+        "app": { "type": "string", "description": "Desktop id", "required": true }
+      },
+      "result": "The pinned apps in Dock order"
+    },
+    {
+      "name": "panels.list",
+      "owner": "shell",
+      "capability": "read",
+      "summary": "Shell panels, menus and overlays that can be opened, and whether each is open. Panels that act as they open (speed tests, fingerprint enrollment, the Wi-Fi QR code) are left out",
+      "args": {},
+      "result": "Array of panels"
+    },
+    {
+      "name": "panels.open",
+      "owner": "shell",
+      "capability": "ui",
+      "summary": "Open a shell panel such as omarchy.audio, everest.control-center or omarchy.agents",
+      "args": {
+        "panel": { "type": "string", "description": "Panel id, as panels.list reports it", "required": true }
+      },
+      "result": "The panel"
+    },
+    {
+      "name": "panels.close",
+      "owner": "shell",
+      "capability": "ui",
+      "summary": "Close a shell panel",
+      "args": {
+        "panel": { "type": "string", "description": "Panel id", "required": true }
+      },
+      "result": "The panel"
+    },
+    {
+      "name": "notifications.recent",
+      "owner": "shell",
+      "capability": "notifications",
+      "summary": "Notifications on screen and recently closed, newest first",
+      "args": {
+        "limit": { "type": "integer", "description": "At most this many (default 20, at most 100)" }
+      },
+      "result": "Array of notifications"
+    },
+    {
+      "name": "notifications.set_dnd",
+      "owner": "shell",
+      "capability": "settings",
+      "summary": "Turn Do Not Disturb on or off",
+      "args": {
+        "on": { "type": "boolean", "description": "true silences notifications", "required": true }
+      },
+      "result": "Whether Do Not Disturb is on"
+    },
+    {
+      "name": "input.shortcut",
+      "owner": "compositor",
+      "capability": "input",
+      "summary": "Press a key chord in a window, as if typed",
+      "args": {
+        "window": { "type": "string", "description": "Window id or \"active\" (default)" },
+        "mods": { "type": "string", "description": "Modifiers such as \"CTRL\" or \"CTRL SHIFT\" (default none)" },
+        "key": { "type": "string", "description": "Key name such as \"S\", \"Return\" or \"F5\"", "required": true }
+      },
+      "result": "The window that received it"
+    },
+    {
+      "name": "input.type",
+      "owner": "host",
+      "capability": "input",
+      "summary": "Type text into the focused window",
+      "args": {
+        "text": { "type": "string", "description": "Text to type (at most 4000 characters)", "required": true }
+      },
+      "result": "How many characters were typed"
+    }
+  ]
+}
