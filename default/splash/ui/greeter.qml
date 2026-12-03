@@ -15,6 +15,8 @@ ShellRoot {
   // default/splash/login-session, which autologin starts too.
   readonly property var session: ["/usr/share/omarchy/default/splash/login-session"]
 
+  readonly property string appearance: Quickshell.env("OMARCHY_LOGIN_APPEARANCE") || "/var/lib/omarchy/login/appearance"
+
   // password: the field. progress: while greetd checks it and starts the
   // session.
   property string phase: "password"
