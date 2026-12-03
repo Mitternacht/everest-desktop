@@ -84,7 +84,7 @@ border-alpha = 0.10
 
 [notifications]
 background = "#0E0F13"
-background-alpha = 0.30
+background-alpha = 0.24
 text = "#ECEDEF"
 border = "#FFFFFF"
 border-alpha = 0.16
@@ -151,14 +151,15 @@ selected-border-alpha = 1.0
 unselected-border = "#ECEDEF"
 unselected-border-alpha = 0.20
 
-# Liquid glass: native acrylic optics behind a low tint; GlassRim draws the snowline edge light.
+# Liquid glass: the compositor's acrylic is the glass; cards add almost no fill
+# of their own, and GlassRim only the light on their upper left edge.
 [glass]
 tint = "#0E0F13"
 highlight = "#FFFFFF"
-panel-alpha = 0.22
+panel-alpha = 0.04
 # The Dock's frost: white over native glass.
-dock-top-alpha = 0.11
-dock-bottom-alpha = 0.06
+dock-top-alpha = 0.045
+dock-bottom-alpha = 0.025
 alpenglow = "#FF8F70"
 # Fill for controls that are on: deep enough for a white glyph.
 active = "#2F80ED"

@@ -84,7 +84,7 @@ border-alpha = 0.12
 
 [notifications]
 background = "#E4EAEE"
-background-alpha = 0.84
+background-alpha = 0.58
 text = "#26323F"
 border = "#172233"
 border-alpha = 0.12
@@ -151,10 +151,11 @@ selected-border-alpha = 1.0
 unselected-border = "#26323F"
 unselected-border-alpha = 0.20
 
-# Native liquid material optics; finite static edge treatment owns the shine.
+# Liquid glass over the compositor's light acrylic. Its tint barely reaches the
+# middle of a card, so light cards keep a fill that dark text can sit on.
 [glass]
 tint = "#DAE5EB"
 highlight = "#FFFFFF"
-panel-alpha = 0.82
-dock-top-alpha = 0.70
-dock-bottom-alpha = 0.90
+panel-alpha = 0.5
+dock-top-alpha = 0.3
+dock-bottom-alpha = 0.4
