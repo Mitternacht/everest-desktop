@@ -16,8 +16,18 @@ Each apply backs up `~/.config/hypr`, the saved workspace layouts and the GTK bu
 - Every workspace floats by default (Omarchy's own Appearance > Workspace Layout setting), which also shows the Omarchy Dock.
 - Titlebars get traffic lights on the left (close, minimize, zoom), grey when inactive, and a centered proportional title. Double-click a titlebar to zoom.
 - GTK apps and Chromium drop their own window buttons (`button-layout` is `appmenu:`), so the traffic lights are the only controls.
-- Click to focus, natural scrolling, three-finger horizontal swipe between Spaces.
-- Rounded corners, hairline borders and soft shadows.
+- Click to focus and natural scrolling.
+- Rounded corners, hairline borders, soft shadows, and frosted blur behind see-through surfaces.
+- A Command+Tab application switcher: the personal shell plugin `everest.app-switcher` (in `shell-plugins/`, installed to `~/.config/omarchy/plugins/` and listed in `shell.json`).
+
+## Trackpad
+
+| Gesture | Action |
+| --- | --- |
+| Three fingers left / right | Move between Spaces |
+| Three fingers up | Application overview (the switcher; pick with a click, arrows, Return; Escape closes) |
+| Four-finger pinch in | Launchpad: the Dock's grid of every app |
+| Tap / two-finger click | Click / right click (Omarchy defaults) |
 
 ## Keyboard (Super is Command)
 
@@ -30,7 +40,7 @@ Each apply backs up `~/.config/hypr`, the saved workspace layouts and the GTK bu
 | Super+S / O / P / F | Save / open / print / find |
 | Super+Z / Shift+Z | Undo / redo |
 | Super+R / L / comma | Reload / location bar / settings |
-| Super+Tab / Shift+Tab | Next / previous window on this Space |
+| Super+Tab / Shift+Tab | Application switcher: hold Super, press Tab to step, release to switch (Escape cancels, arrows also step) |
 | Super+\` | Next window of the same application |
 | Super+M | Minimize to the Dock |
 | Super+Ctrl+F / Super+Alt+F | Full screen / zoom |
@@ -43,9 +53,16 @@ Displaced Omarchy actions: close window Super+Alt+W, float toggle Super+Alt+T, p
 
 `everest-early.lua` loads before Omarchy's defaults and wraps the titlebar plugin's `add_button`. Omarchy's floating-workspace code then adds its three square buttons as usual; the wrapper swaps them for the three traffic lights in macOS order. `everest.lua` loads last and sets the titlebar style, look and keys. The chord functions are exposed as `everest_actions` so they can be exercised with `hyprctl eval` (synthetic `wtype` chords do not reach Hyprland binds reliably: its keymap remaps them).
 
+## How the switcher works
+
+`hypr/everest-switcher.lua` (ported from the Everest branch's `shell/plugins/app-switcher/bindings.lua`) enters a compositor submap on Super+Tab, so the held chord owns its keys, and commits when the last Super key is released. The plugin groups windows by the desktop entry that claims them, orders applications by focus history, freezes that order during one chord, and restores minimized windows the way the Dock does. A personal plugin cannot call the Dock service, so it dispatches the Dock's steps itself. If the plugin is not installed, Super+Tab falls back to cycling windows on the current Space.
+
+Drive it without a keyboard: `omarchy-shell everest.app-switcher next|previous|commit|cancel|state`. Quickshell caches a plugin's inner QML files, so after editing `Switcher.qml` run `omarchy-restart-shell`.
+
 ## Known limits
 
-- Super+Tab cycles windows on the current Space; it is not a visual application switcher yet.
+- Holding Super and releasing it to switch has not been exercised with a physical keyboard here; IPC next/previous/commit/cancel, minimized restore and grouping were tested live.
+- Gestures were configured and their actions tested, but not swiped on the physical trackpad.
 - A zoomed window covers the Dock instead of stopping above it.
 - No Mission Control: Hymission is not installed for Hyprland 0.56.2.
 - Theme is still the active Omarchy theme (tokyo-night), not Everest.

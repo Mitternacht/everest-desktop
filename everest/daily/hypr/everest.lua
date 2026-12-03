@@ -46,14 +46,39 @@ hl.config({
       color_inactive = "rgba(00000045)",
       offset = { 0, 8 },
     },
+    -- Frosted glass behind see-through surfaces such as the Command+Tab
+    -- switcher. Windows on floating workspaces stay fully opaque.
+    blur = {
+      enabled = true,
+      size = 6,
+      passes = 3,
+      new_optimizations = true,
+      xray = false,
+      noise = 0.01,
+      contrast = 1.0,
+      brightness = 0.8,
+      vibrancy = 0.2,
+      popups = false,
+    },
   },
   misc = {
     focus_on_activate = true,
   },
 })
 
--- Three-finger horizontal swipe moves between Spaces (workspaces).
+-- Trackpad, as on a Mac (tap to click and two-finger right click are
+-- Hyprland/Omarchy defaults):
+--   three fingers left / right   move between Spaces
+--   three fingers up             application overview (the Command+Tab
+--                                switcher; full Mission Control needs Hymission)
+--   pinch in with four fingers   Launchpad: the Dock's grid of every app
 hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
+hl.gesture({ fingers = 3, direction = "up", action = function()
+  hl.exec_cmd("omarchy-shell everest.app-switcher next")
+end })
+hl.gesture({ fingers = 4, direction = "pinchin", action = function()
+  hl.exec_cmd("omarchy-shell omarchy.dock apps")
+end })
 
 -- macOS-style titlebar: traffic lights on the left (added by everest-early),
 -- proportional centered title, grey lights on inactive windows.
@@ -195,8 +220,16 @@ o.rebind("SUPER + L", "Location bar", command("CTRL", "L"))
 o.rebind("SUPER + comma", "Settings", command("CTRL", "comma"))
 o.rebind("SUPER + grave", "Next window of the application", cycle_application_windows(1))
 o.rebind("SUPER + SHIFT + grave", "Previous window of the application", cycle_application_windows(-1))
-o.rebind("SUPER + TAB", "Switch window", switch_window(true))
-o.rebind("SUPER + SHIFT + TAB", "Switch window backwards", switch_window(false))
+-- Command+Tab: the application switcher overlay when its shell plugin is
+-- installed, otherwise plain window cycling on this Space.
+local switcher = io.open(os.getenv("HOME") .. "/.config/omarchy/plugins/everest.app-switcher/manifest.json", "r")
+if switcher then
+  switcher:close()
+  require("hypr.everest-switcher")
+else
+  o.rebind("SUPER + TAB", "Switch window", switch_window(true))
+  o.rebind("SUPER + SHIFT + TAB", "Switch window backwards", switch_window(false))
+end
 
 -- Full screen and zoom, as on a Mac.
 o.rebind("SUPER + CTRL + F", "Toggle full screen", hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" }))

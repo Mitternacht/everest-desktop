@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "everest.app-switcher",
+  "name": "Application switcher",
+  "version": "0.2.0",
+  "author": "Everest Desktop",
+  "license": "MIT",
+  "description": "macOS-style Command+Tab: application icons in recent-use order, release Super to switch",
+  "kinds": ["service"],
+  "keepLoaded": true,
+  "entryPoints": { "service": "Service.qml" }
+}
