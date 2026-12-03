@@ -1,6 +1,6 @@
-# Hymission for the 0.57 material VM
+# Hymission for the Everest 0.57.2 stack
 
-This recipe pins v0.12.0's actual commit `d5b69aeae908719fd32a265d7ee715ac2ce9f042`. `b327845d04372586b08cc83f1560218ac7997699` is the annotated tag object pointing to that commit, rather than the commit itself. The source archive checksum is `ba82183fbf1de3476ece3b281282d3f02525cb12643dfc13f26ffefe54b9b320`.
+This recipe pins v0.13.0's actual commit `8eec039db1b6f22a7ea569ec62e484daa5a44ae3`, behind the annotated tag `v0.13.0-v0.57.2`. The source archive checksum is `0a1c5c5a3786aaf55690ddfb9eb5c259305e14ac66679887090dc0fccbae680c`. The titlebar and search patches apply unchanged; the motion-policy patch was regenerated for 0.13's test list, and all 20 upstream and carried tests pass.
 
 Three focused patches are carried: suppression of Omarchy's native titlebars in overview, the manual-search behavior from the 0.56 profile, and the motion policy described below. Upstream 0.12 already contains the runtime/header ABI guard, so the old ABI patch is deliberately absent.
 
@@ -10,4 +10,4 @@ Three focused patches are carried: suppression of Omarchy's native titlebars in 
 
 `plugin.hymission.search_top_margin` defaults to `28` and is passed only to the helper's child environment with strict bounded parsing. Upstream 0.12 already places the search in a reserved header below the Spaces strip; the configured margin acts as a minimum top position while preserving that native placement. This avoids discarding the newer multi-monitor placement and focus-handling improvements when porting the profile. The helper/environment tests are part of the existing CTest target.
 
-The package requires exactly `hyprland=0.57.0-1.3` and its matching `0aa6745f705f2c4b0a5004eb019ef76e5bbdb426` headers. Build and test in the isolated material VM after its compositor/header installation. Run the plugin's native hook verifier against the resulting exact compositor binary before live gesture acceptance.
+The package requires exactly `hyprland=0.57.2-1.1` and its matching `11cbc6c577b84ffb1edf4df3fc5b6128c3ae6947` headers. Build and test in the isolated material VM after its compositor/header installation. Run the plugin's native hook verifier against the resulting exact compositor binary before live gesture acceptance.

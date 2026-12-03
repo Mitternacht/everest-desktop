@@ -20,7 +20,7 @@ fi
 sudo -v
 version=$(pacman -Q hyprland | cut -d ' ' -f 2)
 expected_version=${MACOS_HYPRLAND_PKGVER:-0.56.2-4}
-if [[ $expected_version != "0.56.2-4" && $expected_version != "0.56.2-4.1" && $expected_version != "0.57.0-1.2" && $expected_version != "0.57.0-1.3" ]]; then
+if [[ $expected_version != "0.56.2-4" && $expected_version != "0.56.2-4.1" && $expected_version != "0.57.2-1.1" ]]; then
   echo "Unsupported experimental compositor revision: $expected_version." >&2
   exit 1
 fi
@@ -29,18 +29,12 @@ if [[ $version != "$expected_version" ]]; then
   exit 1
 fi
 
-if [[ $expected_version == 0.57.0-* ]]; then
+if [[ $expected_version == 0.57.2-* ]]; then
   if pgrep -u "$UID" -x chromium >/dev/null; then
     echo "Close Chromium before staging its native window-controls preference." >&2
     exit 1
   fi
-  overview_release=3
-  titlebar_release=3
-  if [[ $expected_version == "0.57.0-1.3" ]]; then
-    overview_release=5
-    titlebar_release=4
-  fi
-  for dependency in "omarchy-hymission 0.12.0-1.$overview_release" "omarchy-hyprland-titlebars 0.3.0-1.$titlebar_release" "everest-gtk-theme 20261102-3" "everest-icons 20261102-3"; do
+  for dependency in "omarchy-hymission 0.13.0-1.1" "omarchy-hyprland-titlebars 0.7.4-1.1" "everest-gtk-theme 20261102-3" "everest-icons 20261102-3"; do
     if [[ $(pacman -Q "${dependency%% *}" 2>/dev/null) != "$dependency" ]]; then
       printf 'Install the matching full-profile package first: %s\n' "$dependency" >&2
       exit 1
@@ -60,7 +54,7 @@ import sys
 import tempfile
 
 repo = Path(sys.argv[1])
-full_profile = sys.argv[2].startswith('0.57.0-')
+full_profile = sys.argv[2].startswith('0.57.2-')
 home = Path.home()
 state = Path(os.environ.get('XDG_STATE_HOME', home / '.local/state'))
 config = Path(os.environ.get('XDG_CONFIG_HOME', home / '.config'))
@@ -143,6 +137,6 @@ fi
 
 "$repo/bin/omarchy-dev-link" "$repo" --no-reboot
 echo "Profile staged. Reboot this VM to activate the source checkout consistently."
-if [[ $expected_version == 0.57.0-* ]]; then
+if [[ $expected_version == 0.57.2-* ]]; then
   echo "After reboot, run: OMARCHY_THEME_WAIT=1 omarchy theme set everest-dark"
 fi

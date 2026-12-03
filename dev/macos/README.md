@@ -6,11 +6,11 @@ This opt-in desktop combines familiar Command-style window and application behav
 
 | Component | Selected package/source |
 | --- | --- |
-| Hyprland | `0.57.0-1.3`, upstream `0aa6745f705f2c4b0a5004eb019ef76e5bbdb426` plus explicit gesture cancellation and bounded native layer material geometry |
+| Hyprland | `0.57.2-1.1`, upstream `11cbc6c577b84ffb1edf4df3fc5b6128c3ae6947` plus explicit gesture cancellation, bounded native layer material geometry and an Aquamarine 0.15 build guard |
 | Hyprutils | `0.14.3-1.1`, matching native analytic spring implementation |
-| Hymission | `0.12.0-1.5`, source `d5b69aeae908719fd32a265d7ee715ac2ce9f042`, ABI guard, explicit search, keyboard focus/release fixes, responsive exit and reduced-motion policy |
-| Titlebars | `0.3.0-1.4`, source `b351b14bbed4b04ed55e6380e03784edcee68399`, opt-in client minimize capability and request routing |
-| Toolkit | `everest-gtk-theme 20261102-3` and original `everest-icons 20261102-3`, pinned recipes/checksums and license files |
+| Hymission | `0.13.0-1.1`, source `8eec039db1b6f22a7ea569ec62e484daa5a44ae3`, ABI guard, explicit search, keyboard focus/release fixes, responsive exit and reduced-motion policy |
+| Titlebars | `0.7.4-1.1`, source `7e901cb8f3e9b5c04fac26ffc36a93f209307521`, opt-in client minimize capability and request routing |
+| Toolkit | `everest-gtk-theme 20261102-4` and original `everest-icons 20261102-4`, pinned recipes/checksums and license files |
 | Desktop | This fork's single Quickshell process, opt-in app switcher and Control Center, default `everest-dark` and paired `everest` themes |
 
 Native recipes require exact compositor headers/packages; plugins compare the complete running/header ABI before installing hooks. The material extension changes blur shape without changing existing class layouts or hook signatures. The shell submits bounded logical card geometry only when it changes. Virtio's alpha-format workaround requires an explicit VM marker.
@@ -64,7 +64,7 @@ Copy source into `~/src/everest-desktop` excluding `.git` and build products. Ru
 From a guest terminal with Chromium closed:
 
 ```bash
-MACOS_HYPRLAND_PKGVER=0.57.0-1.3 dev/macos/guest-setup
+MACOS_HYPRLAND_PKGVER=0.57.2-1.1 dev/macos/guest-setup
 # Reboot, then inside the guest desktop:
 OMARCHY_THEME_WAIT=1 omarchy theme set everest-dark
 ```

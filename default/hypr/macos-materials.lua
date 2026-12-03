@@ -1,6 +1,6 @@
--- Optical material experiment: requires the matched 0.57 test stack and
+-- Optical material experiment: requires the matched 0.57.2 Everest stack and
 -- explicit card geometry from the shell's LayerMaterial helpers.
-if _G.omarchy_macos_desktop ~= true or hl.version() ~= "0.57.0" then
+if _G.omarchy_macos_desktop ~= true or hl.version() ~= "0.57.2" then
   return
 end
 

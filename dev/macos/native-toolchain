@@ -1,0 +1,98 @@
+#!/bin/bash
+# Builds the tools the Everest native recipes need (CMake, Ninja, sassc,
+# hyprwayland-scanner, hyprland-protocols and glaze) into one private prefix,
+# so the custom compositor can be built on an Omarchy host without root and
+# without installing build dependencies system-wide.
+#
+#   dev/macos/native-toolchain /path/to/toolchain
+#
+# Prints the environment to source before running makepkg. Rerunning skips
+# tools that are already built.
+set -euo pipefail
+
+if (( $# != 1 )); then
+  printf 'Usage: %s TOOLCHAIN_DIR\n' "${0##*/}" >&2
+  exit 2
+fi
+if (( EUID == 0 )); then
+  printf 'Run as your own user; the toolchain needs no root.\n' >&2
+  exit 1
+fi
+
+toolchain=$(realpath -m -- "$1")
+prefix=$toolchain/prefix
+src=$toolchain/src
+jobs=${MACOS_BUILD_JOBS:-$(nproc)}
+mkdir -p "$prefix" "$src"
+
+# Pinned to tags; each archive is checked before it is unpacked.
+scanner_version=0.4.6
+scanner_sha256=05f55fd1a20d8ca81b5030980fdb7c87147749230145bdb3745af2741d617f5c
+protocols_version=0.8.0
+protocols_sha256=e41ab206d89259fdf2059fdc523c39133e23ed9efa8b0ef0de9aeed61be96e72
+glaze_version=7.2.0
+glaze_sha256=17dba19ae63ae48f94994f00d49d5cb3c8f1306db1046c534c4828662490b7d4
+
+fetch() {
+  local url=$1 file=$2 sum=$3
+  if [[ ! -f $file ]]; then
+    curl -fsSL --retry 3 -o "$file.part" "$url"
+    mv "$file.part" "$file"
+  fi
+  if ! printf '%s  %s\n' "$sum" "$file" | sha256sum -c --quiet -; then
+    printf 'Checksum mismatch for %s\n' "$file" >&2
+    exit 1
+  fi
+}
+
+# Unpacks into a new directory each time and prints its path.
+unpack() {
+  local file=$1 dir
+  dir=$(mktemp -d "$src/${2}.XXXXXX")
+  tar -xzf "$file" -C "$dir" --strip-components=1
+  printf '%s\n' "$dir"
+}
+
+if [[ ! -x $toolchain/venv/bin/cmake || ! -x $toolchain/venv/bin/pysassc ]]; then
+  uv venv --quiet --allow-existing "$toolchain/venv"
+  # libsass's pysassc is the sassc command line on the same libsass engine.
+  uv pip install --quiet --python "$toolchain/venv/bin/python" 'cmake>=3.30' ninja 'libsass>=0.23'
+fi
+mkdir -p "$prefix/bin"
+ln -sfn "$toolchain/venv/bin/pysassc" "$prefix/bin/sassc"
+export PATH=$prefix/bin:$toolchain/venv/bin:$PATH
+export PKG_CONFIG_PATH=$prefix/lib/pkgconfig:$prefix/share/pkgconfig
+export CMAKE_PREFIX_PATH=$prefix
+
+if [[ ! -x $prefix/bin/hyprwayland-scanner ]]; then
+  fetch "https://github.com/hyprwm/hyprwayland-scanner/archive/v$scanner_version/hyprwayland-scanner-$scanner_version.tar.gz" \
+    "$src/hyprwayland-scanner-$scanner_version.tar.gz" "$scanner_sha256"
+  dir=$(unpack "$src/hyprwayland-scanner-$scanner_version.tar.gz" hyprwayland-scanner)
+  cmake -Wno-dev -S "$dir" -B "$dir/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$prefix" >/dev/null
+  cmake --build "$dir/build" --parallel "$jobs" >/dev/null
+  cmake --install "$dir/build" >/dev/null
+fi
+
+if [[ -z $(find "$prefix" -name hyprland-protocols.pc -print -quit) ]]; then
+  fetch "https://github.com/hyprwm/hyprland-protocols/archive/v$protocols_version/hyprland-protocols-$protocols_version.tar.gz" \
+    "$src/hyprland-protocols-$protocols_version.tar.gz" "$protocols_sha256"
+  dir=$(unpack "$src/hyprland-protocols-$protocols_version.tar.gz" hyprland-protocols)
+  cmake -Wno-dev -S "$dir" -B "$dir/build" -G Ninja -DCMAKE_INSTALL_PREFIX="$prefix" >/dev/null
+  cmake --install "$dir/build" >/dev/null
+fi
+
+if [[ ! -d $prefix/include/glaze ]]; then
+  fetch "https://github.com/stephenberry/glaze/archive/v$glaze_version/glaze-$glaze_version.tar.gz" \
+    "$src/glaze-$glaze_version.tar.gz" "$glaze_sha256"
+  dir=$(unpack "$src/glaze-$glaze_version.tar.gz" glaze)
+  cmake -Wno-dev -S "$dir" -B "$dir/build" -G Ninja -DCMAKE_INSTALL_PREFIX="$prefix" \
+    -Dglaze_DEVELOPER_MODE=OFF -Dglaze_ENABLE_FUZZING=OFF -DBUILD_TESTING=OFF >/dev/null
+  cmake --install "$dir/build" >/dev/null
+fi
+
+cat >"$toolchain/env" <<EOF
+export PATH="$prefix/bin:$toolchain/venv/bin:\$PATH"
+export PKG_CONFIG_PATH="$prefix/lib/pkgconfig:$prefix/share/pkgconfig\${PKG_CONFIG_PATH:+:\$PKG_CONFIG_PATH}"
+export CMAKE_PREFIX_PATH="$prefix\${CMAKE_PREFIX_PATH:+:\$CMAKE_PREFIX_PATH}"
+EOF
+printf 'Toolchain ready. Source %s before building.\n' "$toolchain/env"

@@ -17,7 +17,7 @@ extern "C" {
 #include <lua.h>
 }
 
-static constexpr auto COMMIT = "0aa6745f705f2c4b0a5004eb019ef76e5bbdb426";
+static constexpr auto COMMIT = "11cbc6c577b84ffb1edf4df3fc5b6128c3ae6947";
 static constexpr size_t CAPACITY = 20000;
 using Clock = std::chrono::steady_clock;
 struct Sample {

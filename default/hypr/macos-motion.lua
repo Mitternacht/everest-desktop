@@ -30,7 +30,7 @@ hl.animation({ leaf = "fadeLayersOut", enabled = true, speed = 1.0, bezier = "ev
 -- the critical spring in the isolated VM. Keep native spring physics an
 -- explicit research opt-in until it earns the default on target hardware.
 -- Its speed field is required syntax, not the spring's duration.
-if hl.version() == "0.57.0" and _G.omarchy_macos_spring_resize == true then
+if hl.version() == "0.57.2" and _G.omarchy_macos_spring_resize == true then
   hl.curve("everest-resize", { type = "spring", stiffness = 2500, damping = 100, mass = 1 })
   hl.animation({ leaf = "windowsMove", enabled = true, speed = 1.8, spring = "everest-resize" })
 else

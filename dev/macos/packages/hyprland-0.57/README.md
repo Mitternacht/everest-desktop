@@ -1,21 +1,25 @@
-# Isolated Hyprland 0.57 material stack
+# Everest Hyprland 0.57 stack
 
-These recipes are for a separate persistent VM overlay branched from the validated 0.56 checkpoint. They do not update the laptop or replace the working 0.56 experiment.
+Everest's own compositor build: upstream Hyprland 0.57.2 with Everest's patches, the private hyprutils it needs, and both native plugins rebuilt against it. These recipes never update the daily system's packages. `dev/macos/build-native` builds all six packages on an Omarchy host without root (see [Building on the host](#building-on-the-host)); the earlier VM-guest route below still works.
 
 | Recipe | Package version | Source |
 | --- | --- | --- |
 | `../hyprutils-0.14.3` | `hyprutils 0.14.3-1.1` | Official v0.14.3 archive, Arch recipe `afc476d71ed82e773e06a57b035e428b41bc33f2` |
-| `.` | `hyprland` and `hyprpm 0.57.0-1.3` | Official release commit `0aa6745f705f2c4b0a5004eb019ef76e5bbdb426`, Arch recipe `6b41d46e4a54182c9c13b26082ae728c16b9ca61` |
-| `../hymission-0.57` | `omarchy-hymission 0.12.0-1.4` | `d5b69aeae908719fd32a265d7ee715ac2ce9f042`, the commit behind `v0.12.0-v0.57.0` |
-| `../titlebars-0.57` | `omarchy-hyprland-titlebars 0.3.0-1.4` | `b351b14bbed4b04ed55e6380e03784edcee68399`, v0.3.0 |
+| `.` | `hyprland` and `hyprpm 0.57.2-1.1` | Official release commit `11cbc6c577b84ffb1edf4df3fc5b6128c3ae6947`, Arch recipe `6b41d46e4a54182c9c13b26082ae728c16b9ca61` |
+| `../hymission-0.57` | `omarchy-hymission 0.13.0-1.1` | `8eec039db1b6f22a7ea569ec62e484daa5a44ae3`, the commit behind `v0.13.0-v0.57.2` |
+| `../titlebars-0.57` | `omarchy-hyprland-titlebars 0.7.4-1.1` | `7e901cb8f3e9b5c04fac26ffc36a93f209307521`, v0.7.4 |
 
-The workspace patch routes a backend-cancelled native workspace gesture to the existing `CUnifiedWorkspaceSwipeGesture::cancel()`. A separate material patch accepts opt-in layer-local card geometry through the existing dispatch socket and replaces only the native blur shape. Both preserve existing class layouts and hook signatures; the release source is marked dirty. The original 0.56 cancellation patch must not be applied to this source. Builds default to two jobs; the core and utility recipes accept `MACOS_BUILD_JOBS`.
+The workspace patch routes a backend-cancelled native workspace gesture to the existing `CUnifiedWorkspaceSwipeGesture::cancel()`. A separate material patch accepts opt-in layer-local card geometry through the existing dispatch socket and replaces only the native blur shape. Both preserve existing class layouts and hook signatures; the release source is marked dirty. Hyprland 0.57.1 started calling Aquamarine 0.16's `setMaxBpc` while still declaring 0.15 as its minimum; `aquamarine-0.15-compat.patch` skips that one call when built against Omarchy's Aquamarine 0.15, so the build keeps matching the host's Aquamarine. Drop the patch once Omarchy ships Aquamarine 0.16. The original 0.56 cancellation patch must not be applied to this source. Builds default to two jobs; the core and utility recipes accept `MACOS_BUILD_JOBS`.
 
 Build Hyprutils first, then install it in the isolated material guest before building Hyprland. Install the new compositor/header package in that guest before building either native plugin; both plugin recipes refuse any installed compositor package except exactly `hyprland 0.57.0-1.3`, require `pkg-config` version `0.57.0`, and verify the installed header commit is `0aa6745f705f2c4b0a5004eb019ef76e5bbdb426`. The plugins also check their runtime/header API hash before installing hooks. Existing 0.56 native plugins must be removed from this overlay or replaced by the matching builds before booting its graphical test session. Keep the working 0.56 disk/checkpoint intact.
 
 The official release source archive includes pinned subprojects. Use the release archive in the recipe rather than substituting a plain GitHub tag archive. Its SHA-256 is `82d006ba9264fe67266c7d583c16f1a6c64d51424dbdc472c3e9c9d5ddfcd559`; Hyprutils' source SHA-256 is `87bbfc9549ed96316b0d592c16d01f58729b23a2999a5293b73eec620b40c5f5`. All recipe sources and local patches carry checked hashes.
 
 Compilation and CTest are preparation. Before accepting this stack, repeat the real compositor gesture regression, plugin hook verification, overview/search/titlebar interaction, material alpha clipping, scale and resource checks in the new VM. Real trackpad latency, hardware rendering, power and thermal behavior remain laptop test-session checks.
+
+### Building on the host
+
+`dev/macos/build-native [WORK_DIR]` (default `../native` beside the checkout) builds the six preview packages in order: hyprutils, Hyprland, titlebars, Hymission, Everest GTK and Everest icons. `dev/macos/native-toolchain` first puts CMake, Ninja, sassc, hyprwayland-scanner, hyprland-protocols and glaze into a private prefix, so nothing is installed system-wide and no root is needed. makepkg runs with `--nodeps`; hyprutils and Hyprland are unpacked into `WORK_DIR/sysroot` after building, with their pkg-config files pointed there, and the plugin recipes' version guards read the staged compositor from `MACOS_NATIVE_SYSROOT` in place of `pacman -Q`. Everything else links against the host's own Aquamarine, Hyprlang, Hyprcursor, Hyprgraphics and Hyprwire, which is what the preview's `check-native.py` requires; rebuild after a system update changes them. A package already built from the current recipe is kept.
 
 ### Reusing a prepared build cache
 

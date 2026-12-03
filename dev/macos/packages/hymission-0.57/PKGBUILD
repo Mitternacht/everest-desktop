@@ -1,25 +1,25 @@
-# Hymission v0.12.0-v0.57.0; the annotated tag peels to d5b69ae.
+# Hymission v0.13.0-v0.57.2; the annotated tag peels to 8eec039.
 # Upstream already guards its exact runtime/header ABI before installing hooks.
 # Build only in the development environment. Never load into the daily session.
 pkgname=omarchy-hymission
-pkgver=0.12.0
-pkgrel=1.5
+pkgver=0.13.0
+pkgrel=1.1
 pkgdesc='Pinned Mission Control overview for the experimental Omarchy macOS session'
 arch=('x86_64' 'aarch64')
 url='https://github.com/gfhdhytghd/hymission'
 license=('GPL-3.0-only')
-_commit=d5b69aeae908719fd32a265d7ee715ac2ce9f042
-_hyprland_pkgver=0.57.0-1.3
-_hyprland_commit=0aa6745f705f2c4b0a5004eb019ef76e5bbdb426
+_commit=8eec039db1b6f22a7ea569ec62e484daa5a44ae3
+_hyprland_pkgver=0.57.2-1.1
+_hyprland_commit=11cbc6c577b84ffb1edf4df3fc5b6128c3ae6947
 depends=("hyprland=$_hyprland_pkgver" 'lua' 'glib2' 'gtk4' 'libadwaita' 'gtk4-layer-shell')
 makedepends=('cmake' 'pkgconf')
 provides=("hymission=$pkgver")
 conflicts=('hymission' 'hymission-git')
 source=("hymission-$_commit.tar.gz::$url/archive/$_commit.tar.gz" 'omarchy-titlebars.patch' 'search-behavior.patch' 'motion-policy.patch')
-sha256sums=('ba82183fbf1de3476ece3b281282d3f02525cb12643dfc13f26ffefe54b9b320'
+sha256sums=('0a1c5c5a3786aaf55690ddfb9eb5c259305e14ac66679887090dc0fccbae680c'
             'dee0038bdad5ec75a58c08a200b99e09b987455d8434651eb2f14f1e66af774c'
             '93d5e66f04319dc50c371875602701a64da6ef9d18b7c16498e4e6f7342b4a0e'
-            'df95d6260eb37b80497789afaaec6859450432d9cd19a60c8a15e4aea094239b')
+            '820ff38f19912f9c09f70f1d7de9f5ed8747435c66174cc7a6d9d24accfc67b5')
 
 prepare() {
   patch -d "hymission-$_commit" -Np1 -i "$srcdir/omarchy-titlebars.patch"
@@ -27,13 +27,23 @@ prepare() {
   patch -d "hymission-$_commit" -Np1 -i "$srcdir/motion-policy.patch"
 }
 
+# The installed compositor package, or the one dev/macos/build-native staged
+# into MACOS_NATIVE_SYSROOT when building on a host without installing it.
+_hyprland_installed() {
+  if [[ -n ${MACOS_NATIVE_SYSROOT:-} ]]; then
+    sed -n 's/^pkgver = \(.*\)$/hyprland \1/p' "$MACOS_NATIVE_SYSROOT/.PKGINFO-hyprland"
+  else
+    pacman -Q hyprland
+  fi
+}
+
 build() {
   # A matching generic plugin API does not establish native hook/inline ABI.
   # Refuse to compile against headers from a different packaged compositor.
   local installed headers_commit
-  installed=$(pacman -Q hyprland) || return 1
-  headers_commit=$(sed -n 's/^#define GIT_COMMIT_HASH *"\([^"]*\)".*/\1/p' /usr/include/hyprland/src/version.h)
-  if [[ $installed != "hyprland $_hyprland_pkgver" ]] || [[ $(pkg-config --modversion hyprland) != "0.57.0" ]] || [[ $headers_commit != "$_hyprland_commit" ]]; then
+  installed=$(_hyprland_installed) || return 1
+  headers_commit=$(sed -n 's/^#define GIT_COMMIT_HASH *"\([^"]*\)".*/\1/p' "${MACOS_NATIVE_SYSROOT:-}/usr/include/hyprland/src/version.h")
+  if [[ $installed != "hyprland $_hyprland_pkgver" ]] || [[ $(pkg-config --modversion hyprland) != "${_hyprland_pkgver%-*}" ]] || [[ $headers_commit != "$_hyprland_commit" ]]; then
     printf 'Build requires hyprland %s and its matching development headers.\n' "$_hyprland_pkgver" >&2
     return 1
   fi
@@ -42,7 +52,7 @@ build() {
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_INSTALL_PREFIX=/usr \
     -DBUILD_TESTING=ON
-  cmake --build build --parallel 2
+  cmake --build build --parallel "${MACOS_BUILD_JOBS:-2}"
 }
 
 check() {

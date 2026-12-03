@@ -162,6 +162,16 @@ class PreviewFiles(unittest.TestCase):
     self.assertEqual(selected["everest-icons"]["path"], package)
     self.assertEqual(selected["everest-icons"]["sha256"], stage.digest(package))
 
+  def test_package_selection_takes_sysroot_builds_from_their_recorded_provenance(self):
+    package = self.package("a" * 64)
+    pins = {"everest-icons": {"version": "20261102-2", "pkgbuild_sha256": "a" * 64}}
+    record = {"sha256": stage.digest(package), "sysroot": {"hyprutils": "0.14.3-1.1"}}
+    (self.root / stage.PROVENANCE).write_text(json.dumps({package.name: record}))
+    self.assertEqual(stage.select_packages(self.root, pins)["everest-icons"]["built_with"], {"hyprutils": "0.14.3-1.1"})
+    (self.root / stage.PROVENANCE).write_text(json.dumps({package.name: dict(record, sha256="0" * 64)}))
+    with self.assertRaisesRegex(RuntimeError, "recorded sysroot build"):
+      stage.select_packages(self.root, pins)
+
   def test_package_selection_refuses_same_version_built_from_another_recipe(self):
     self.package("b" * 64)
     with self.assertRaisesRegex(RuntimeError, "not built from the fork's"):
@@ -195,8 +205,8 @@ class PreviewFiles(unittest.TestCase):
 
   def test_compatibility_requires_exact_final_build_and_motion_policy(self):
     commits = {"_commit": "a" * 40, "_hyprland_commit": "b" * 40}
-    expected = {"hyprland": "0.57.0-1.3", "omarchy-hymission": "0.12.0-1.5"}
-    values = {"hyprland": expected["hyprland"], "hymission": "0.12.0", "profile_api": "1",
+    expected = {"hyprland": "0.57.2-1.1", "omarchy-hymission": "0.13.0-1.1"}
+    values = {"hyprland": expected["hyprland"], "hymission": "0.13.0", "profile_api": "1",
               "source": commits["_commit"], "hyprland_commit": commits["_hyprland_commit"],
               "package": expected["omarchy-hymission"], "motion_policy": "1"}
     stage.validate_compatibility(values, expected, commits)
@@ -206,14 +216,9 @@ class PreviewFiles(unittest.TestCase):
       with self.assertRaisesRegex(RuntimeError, "requires exact package provenance"):
         stage.validate_compatibility(missing, expected, commits)
     with self.assertRaisesRegex(RuntimeError, "package does not match"):
-      stage.validate_compatibility(dict(values, package="0.12.0-1.4"), expected, commits)
-
-  def test_compatibility_keeps_retained_14_qa_manifest_supported(self):
-    commits = {"_commit": "a" * 40, "_hyprland_commit": "b" * 40}
-    expected = {"hyprland": "0.57.0-1.3", "omarchy-hymission": "0.12.0-1.4"}
-    values = {"hyprland": expected["hyprland"], "hymission": "0.12.0", "profile_api": "1",
-              "source": commits["_commit"], "hyprland_commit": commits["_hyprland_commit"]}
-    stage.validate_compatibility(values, expected, commits)
+      stage.validate_compatibility(dict(values, package="0.13.0-1.0"), expected, commits)
+    with self.assertRaisesRegex(RuntimeError, "motion_policy=1"):
+      stage.validate_compatibility(dict(values, motion_policy="0"), expected, commits)
 
   def test_command_refuses_daily_uid_before_accessing_profile(self):
     account = pwd.getpwuid(os.getuid())

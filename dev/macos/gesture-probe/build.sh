@@ -5,8 +5,8 @@ source_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 output=${1:-$source_dir/macos-gesture-probe.so}
 
 version=$(pkg-config --modversion hyprland)
-if [[ $version != "0.56.2" && $version != "0.57.0" ]]; then
-  printf 'Gesture probe requires the selected Hyprland 0.56.2 or 0.57.0 development headers.\n' >&2
+if [[ $version != "0.56.2" && $version != "0.57.2" ]]; then
+  printf 'Gesture probe requires the selected Hyprland 0.56.2 or 0.57.2 development headers.\n' >&2
   exit 1
 fi
 

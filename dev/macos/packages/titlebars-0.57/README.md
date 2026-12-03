@@ -1,8 +1,8 @@
-# Omarchy titlebars for the 0.57 material VM
+# Omarchy titlebars for the Everest 0.57.2 stack
 
-This recipe builds upstream v0.3.0 from commit `b351b14bbed4b04ed55e6380e03784edcee68399`. It carries no renderer patch. The source archive SHA-256 is `b0f9d943da34cdeec56dac70661d86e94f63eaf2ef3c7f327b13b6fb1f9cc4fd`.
+This recipe builds upstream v0.7.4 from commit `7e901cb8f3e9b5c04fac26ffc36a93f209307521`, which has the drawn button shapes, transparent button faces and app icons the rebased Omarchy configuration uses. It carries no renderer patch. The source archive SHA-256 is `01d9f2800bcf37adc095f799b828b4bbbd1624a320a89adc2cc8deb296b08dd2`.
 
-The package is `omarchy-hyprland-titlebars 0.3.0-1.4`, installed to the existing `/usr/lib/omarchy-hyprland-titlebars/titlebars.so` path. Both its package dependency and build guard require exactly `hyprland 0.57.0-1.3`, with matching `0aa6745f705f2c4b0a5004eb019ef76e5bbdb426` development headers. Its upstream runtime/header hash guard remains unchanged. Release `1.3` introduced client minimize against core `0.57.0-1.2`; release `1.4` preserves that behavior against the bounded-material core.
+The package is `omarchy-hyprland-titlebars 0.7.4-1.1`, installed to the existing `/usr/lib/omarchy-hyprland-titlebars/titlebars.so` path. Both its package dependency and build guard require exactly `hyprland 0.57.2-1.1`, with matching `11cbc6c577b84ffb1edf4df3fc5b6128c3ae6947` development headers, read from `MACOS_NATIVE_SYSROOT` when `dev/macos/build-native` builds on the host. Its upstream runtime/header hash guard remains unchanged. The client minimize patch was ported from 0.3.0 onto 0.7.4's plugin lifecycle: its window-close listener lives with the plugin's other listeners and is dropped before the advertised capabilities are restored on unload.
 
 Build after the isolated material VM receives the new compositor headers. Do not use the 0.56 titlebar binary in this guest, and keep the validated 0.56 overlay unchanged. Traffic-light styling remains in the Omarchy profile's existing workspace-mode configuration.
 

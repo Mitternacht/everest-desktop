@@ -1,30 +1,40 @@
-# Native Omarchy titlebars v0.3.0 for the isolated Hyprland0.57 material VM.
+# Native Omarchy titlebars v0.7.4 for the Everest Hyprland 0.57.2 stack.
 pkgname=omarchy-hyprland-titlebars
-pkgver=0.3.0
-pkgrel=1.4
+pkgver=0.7.4
+pkgrel=1.1
 pkgdesc="Titlebars for Omarchy's experimental floating desktop"
 arch=('x86_64' 'aarch64')
 url='https://github.com/omacom/omarchy-hyprland-titlebars'
 license=('BSD-3-Clause' 'MIT')
-_commit=b351b14bbed4b04ed55e6380e03784edcee68399
-_hyprland_pkgver=0.57.0-1.3
-_hyprland_commit=0aa6745f705f2c4b0a5004eb019ef76e5bbdb426
+_commit=7e901cb8f3e9b5c04fac26ffc36a93f209307521
+_hyprland_pkgver=0.57.2-1.1
+_hyprland_commit=11cbc6c577b84ffb1edf4df3fc5b6128c3ae6947
 depends=('glibc' 'libgcc' 'libstdc++' 'hyprlang' 'hyprutils' "hyprland=$_hyprland_pkgver")
 makedepends=('cmake' 'pkgconf')
 options=('!lto' '!debug')
 source=("$pkgname-$_commit.tar.gz::$url/archive/$_commit.tar.gz" 'client-minimize.patch')
-sha256sums=('b0f9d943da34cdeec56dac70661d86e94f63eaf2ef3c7f327b13b6fb1f9cc4fd'
-            '94c9cadac70a1fdd485ac450320b4500b7b85349374748d05bfe5093187f855e')
+sha256sums=('01d9f2800bcf37adc095f799b828b4bbbd1624a320a89adc2cc8deb296b08dd2'
+            'b0156565f40af9944141669af1ddb0be414e6bb419aac3566299ad8edb7e772a')
 
 prepare() {
   patch -d "$pkgname-$_commit" -Np1 -i "$srcdir/client-minimize.patch"
 }
 
+# The installed compositor package, or the one dev/macos/build-native staged
+# into MACOS_NATIVE_SYSROOT when building on a host without installing it.
+_hyprland_installed() {
+  if [[ -n ${MACOS_NATIVE_SYSROOT:-} ]]; then
+    sed -n 's/^pkgver = \(.*\)$/hyprland \1/p' "$MACOS_NATIVE_SYSROOT/.PKGINFO-hyprland"
+  else
+    pacman -Q hyprland
+  fi
+}
+
 build() {
   local installed headers_commit
-  installed=$(pacman -Q hyprland) || return 1
-  headers_commit=$(sed -n 's/^#define GIT_COMMIT_HASH *"\([^"]*\)".*/\1/p' /usr/include/hyprland/src/version.h)
-  if [[ $installed != "hyprland $_hyprland_pkgver" ]] || [[ $(pkg-config --modversion hyprland) != "0.57.0" ]] || [[ $headers_commit != "$_hyprland_commit" ]]; then
+  installed=$(_hyprland_installed) || return 1
+  headers_commit=$(sed -n 's/^#define GIT_COMMIT_HASH *"\([^"]*\)".*/\1/p' "${MACOS_NATIVE_SYSROOT:-}/usr/include/hyprland/src/version.h")
+  if [[ $installed != "hyprland $_hyprland_pkgver" ]] || [[ $(pkg-config --modversion hyprland) != "${_hyprland_pkgver%-*}" ]] || [[ $headers_commit != "$_hyprland_commit" ]]; then
     printf 'Build requires hyprland %s and its matching development headers.\n' "$_hyprland_pkgver" >&2
     return 1
   fi
@@ -33,7 +43,7 @@ build() {
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_INSTALL_PREFIX=/usr \
     -DBUILD_TESTING=ON
-  cmake --build build --parallel 2
+  cmake --build build --parallel "${MACOS_BUILD_JOBS:-2}"
 }
 
 check() {

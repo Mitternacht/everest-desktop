@@ -139,7 +139,7 @@ require("default.hypr.macos-keys")
 -- Package/runtime guards belong in the session's loader, before dlopen. This
 -- module only uses a matching, already-loaded plugin; it never loads a DSO.
 local hymission
-local required_overview = hl.version() == "0.56.2" and "0.11.0" or hl.version() == "0.57.0" and "0.12.0"
+local required_overview = hl.version() == "0.56.2" and "0.11.0" or hl.version() == "0.57.2" and "0.13.0"
 for _, plugin in ipairs(hl.get_loaded_plugins()) do
   if plugin.name == "hymission" and plugin.version == required_overview then
     hymission = hl.plugin and hl.plugin.hymission

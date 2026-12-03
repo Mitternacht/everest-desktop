@@ -14,7 +14,7 @@ extern "C" {
 }
 
 static constexpr auto BASELINE_COMMIT = "efb50993780079460b0cbed1363e2166a2de1d9f";
-static constexpr auto MATERIAL_COMMIT = "0aa6745f705f2c4b0a5004eb019ef76e5bbdb426";
+static constexpr auto MATERIAL_COMMIT = "11cbc6c577b84ffb1edf4df3fc5b6128c3ae6947";
 static bool           active          = false;
 static uint32_t       fingers         = 3;
 
@@ -69,7 +69,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     const std::string client = __hyprland_api_get_client_hash();
     const bool supported = server.starts_with(std::string(BASELINE_COMMIT) + "_aq_") || server.starts_with(std::string(MATERIAL_COMMIT) + "_aq_");
     if (!supported || client != server)
-        throw std::runtime_error("macos_probe: requires the exact selected Hyprland 0.56.2 or 0.57.0 header/runtime ABI");
+        throw std::runtime_error("macos_probe: requires the exact selected Hyprland 0.56.2 or 0.57.2 header/runtime ABI");
 
     if (!HyprlandAPI::addLuaFunction(handle, "macos_probe", "begin", begin) ||
         !HyprlandAPI::addLuaFunction(handle, "macos_probe", "update", update) ||

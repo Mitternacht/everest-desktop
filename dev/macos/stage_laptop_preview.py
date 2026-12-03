@@ -85,9 +85,25 @@ def recipe_pins(fork):
   return pins
 
 
+# dev/macos/build-native compiles against private packages unpacked into a
+# sysroot, which makepkg's .BUILDINFO cannot list; it records them per archive.
+PROVENANCE = "sysroot-provenance.json"
+
+
+def sysroot_provenance(folder):
+  path = folder / PROVENANCE
+  if not path.is_file():
+    return {}
+  records = json.loads(path.read_text())
+  if not isinstance(records, dict) or not all(isinstance(record, dict) and isinstance(record.get("sysroot"), dict) for record in records.values()):
+    raise RuntimeError(f"{PROVENANCE} must map archive names to sysroot records")
+  return records
+
+
 def select_packages(folder, pins):
   selected = {}
   missing = []
+  provenance = sysroot_provenance(folder)
   for name, pin in pins.items():
     architecture = "x86_64" if name in NATIVE else "any"
     # Transfers publish by atomic rename. Open only the exact makepkg name, never
@@ -112,6 +128,11 @@ def select_packages(folder, pins):
       if not match:
         raise RuntimeError(f"{paths[0].name}: invalid installed dependency in .BUILDINFO: {value}")
       built_with[match[1]] = match[2]
+    record = provenance.get(paths[0].name)
+    if record is not None:
+      if record.get("sha256") != digest(paths[0]):
+        raise RuntimeError(f"{paths[0].name} does not match its recorded sysroot build; rebuild it with dev/macos/build-native")
+      built_with.update(record["sysroot"])
     selected[name] = {"path": paths[0], "pkgname": name, "pkgver": pin["version"], "arch": architecture,
                       "sha256": digest(paths[0]), "pkgbuild_sha256": pin["pkgbuild_sha256"],
                       "built_with": built_with}
@@ -143,12 +164,13 @@ def validate_compatibility(values, expected, commits):
       or values.get("hyprland_commit") != commits["_hyprland_commit"]):
     raise RuntimeError("Hymission compatibility manifest does not match the selected compositor/profile")
   selected = expected["omarchy-hymission"]
-  if "package" in values and values["package"] != selected:
+  # The bundle must identify its exact loaded build and the reduced-motion policy.
+  if "package" not in values or "motion_policy" not in values:
+    raise RuntimeError("Hymission requires exact package provenance and motion_policy=1")
+  if values["package"] != selected:
     raise RuntimeError("Hymission manifest package does not match the selected archive")
-  # The retained 1.4 QA build predates this provenance. The final 1.5 bundle
-  # must identify its exact loaded build and the reduced-motion policy.
-  if selected == "0.12.0-1.5" and (values.get("package") != selected or values.get("motion_policy") != "1"):
-    raise RuntimeError("Hymission 1.5 requires exact package provenance and motion_policy=1")
+  if values["motion_policy"] != "1":
+    raise RuntimeError("Hymission requires exact package provenance and motion_policy=1")
 
 
 def extract_package(path, destination):
