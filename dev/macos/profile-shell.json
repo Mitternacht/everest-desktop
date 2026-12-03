@@ -25,6 +25,7 @@
   "dock": {
     "appearance": "glass",
     "position": "bottom",
+    "visibility": "always",
     "iconSize": 48,
     "slotSize": 64,
     "padding": 8,

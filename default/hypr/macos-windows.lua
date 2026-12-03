@@ -91,8 +91,9 @@ local function gaps()
 end
 
 -- The part of a monitor a tiled window may cover: clear of the bar's
--- reserved edge and of a Dock that stays out. The Dock reserves nothing, so
--- windows put under it stay there; one the user tiles does not go under it.
+-- reserved edge and of a Dock that stays out. The Dock reserves nothing (it
+-- places itself from the reserved edges), so windows the user drags under it
+-- stay there; one that is tiled, or opens, does not go under it.
 function M.area(monitor)
   if not monitor or not monitor.width then
     return nil
@@ -144,6 +145,43 @@ local function place(window, frame)
     return
   end
   set_content_box(window, frame)
+end
+
+-- A window that opens floating where the Dock stays out ends above it: one
+-- reaching into the Dock's band is lifted clear, and shortened only when it
+-- would not fit between the bar and the Dock. Only as it opens; the user may
+-- still drag a window under the Dock.
+function M.keep_clear(window)
+  if not window or not window.floating or (window.fullscreen or 0) ~= 0 or not window.monitor then
+    return false
+  end
+  local dock = docks[window.monitor.name]
+  local area = dock and (tonumber(dock.band) or 0) > 0 and M.area(window.monitor)
+  if not area then
+    return false
+  end
+
+  local framed = plugin("frame")
+  local frame = framed and framed({ window = selector(window) }) or content_box(window)
+  local margin = gaps().outer
+  local target = { x = frame.x, y = frame.y, w = frame.w, h = frame.h }
+  if dock.edge == "bottom" then
+    local limit = area.y + area.height - margin
+    if frame.y + frame.h <= limit then
+      return false
+    end
+    target.y = math.max(area.y + margin, limit - frame.h)
+    target.h = math.min(frame.h, limit - target.y)
+  else
+    local first, limit = area.x + margin, area.x + area.width - margin
+    if (dock.edge == "left" and frame.x >= first) or (dock.edge == "right" and frame.x + frame.w <= limit) then
+      return false
+    end
+    target.x = dock.edge == "left" and first or math.max(first, limit - frame.w)
+    target.w = math.min(frame.w, limit - target.x)
+  end
+  place(window, target)
+  return true
 end
 
 -- Tiles only floating windows: a tiled workspace already lays its windows out.
@@ -638,6 +676,7 @@ local function bind_chords()
 end
 
 function M.setup()
+  on("window.open", M.keep_clear)
   on("window.fullscreen", fullscreen_changed)
   on("window.move_to_workspace", moved)
   on("window.close", closed)

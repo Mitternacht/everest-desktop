@@ -92,6 +92,14 @@ local plain = M.area(monitor)
 assert(plain.x == 1920 and plain.y == 28 and plain.width == 1920 and plain.height == 1052, "the area ignores scale or the bar")
 M.dock("DP-1", "bottom", 92, {})()
 assert(M.area(monitor).height == 960, "a Dock that stays out was covered")
+local opening = { address = "0xd", floating = true, fullscreen = 0, monitor = monitor, at = { x = 2100, y = 400 }, size = { x = 900, y = 620 } }
+dispatched = {}
+handlers["window.open"](opening)
+assert(#dispatched == 2 and dispatched[1].spec.y == 620 and dispatched[2].spec.y == 358, "a window opening under the Dock was not lifted above it")
+dispatched = {}
+opening.at.y = 100
+handlers["window.open"](opening)
+assert(#dispatched == 0, "a window already clear of the Dock was moved")
 M.dock("DP-1", "bottom", 0, {})()
 assert(M.area(monitor).height == 1052, "a hidden Dock still took room")
 
