@@ -21,6 +21,8 @@ ShellRoot {
   settings.watchFiles: false
 
   readonly property string run: "/run/omarchy-splash"
+  // The look the image was built with, if any (etc/initcpio/install/omarchy-splash).
+  readonly property string appearance: "/usr/lib/omarchy-splash/appearance"
 
   // splash: logo only. password: the unlock field. progress: after Enter.
   property string phase: "splash"

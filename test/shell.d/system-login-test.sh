@@ -89,6 +89,11 @@ rm "$tree/etc/systemd/system/graphical.target.wants/$cleanup"
 login --from-sddm
 assert_login "a disabled one-boot cleanup does not suppress permanent autologin" alice alice
 
+printf '[Autologin]\nUser=\nSession=\n' >"$tree/etc/sddm.conf.d/zz-no-autologin.conf"
+login --from-sddm
+assert_login "a later SDDM file that clears autologin keeps greetd asking for the password" alice ""
+rm "$tree/etc/sddm.conf.d/zz-no-autologin.conf"
+
 rm "$tree/etc/sddm.conf.d/autologin.conf"
 printf '[Last]\nSession=omarchy.desktop\nUser=alice\n' >"$tree/var/lib/sddm/state.conf"
 login --from-sddm
@@ -105,3 +110,39 @@ assert_login "nothing from SDDM leaves the login screen to nobody in particular"
 login alice --autologin
 login --reset
 assert_login "--reset forgets the user and the autologin" "" ""
+
+# default/splash/login-session starts the chosen session, and Omarchy's
+# whenever Everest's own checks refuse to start.
+session="$test_tmp/session"
+mkdir -p "$session/bin"
+sed "s|/var/lib/omarchy/login/session|$session/default|g; s|^everest=.*|everest=$session/everest|" \
+  "$ROOT/default/splash/login-session" >"$session/login-session"
+cat >"$session/bin/systemd-cat" <<'SH'
+#!/bin/bash
+cat >/dev/null 2>&1 </dev/stdin || true
+if [[ $* != *--priority=err* ]]; then
+  echo "${@:2}"
+fi
+SH
+chmod +x "$session/bin/systemd-cat"
+
+started() {
+  PATH="$session/bin:$PATH" bash "$session/login-session" "$@" </dev/null
+}
+
+install_everest() {
+  printf '#!/bin/bash\n[[ ${1:-} != --check ]] || exit %s\n' "$1" >"$session/everest"
+  chmod +x "$session/everest"
+}
+
+omarchy="uwsm start -g -1 -e -D Hyprland hyprland.desktop"
+[[ $(started everest) == "$omarchy" ]] || fail "a missing Everest starts Omarchy" "$(started everest)"
+install_everest 0
+[[ $(started everest) == "$session/everest" && $(started) == "$omarchy" ]] ||
+  fail "the login screen's choice starts Everest" "$(started everest; started)"
+echo everest >"$session/default"
+[[ $(started) == "$session/everest" && $(started omarchy) == "$omarchy" ]] ||
+  fail "autologin takes the default, and a choice overrides it" "$(started; started omarchy)"
+install_everest 1
+[[ $(started) == "$omarchy" ]] || fail "an Everest that cannot start falls back to Omarchy" "$(started)"
+pass "login-session starts the chosen session and falls back to Omarchy"

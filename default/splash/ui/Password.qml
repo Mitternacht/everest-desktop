@@ -31,10 +31,13 @@ QtObject {
   }
 
   // Plymouth's line editing, plus Tab to toggle visibility, Shift+Tab to cycle
-  // layouts, and Alt+F8 to hold-reveal. Returns the action for Splash.qml's
+  // layouts, Up and Down to pick the session where there is a choice, and Alt+F8 to hold-reveal. Returns the action for Splash.qml's
   // key handler so key routing can be tested without a Wayland window.
-  function actionForKey(key, modifiers, text, isAutoRepeat, fieldVisible, layoutCount) {
+  function actionForKey(key, modifiers, text, isAutoRepeat, fieldVisible, layoutCount, sessionCount) {
     const extraModifiers = modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)
+    if ((key === Qt.Key_Up || key === Qt.Key_Down) && !extraModifiers && fieldVisible && sessionCount > 1) {
+      return key === Qt.Key_Up ? "previousSession" : "nextSession"
+    }
     const backtab = key === Qt.Key_Backtab || (key === Qt.Key_Tab && (modifiers & Qt.ShiftModifier))
     if (backtab && !extraModifiers) {
       return !isAutoRepeat && fieldVisible && layoutCount > 1 ? "nextLayout" : "ignore"

@@ -53,6 +53,27 @@ configured_user() {
   sed -n "s|^command = \"$splash/greeter \\([^\"]*\\)\"\$|\\1|p" "$config" | head -n 1
 }
 
+# Whether SDDM's files, read in order with the later ones winning, end up with
+# an empty [Autologin] User=: autologin switched off by a file other than the
+# autologin.conf that names the owner.
+sddm_autologin_off() {
+  local file
+  local -a files=()
+  local LC_COLLATE=C
+  for file in "$root"/etc/sddm.conf.d/*.conf "$root/etc/sddm.conf"; do
+    [[ -f $file ]] && files+=("$file")
+  done
+  (( ${#files[@]} )) || return 1
+  awk '
+    FNR == 1 { section = "" }
+    /^[[:space:]]*\[/ { section = $0; gsub(/[[:space:]]/, "", section) }
+    section == "[Autologin]" && match($0, /^[[:space:]]*User[[:space:]]*=[[:space:]]*/) {
+      value = substr($0, RLENGTH + 1); found = 1
+    }
+    END { exit !(found && value ~ /^[[:space:]]*$/) }
+  ' "${files[@]}"
+}
+
 user_exists() {
   if [[ -n $root ]]; then
     grep -q "^$1:" "$root/etc/passwd" 2>/dev/null
@@ -78,7 +99,7 @@ case ${1:-} in
       # autologin. Its pending cleanup only removes SDDM's file; importing
       # that exception here would make greetd keep it on every later boot.
       cleanup=$root/etc/systemd/system/graphical.target.wants/omarchy-provision-autologin-once.service
-      if [[ -e $cleanup || -L $cleanup ]]; then
+      if [[ -e $cleanup || -L $cleanup ]] || sddm_autologin_off; then
         autologin=false
       else
         autologin=true

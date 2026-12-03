@@ -12,8 +12,21 @@ ShellRoot {
   id: root
 
   readonly property string user: Quickshell.env("OMARCHY_GREETER_USER") ?? ""
+  // The sessions default/splash/greeter found installed, starting on the one
+  // autologin would start.
+  readonly property var sessions: (Quickshell.env("OMARCHY_GREETER_SESSIONS") || "omarchy").split(" ")
+  property int sessionIndex: Math.max(0, sessions.indexOf(Quickshell.env("OMARCHY_GREETER_SESSION") || "omarchy"))
+  readonly property int sessionCount: sessions.length
+  readonly property string sessionName: ({ omarchy: "Omarchy", everest: "Everest" })[sessions[sessionIndex]] ?? sessions[sessionIndex]
   // default/splash/login-session, which autologin starts too.
-  readonly property var session: ["/usr/share/omarchy/default/splash/login-session"]
+  readonly property var session: ["/usr/share/omarchy/default/splash/login-session", sessions[sessionIndex]]
+
+  function nextSession(step) {
+    if (phase !== "password") return
+    sessionIndex = (sessionIndex + step + sessions.length) % sessions.length
+  }
+
+  readonly property string appearance: Quickshell.env("OMARCHY_LOGIN_APPEARANCE") || "/var/lib/omarchy/login/appearance"
 
   // password: the field. progress: while greetd checks it and starts the
   // session.

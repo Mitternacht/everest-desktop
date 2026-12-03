@@ -100,6 +100,17 @@ build() {
     add_file "$file" "/usr/lib/omarchy-splash/ui/${file##*/}"
   done
 
+  # An optional look for the splash (ui/Appearance.qml), the same one the login
+  # screen reads from the real root. Only the files the splash draws go in.
+  local appearance=/var/lib/omarchy/login/appearance
+  if [[ -f $appearance/colors ]]; then
+    for file in colors wallpaper.png wallpaper-blur.png mark.png wordmark.png; do
+      if [[ -f $appearance/$file ]]; then
+        add_file "$appearance/$file" "/usr/lib/omarchy-splash/appearance/$file" 644
+      fi
+    done
+  fi
+
   add_runscript
 }
 

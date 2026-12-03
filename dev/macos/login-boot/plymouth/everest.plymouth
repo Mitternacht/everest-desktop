@@ -1,0 +1,11 @@
+[Plymouth Theme]
+Name=Everest
+Description=Everest splash: alpenglow ridges, the peak mark and a thin progress bar.
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/everest
+ScriptFile=/usr/share/plymouth/themes/everest/everest.script
+ConsoleLogBackgroundColor=0x0b1020
+MonospaceFont=Cantarell 11
+Font=Cantarell 11

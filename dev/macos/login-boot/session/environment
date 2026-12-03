@@ -1,0 +1,13 @@
+# POSIX syntax: sourced by the Everest entrypoints, and last by uwsm's
+# environment loader, after the packaged bootstrap has selected /usr/share/omarchy.
+export OMARCHY_MACOS_PREFIX="@@PREFIX@@"
+export OMARCHY_PATH="$OMARCHY_MACOS_PREFIX/source/omarchy"
+export PATH="@@SESSION@@/bin:$OMARCHY_PATH/bin:$PATH"
+case ":${XDG_DATA_DIRS:-}:" in
+  *":$OMARCHY_MACOS_PREFIX/usr/share:"*) ;;
+  *) export XDG_DATA_DIRS="$OMARCHY_MACOS_PREFIX/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" ;;
+esac
+export XKB_CONFIG_EXTRA_PATH="$OMARCHY_MACOS_PREFIX/etc/xkb"
+export HYPRLAND_NO_RT=1
+# Private libraries belong only to native ELF invocations, never this environment.
+unset LD_LIBRARY_PATH
