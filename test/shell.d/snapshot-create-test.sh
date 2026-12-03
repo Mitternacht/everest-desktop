@@ -78,6 +78,30 @@ grep -qFx 'snapper -c root cleanup number' "$test_tmp/calls.log" ||
   fail "snapshot create prunes older snapshots"
 pass "snapshot create snapshots every configured Snapper config"
 
+# Listing Limine's snapshots takes root, so create leaves a copy the Software
+# Update window can read back without it.
+printf '#!/bin/bash\necho limine\n' >"$fake_bin/omarchy-boot-backend"
+cat >"$fake_bin/snapper" <<'STUB'
+#!/bin/bash
+if [[ "$*" == *"list-configs"* ]]; then
+  printf 'config,subvolume\nroot,/\n'
+elif [[ "$*" == *" create "*" -p" ]]; then
+  echo 9
+elif [[ "$*" == *" list "* ]]; then
+  printf 'number,date,description\n9,2026-12-03 13:05:14,4.0.0\n'
+fi
+STUB
+chmod +x "$fake_bin/omarchy-boot-backend"
+recorded() {
+  XDG_STATE_HOME="$test_tmp/state" PATH="$fake_bin:$PATH" bash "$snapshot" "$@"
+}
+[[ $(recorded recorded) == $'limine\nnorecord' ]] || fail "nothing is recorded before a snapshot"
+TEST_LOG="$test_tmp/calls.log" recorded create >/dev/null
+[[ $(recorded recorded) == $'limine\nnumber,date,description\n9,2026-12-03 13:05:14,4.0.0' ]] ||
+  fail "snapshot create records the list for unprivileged readers" "$(recorded recorded)"
+rm "$fake_bin/omarchy-boot-backend"
+pass "snapshot create records Limine's snapshots for reading without root"
+
 # On systemd-boot an update only goes ahead once its rollback point boots: the
 # new root snapshot must have an entry after the sync.
 printf '#!/bin/bash\necho systemd-boot\n' >"$fake_bin/omarchy-boot-backend"

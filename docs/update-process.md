@@ -126,7 +126,9 @@ omarchy-update
   │       before the snapshot since the cache lives on the snapshotted subvolume
   ├─ create snapper snapshot (skipped silently without snapper; snapper
   │  installed but unconfigured fails the snapshot loudly, pointing at
-  │  install/config/snapper.sh, and the update continues without one)
+  │  install/config/snapper.sh, and the update continues without one). On
+  │  Limine the root list is also copied to ~/.local/state/omarchy/snapshots.csv,
+  │  which omarchy-snapshot recorded reads back without root
   ├─ omarchy-update-stay-awake start
   ├─ run system-package updates
   ├─ restart the shell when migrations are pending, so they reach current code
