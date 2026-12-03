@@ -170,7 +170,7 @@ PanelWindow {
   function trackMove(point) {
     if (!window.dock) return
     window.dock.moveScreen = window.screen
-    window.dock.moveLength = window.vertical ? body.height : body.width
+    window.dock.moveLength = window.restLength
     window.dock.moveThickness = window.slotSize
     window.dock.moveEdge = DockModel.nearestEdge(point.x, point.y, window.screen.width, window.screen.height, window.barEdge)
   }
@@ -196,15 +196,26 @@ PanelWindow {
     return Qt.point(x, y)
   }
 
+  // The dock's length at rest. body is as long as magnification has made it,
+  // which changes with every move of the pointer, so whatever tells of the
+  // dock's geometry goes by this and restX and restY.
+  readonly property real restLength: {
+    var length = window.surfaceInset * 2
+    for (var i = 0; i < dockMagnifier.slots.length; i++) length += dockMagnifier.slots[i]
+    return length
+  }
+  readonly property real restX: window.vertical ? body.x : Math.round((window.width - restLength) / 2)
+  readonly property real restY: window.vertical ? Math.round((window.height - restLength) / 2) : body.y
+
   // An app from the app grid lands where the pointer is, once it is over the
   // dock or close to it on the inward side.
   function moveExternalDrag(screenX, screenY) {
     var at = window.origin()
-    var point = Qt.point(screenX - at.x - body.x, screenY - at.y - body.y)
+    var point = Qt.point(screenX - at.x - window.restX, screenY - at.y - window.restY)
     var reach = window.slotSize
     var along = window.vertical ? point.y : point.x
     var across = window.vertical ? point.x : point.y
-    var length = window.vertical ? body.height : body.width
+    var length = window.restLength
     var depth = window.vertical ? body.width : body.height
     var near = along >= -window.slotSize && along <= length + window.slotSize && across >= -reach && across <= depth + reach
     if (window.shown && window.autohide && near) window.revealed = true
@@ -650,10 +661,8 @@ PanelWindow {
         if (!hovered) return
         // Reckoned against the Dock at rest, so the answer does not feed
         // back into where the pointer seems to be.
-        var rest = 0
-        for (var i = 0; i < dockMagnifier.slots.length; i++) rest += dockMagnifier.slots[i]
         var at = point.scenePosition
-        dockMagnifier.track(window.vertical ? at.y - (window.height - rest) / 2 : at.x - (window.width - rest) / 2)
+        dockMagnifier.track((window.vertical ? at.y - window.restY : at.x - window.restX) - window.surfaceInset)
       }
     }
 

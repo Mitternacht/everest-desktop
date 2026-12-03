@@ -144,7 +144,8 @@ function magnify(slots, grows, iconSize, maxScale, reach, pointer, strength) {
     var distance = Math.abs(at - (start + slots[j] / 2)) / reach
     var near = grows[j] && distance < 1 ? (Math.cos(Math.PI * distance) + 1) / 2 : 0
     var scale = 1 + (maxScale - 1) * strength * near
-    var added = (scale - 1) * iconSize
+    // Whole pixels, so the Dock's outline changes only when it can be seen to.
+    var added = Math.round((scale - 1) * iconSize)
     scales.push(scale)
     extra.push(added)
     if (!found && (at <= start + slots[j] || j === slots.length - 1)) {

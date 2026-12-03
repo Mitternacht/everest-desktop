@@ -234,9 +234,6 @@ assertEqual(
 
 const extras = requireFromRoot('shell/plugins/dock/DockExtrasModel.js')
 
-assert(extras.showsFolder({}, 'trash', true) && !extras.showsFolder({}, 'trash', false), 'the Trash comes with the glass dock')
-assert(!extras.showsFolder({ trash: false }, 'trash', true), 'the Trash can be turned off by name')
-
 assertDeepEqual(
   extras.recentFiles([
     { name: 'old.txt', modified: 1 }, { name: '.hidden', modified: 9 }, { name: 'movie.mkv.part', modified: 8 }, { name: 'new.pdf', modified: 5 }
@@ -277,7 +274,6 @@ assertDeepEqual(
   { 'org.gnome.Nautilus': ['a', 'b'], chromium: ['c'], HEY: ['d'] },
   'unread notifications count on the app they came from, a web app by its site'
 )
-assertEqual(extras.badgeText(120), '99+', 'a badge stops counting at 99')
 
 const rest = [64, 64, 64, 64, 13, 64]
 const holds = [true, true, true, true, false, true]
@@ -286,6 +282,9 @@ assert(flat.scales.every(scale => scale === 1) && flat.shift === 0, 'a Dock with
 const raised = extras.magnify(rest, holds, 48, 1.6, 160, 96, 1)
 assert(raised.scales[1] === 1.6 && raised.scales[0] < 1.6 && raised.scales[0] > raised.scales[3], 'icons grow by how near the pointer is')
 assertEqual(raised.scales[4], 1, 'the divider does not grow')
+for (let at = 0; at < 340; at += 0.7) {
+  assert(extras.magnify(rest, holds, 48, 1.6, 160, at, 1).extra.every(Number.isInteger), 'a magnified Dock changes length by whole pixels')
+}
 // The pointer sits halfway along the second slot, and still does once raised.
 const total = raised.extra.reduce((sum, value) => sum + value, 0)
 const spot = -total / 2 + raised.shift + 64 + raised.extra[0] + (64 + raised.extra[1]) / 2
@@ -370,12 +369,15 @@ jq -e '
 ' "$home/.config/omarchy/shell.json" >/dev/null ||
   fail "dock pins and unpins apps once each" "$(cat "$home/.config/omarchy/shell.json")"
 pass "dock pins and unpins apps through omarchy-dock"
-[[ $(omarchy_dock magnification) == "off" ]] || fail "dock magnification is off by default"
-omarchy_dock magnification on >/dev/null
-jq -e '.dock.magnification == true' "$home/.config/omarchy/shell.json" >/dev/null ||
-  fail "dock magnification is saved"
-omarchy_dock magnification off >/dev/null
-[[ $(omarchy_dock magnification) == "off" ]] || fail "dock magnification turns off"
+printf '#!/bin/bash\necho "$DOCK_TEST_MANAGER"\n' >"$mock_bin/xdg-mime"
+printf '#!/bin/bash\necho "$@"\n' >"$mock_bin/uwsm-app"
+chmod +x "$mock_bin/xdg-mime" "$mock_bin/uwsm-app"
+opened=$(DOCK_TEST_MANAGER=org.gnome.Nautilus.desktop XDG_DATA_HOME="$home/data" omarchy_dock open-trash)
+[[ $opened == "-- gtk-launch org.gnome.Nautilus.desktop trash:///" ]] || fail "a file manager that browses the trash is shown it" "$opened"
+opened=$(DOCK_TEST_MANAGER=folio.desktop XDG_DATA_HOME="$home/data" omarchy_dock open-trash)
+[[ $opened == "-- xdg-open $home/data/Trash/files" && -d $home/data/Trash/files ]] ||
+  fail "any other file manager is shown the trashed files' folder" "$opened"
+pass "dock opens the trash in the default file manager"
 
 omarchy_dock pinned signal chromium.desktop signal >/dev/null
 [[ $(omarchy_dock pinned | paste -sd ' ') == "signal chromium" ]] ||

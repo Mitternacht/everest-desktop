@@ -50,7 +50,8 @@ Item {
 
   DockFolders {
     id: folders
-    enabled: root.visibility !== "off" && (root.showTrash || root.showDownloads)
+    trashEnabled: root.visibility !== "off" && root.showTrash
+    downloadsEnabled: root.visibility !== "off" && root.showDownloads
   }
 
   function themedIcon(names) {

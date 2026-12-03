@@ -39,7 +39,7 @@ Grid {
   function openFrom(slot, what) {
     if (!dockWindow || !folders) return
     dockWindow.closeMenu()
-    folders.ensure()
+    folders.checkTrash()
     anchor = dockWindow.screenRect(slot)
     drawn = what
     mode = what
@@ -55,6 +55,11 @@ Grid {
     mode = ""
     if (dockWindow) dockWindow.resumeAutohide()
   }
+
+  // Downloads is read for as long as the stack is drawn, closing included.
+  readonly property bool drawsStack: drawn === "downloads"
+  onDrawsStackChanged: if (folders) folders.holdDownloads(extras, drawsStack)
+  Component.onDestruction: if (folders) folders.holdDownloads(extras, false)
 
   Connections {
     target: extras.dockWindow

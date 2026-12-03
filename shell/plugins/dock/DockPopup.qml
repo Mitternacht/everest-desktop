@@ -169,7 +169,7 @@ PanelWindow {
         readonly property int columns: Math.max(2, Math.min(4, popup.files.length))
 
         Text {
-          visible: popup.files.length === 0
+          visible: popup.files.length === 0 && !!popup.folders && popup.folders.downloadsLoaded
           width: stackColumn.cellWidth * 2
           height: Style.space(64)
           horizontalAlignment: Text.AlignHCenter
