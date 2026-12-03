@@ -275,6 +275,7 @@ Panel {
           Text {
             anchors.verticalCenter: parent.verticalCenter
             text: Commons.I18n.t("controlCenter.heading")
+            textFormat: Text.PlainText
             color: Commons.Color.foreground
             font.family: Style.font.family
             font.pixelSize: Style.font.title
@@ -467,6 +468,7 @@ Panel {
               visible: root.profiles.length === 0
               Text {
                 text: Commons.I18n.t("common.unavailable")
+                textFormat: Text.PlainText
                 color: Commons.Color.foreground
                 opacity: 0.5
                 font.family: Style.font.family

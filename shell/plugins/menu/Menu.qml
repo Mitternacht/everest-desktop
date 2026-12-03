@@ -2048,6 +2048,7 @@ Item {
               anchors.verticalCenter: parent.verticalCenter
               leftPadding: Style.space(4)
               text: Commons.I18n.t("menu.navigateLabel")
+              textFormat: Text.PlainText
               color: Commons.Color.muted
               font.family: root.fontFamily
               font.pixelSize: Style.font.caption
@@ -2060,6 +2061,7 @@ Item {
             Text {
               anchors.verticalCenter: parent.verticalCenter
               text: Commons.I18n.t("menu.openLabel")
+              textFormat: Text.PlainText
               color: Commons.Color.foreground
               font.family: root.fontFamily
               font.pixelSize: Style.font.caption
@@ -2075,6 +2077,7 @@ Item {
             Text {
               anchors.verticalCenter: parent.verticalCenter
               text: Commons.I18n.t("menu.closeLabel")
+              textFormat: Text.PlainText
               color: Commons.Color.muted
               font.family: root.fontFamily
               font.pixelSize: Style.font.caption

@@ -45,8 +45,11 @@ Item {
   }
 
   readonly property rect localRect: {
+    // Read only to re-run when the item moves or the layer reshapes.
+    // qmllint disable confusing-expression-statement
     geometryWatcher.transform
     root.transformState
+    // qmllint enable confusing-expression-statement
     if (!regionItem || !surfaceItem) return Qt.rect(0, 0, 0, 0)
     return regionItem.mapToItem(surfaceItem, Qt.rect(0, 0, regionItem.width, regionItem.height))
   }

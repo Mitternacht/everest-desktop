@@ -1,7 +1,6 @@
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
-import Quickshell.Io
 import Quickshell.Wayland
 import qs.Commons
 import qs.Commons as Commons
@@ -158,6 +157,7 @@ Item {
     }
   }
 
+  // qmllint disable unresolved-type
   GlobalShortcut { appid: "everest.app-switcher"; name: "next"; description: Commons.I18n.t("appSwitcher.next"); onPressed: root.next() }
   GlobalShortcut { appid: "everest.app-switcher"; name: "previous"; description: Commons.I18n.t("appSwitcher.previous"); onPressed: root.previous() }
   GlobalShortcut {
@@ -170,6 +170,7 @@ Item {
     onReleased: root.commit()
   }
   GlobalShortcut { appid: "everest.app-switcher"; name: "cancel"; description: Commons.I18n.t("appSwitcher.cancel"); onPressed: root.cancel() }
+  // qmllint enable unresolved-type
 
   ShellIpc {
     target: "everest.app-switcher"
