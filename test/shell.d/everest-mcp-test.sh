@@ -18,6 +18,10 @@ cat >"$WORK/bin/hyprctl" <<'SH'
 #!/bin/bash
 printf '%s\n' "$*" >>"$CALLS"
 case "$*" in
+*spaces.list*)
+  # A window title that is not UTF-8.
+  printf '{"ok":true,"action":"spaces.list","result":[{"name":"caf\xe9 \xff"}]}\n'
+  ;;
 *windows.active*)
   echo '{"ok":true,"action":"windows.active","result":{"id":"0xaa","stable_id":"18000001","app":"foot","title":"build"}}'
   ;;
@@ -114,15 +118,15 @@ replies, calls, log, _ = session([
   INIT, ("tools/list", {}), call("windows_close", window="0xaa"), call("input_type", text="s3cret"),
   call("apps_launch", app="foot"), call("notifications_set_dnd", on=True), call("windows_list"),
   call("panels_open", panel="omarchy.audio"), call("windows_screenshot"), call("windows_tile", region="middle"),
+  call("notifications_recent"), call("spaces_list"),
 ])
-check(len(replies) == 11, "every request is answered once and the notification is not", json.dumps(replies)[:600])
+check(len(replies) == 13, "every request is answered once and the notification is not", json.dumps(replies)[:600])
 check(replies[0]["result"]["protocolVersion"] == "2025-06-18", "the client's protocol version is agreed")
 check(replies[-1]["error"]["code"] == -32700, "a line that is not JSON is a parse error")
 tools = {tool["name"] for tool in replies[1]["result"]["tools"]}
-risky = {"windows_close", "apps_quit", "apps_launch", "input_type", "input_shortcut", "dock_pin", "dock_unpin", "notifications_set_dnd", "notifications_clear"}
+risky = {"windows_screenshot", "notifications_recent", "windows_close", "apps_quit", "apps_launch", "input_type", "input_shortcut", "dock_pin", "dock_unpin", "notifications_set_dnd", "notifications_clear"}
 check(not tools & risky, "closing, launching, input and settings tools are not offered by default", str(tools & risky))
-check({"windows_list", "windows_tile", "windows_screenshot", "panels_open", "notifications_recent"} <= tools,
-      "reading, arranging, panels, capture and notifications are offered by default")
+check({"windows_list", "windows_tile", "panels_open"} <= tools, "reading, arranging and panels are offered by default")
 for reply in replies[2:6]:
   check(reply["result"]["isError"] and reply["result"]["content"][0]["text"].startswith("denied"), "a switched-off tool is refused")
 check("windows.close" not in calls and "wtype" not in calls and "apps.launch" not in calls and "set_dnd" not in calls,
@@ -130,16 +134,23 @@ check("windows.close" not in calls and "wtype" not in calls and "apps.launch" no
 check(not replies[6]["result"]["isError"] and "hyprctl" not in calls.split("\n")[0] and "windows.list" in calls,
       "window actions go to the compositor")
 check("shell everest.actions call panels.open" in calls, "panel actions go to the shell")
-shot = replies[8]["result"]
-check(not shot["isError"] and shot["content"][0]["type"] == "image" and "grim -T 18000001" in calls,
+for reply in (replies[8], replies[10]):
+  check(reply["result"]["content"][0]["text"].startswith("denied"), "screenshots and notifications are refused until switched on")
+check("grim" not in calls and "notifications.recent" not in calls, "nothing is captured or read by default", calls)
+check(not replies[11]["result"]["isError"] and "caf\ufffd" in replies[11]["result"]["content"][0]["text"],
+      "a title that is not UTF-8 is answered with replacement characters", json.dumps(replies[11])[:400])
+
+replies_on, calls_on, _, _ = session([INIT, call("windows_screenshot")], access='{"capabilities": {"capture": true}}')
+shot = replies_on[1]["result"]
+check(not shot["isError"] and shot["content"][0]["type"] == "image" and "grim -T 18000001" in calls_on,
       "a window screenshot is the window's own buffer, returned as an image", json.dumps(shot)[:400])
 check(replies[9]["result"]["content"][0]["text"].startswith("invalid_args"), "arguments are checked before anything runs")
 check("s3cret" not in log and '"input.type"' in log and '"denied"' in log, "the log records calls but never typed text", log)
 
 replies, calls, log, _ = session([INIT, ("tools/list", {}), call("input_type", text="hello"), call("windows_close", window="0xaa")],
-                                 access='{"capabilities": {"input": true, "close": "yes", "capture": false}}')
+                                 access='{"capabilities": {"input": true, "close": "yes", "arrange": false}}')
 tools = {tool["name"] for tool in replies[1]["result"]["tools"]}
-check("input_type" in tools and "windows_close" not in tools and "windows_screenshot" not in tools,
+check("input_type" in tools and "windows_close" not in tools and "windows_tile" not in tools,
       "only a literal true switches a capability on, and false switches a default off", str(sorted(tools)))
 check("wtype - <hello>" in calls, "typed text goes to wtype on stdin, not in its arguments", calls)
 check("hello" not in log and '"text_length": 5' in log, "an allowed typing is logged by length only", log)

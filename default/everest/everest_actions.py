@@ -93,7 +93,8 @@ def validate(spec: dict, args: dict) -> dict:
 
 def run_process(command: list[str], timeout: float = TIMEOUT, input_text: str | None = None) -> subprocess.CompletedProcess:
   try:
-    return subprocess.run(command, capture_output=True, text=True, timeout=timeout, input=input_text, check=False)
+    # Window titles are whatever applications set, valid UTF-8 or not.
+    return subprocess.run(command, capture_output=True, encoding="utf-8", errors="replace", timeout=timeout, input=input_text, check=False)
   except FileNotFoundError:
     raise ActionError("unavailable", f"{command[0]} is not installed") from None
   except subprocess.TimeoutExpired:

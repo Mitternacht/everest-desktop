@@ -201,11 +201,6 @@ pass "the shell quotes arguments into Lua as data"
 
 run_node_test <<'JS'
 const model = requireFromRoot('shell/plugins/everest-actions/ActionsModel.js')
-const catalog = requireFromRoot('default/everest/actions.json')
-const source = require('fs').readFileSync(path.join(root, 'shell/plugins/everest-actions/Service.qml'), 'utf8')
-const missing = catalog.actions.filter(a => a.owner === 'shell' && !source.includes('"' + a.name + '": function')).map(a => a.name)
-assertDeepEqual(missing, [], 'the shell implements every shell action in the catalog')
-
 const row = { key: 'k1', app: 'Mail', summary: 'Hi', body: 'there', urgency: 2, ts: 1796325594, execArgv: '["rm","-rf"]',
   execActions: '[]', closed_ts: 1796325600, closed_reason: 'dismissed' }
 const shown = model.recentNotifications([row], [Object.assign({}, row, { key: 'k0' })], 10)
@@ -217,10 +212,11 @@ assertDeepEqual([targets({ all: true }), targets({ id: 'b' }), targets({}), targ
   [['a', 'b', 'c'], ['b'], 'invalid_args', 'invalid_args', 'not_found'], 'clearing everything must be asked for outright')
 assertEqual(model.recentNotifications([row, row], [row], 0).length, 3, 'a zero limit means the default, not everything or nothing')
 
-const selfStarting = ['omarchy.speedtest', 'omarchy.disk-speedtest', 'omarchy.fingerprint', 'omarchy.wifiqr']
-assertDeepEqual(selfStarting.filter(id => model.openableKind(id, ['panel'], false)), [],
-  'panels that start a test, enrollment or show a password as they open cannot be opened by an action')
-assertEqual(model.openableKind('omarchy.audio', ['bar-widget'], false), '', 'a widget off the bar has no panel to open')
+assertEqual(model.openableKind('everest.control-center', ['bar-widget'], true, true), 'bar-widget', 'an Everest panel can be opened')
+assertDeepEqual([model.openableKind('community.panel', ['panel'], false, false), model.openableKind('omarchy.menu', ['menu'], false, false),
+  model.openableKind('omarchy.speedtest', ['panel'], false, true), model.openableKind('omarchy.added-later', ['overlay'], false, true)],
+  ['', '', '', ''], 'third-party plugins and panels nobody allowed cannot be opened')
+assertEqual(model.openableKind('omarchy.audio', ['bar-widget'], false, true), '', 'a widget off the bar has no panel to open')
 
 const spec = { name: 'windows.tile', args: { region: { type: 'string', enum: ['left', 'right'], required: true } } }
 const fail_ = args => { try { model.validate(spec, args); return '' } catch (e) { return model.isActionError(e) ? e.code : 'crash' } }

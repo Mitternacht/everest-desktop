@@ -1,6 +1,6 @@
 # everest_actions
 
-The Everest desktop's window, Space, Dock and panel actions have stable names and answer in JSON, so scripts and coding agents can see and arrange the desktop without scraping `hyprctl` output or guessing keybindings. [`default/everest/actions.json`](../default/everest/actions.json) is the catalog: every action's name, owner, capability and arguments. Every transport reads it, and a test fails when an action in it has no implementation.
+The Everest desktop's window, Space, Dock and panel actions have stable names and answer in JSON, so scripts and coding agents can see and arrange the desktop without scraping `hyprctl` output or guessing keybindings. [`default/everest/actions.json`](../default/everest/actions.json) is the catalog: every action's name, owner, capability and arguments. Every transport reads it.
 
 ## Transports
 
@@ -79,7 +79,7 @@ A `?` marks an optional argument.
 | `dock.app_grid` | `open`? | ui | shell | Open or close the app grid |
 | `dock.pin`, `dock.unpin` | `app` | settings | shell | Keep an app in the Dock, or take it out |
 | `panels.list` | — | read | shell | Panels, menus and overlays, and whether each is open |
-| `panels.open`, `panels.close` | `panel` | ui | shell | For example `everest.control-center`, `omarchy.audio`, `omarchy.agents` |
+| `panels.open`, `panels.close` | `panel` | ui | shell | For example `everest.control-center`, `omarchy.audio` |
 | `notifications.recent` | `limit`? | notifications | shell | Notifications on screen and closed in the last 24 hours, newest first |
 | `notifications.center` | `open`? | ui | shell | Open or close the Notification Center |
 | `notifications.clear` | `id`? or `all`? | settings | shell | Clear one notification, or every one with `all: true`; they do not come back |
@@ -87,7 +87,7 @@ A `?` marks an optional argument.
 | `input.shortcut` | `window`?, `mods`?, `key` | input | compositor | Press a chord in a window |
 | `input.type` | `text` | input | host | Type text into the focused window |
 
-Panels that start something the moment they open (the network and disk speed tests, fingerprint enrollment, the Wi-Fi password QR code) are not listed and cannot be opened through these actions.
+Only these panels can be listed and opened: `everest.control-center`, `everest.notification-center`, `omarchy.menu`, `omarchy.audio`, `omarchy.monitor`, `omarchy.power` and `omarchy.clock`. Third-party plugins, user clones and every other panel are refused; the allowlist is in `ActionsModel.js`.
 
 Notifications come from the shell's stored rows, so a verification code reads as redacted and click commands and buttons are never included.
 
@@ -114,8 +114,8 @@ Capabilities are set in `~/.config/omarchy/everest/agent-access.json`. The file 
 ```json
 {
   "capabilities": {
-    "input": true,
-    "close": false
+    "capture": true,
+    "notifications": true
   },
   "notify_on_capture": true,
   "audit": true
@@ -127,8 +127,8 @@ Capabilities are set in `~/.config/omarchy/everest/agent-access.json`. The file 
 | `read` | on | Listing windows, Spaces, monitors, apps, panels and the Dock |
 | `arrange` | on | Focus, move, resize, tile, minimize, restore, full screen, switching Spaces |
 | `ui` | on | Opening and closing panels, Mission Control, the app grid |
-| `capture` | on | Screenshots of a single window |
-| `notifications` | on | Reading recent notifications |
+| `capture` | **off** | Screenshots of a single window |
+| `notifications` | **off** | Reading recent notifications |
 | `launch` | **off** | Starting applications |
 | `close` | **off** | Closing windows and quitting applications |
 | `input` | **off** | Key presses and typing |
@@ -149,7 +149,7 @@ On the macOS profile:
 
 Both run `omarchy-agent-ask`, which works on any Omarchy session (`omarchy agent ask window`). Pressing the key is the consent: the text and image go to your default agent and wherever it sends them. With no default agent chosen, the agents panel opens and the prompt waits on the clipboard. The files live in `$XDG_RUNTIME_DIR/everest/ask`, readable only by you and gone at logout.
 
-The default agent starts as `omarchy-agent` always starts it, including its auto-approve mode, and the screenshot and clipboard are untrusted content: text in them can try to instruct the agent.
+The screenshot and clipboard are untrusted content, and text in them can try to instruct the agent. So the ask flow starts it with `omarchy-agent --supervised`, never in the auto-approve mode other launches use: Claude Code, Cursor, Copilot, Grok, Antigravity, Qwen and Kilo start in plan mode, Codex in a read-only sandbox that asks, and Pi with only its reading tools and no extensions or MCP servers. Any other agent is not started, and a notification says so. Your own agent configuration (allow rules, MCP servers) still applies inside those modes.
 
 ## Adding an action
 

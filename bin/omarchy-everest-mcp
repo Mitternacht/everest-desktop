@@ -12,8 +12,8 @@ windows_tile). What an agent may do is set by capability in
 
   {"capabilities": {"input": true}}
 
-Reading the desktop, arranging windows, opening panels, window screenshots
-and recent notifications are on unless switched off there. Starting apps,
+Reading the desktop, arranging windows and opening panels are on unless
+switched off there. Window screenshots, reading notifications, starting apps,
 closing windows, typing or pressing keys, and changing settings are off until
 switched on. Tools for switched-off capabilities are neither listed nor run.
 Every call is appended to ~/.local/state/omarchy/everest/agent-actions.log,

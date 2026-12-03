@@ -132,15 +132,17 @@ function clearTargets(live, history, cardKeys, args) {
   return [args.id]
 }
 
-// Panels that start something the moment they open: a network or disk speed
-// test, fingerprint enrollment, or the Wi-Fi password drawn as a QR code.
-// Showing a panel must never do that, so they are left to the user.
-var ACTS_ON_OPEN = ["omarchy.disk-speedtest", "omarchy.fingerprint", "omarchy.speedtest", "omarchy.wifiqr"]
+// The only panels an action may open: Everest's own and the system panels that
+// show state and wait for the user (Bluetooth and network are not among them:
+// they start scanning as they open). Anything else, including every
+// third-party plugin, stays closed until it is added here.
+var OPENABLE = ["everest.control-center", "everest.notification-center", "omarchy.audio", "omarchy.clock",
+  "omarchy.menu", "omarchy.monitor", "omarchy.power"]
 
-// The kinds a summon opens: panels, overlays and menus, and bar widgets the
-// bar shows (each opens its panel from there).
-function openableKind(id, kinds, inBar) {
-  if (ACTS_ON_OPEN.indexOf(id) !== -1) return ""
+// How a summon opens an allowed first-party plugin: as a panel, overlay or
+// menu, or as a bar widget the bar shows.
+function openableKind(id, kinds, inBar, firstParty) {
+  if (!firstParty || OPENABLE.indexOf(id) === -1) return ""
   var list = Array.isArray(kinds) ? kinds : []
   var loaderKinds = ["panel", "overlay", "menu"]
   for (var i = 0; i < loaderKinds.length; i++) {

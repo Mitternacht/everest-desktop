@@ -60,9 +60,10 @@ Item {
     var plugins = registry ? registry.installedPlugins : {}
     var out = []
     for (var id in plugins) {
-      if (!registry.isEnabled(id)) continue
+      // A clone standing in for a first-party plugin is the user's code.
+      if (!registry.isEnabled(id) || registry.resolveEnabledId(id) !== id) continue
       var inBar = typeof registry.inBar === "function" && registry.inBar(id)
-      var kind = Model.openableKind(id, plugins[id].kinds, inBar)
+      var kind = Model.openableKind(id, plugins[id].kinds, inBar, plugins[id].__isFirstParty === true)
       if (!kind) continue
       // Not every widget on the bar has a panel to open.
       var bar = root.shell.bar

@@ -4,8 +4,8 @@
     "read": { "default": true, "summary": "List windows, Spaces, monitors, apps, panels and the Dock" },
     "arrange": { "default": true, "summary": "Focus, move, resize, tile, minimize and restore windows; switch Spaces" },
     "ui": { "default": true, "summary": "Open and close shell panels, Mission Control and the app grid" },
-    "capture": { "default": true, "summary": "Screenshot a single window" },
-    "notifications": { "default": true, "summary": "Read recent notifications (verification codes stay redacted)" },
+    "capture": { "default": false, "summary": "Screenshot a single window" },
+    "notifications": { "default": false, "summary": "Read recent notifications (verification codes stay redacted)" },
     "launch": { "default": false, "summary": "Start applications" },
     "close": { "default": false, "summary": "Close windows and quit applications" },
     "input": { "default": false, "summary": "Send key presses and type text into windows" },
@@ -236,7 +236,7 @@
       "name": "panels.list",
       "owner": "shell",
       "capability": "read",
-      "summary": "Shell panels, menus and overlays that can be opened, and whether each is open. Panels that act as they open (speed tests, fingerprint enrollment, the Wi-Fi QR code) are left out",
+      "summary": "The Everest and system panels that can be opened, and whether each is open",
       "args": {},
       "result": "Array of panels"
     },
@@ -244,7 +244,7 @@
       "name": "panels.open",
       "owner": "shell",
       "capability": "ui",
-      "summary": "Open a shell panel such as omarchy.audio, everest.control-center or omarchy.agents",
+      "summary": "Open a panel panels.list names, such as omarchy.audio or everest.control-center",
       "args": {
         "panel": { "type": "string", "description": "Panel id, as panels.list reports it", "required": true }
       },
