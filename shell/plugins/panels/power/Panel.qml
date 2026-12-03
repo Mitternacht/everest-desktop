@@ -457,6 +457,7 @@ Panel {
     anchors.fill: parent
     bar: root.bar
     text: root.batteryIcon()
+    symbol: Model.batterySymbol(UPower.displayDevice, root.discharging, root.upowerStates(), root.chargeRateFresh, root.activeChargeLimit)
     labelText: root.showPercentage && !vertical ? Commons.I18n.formatNumber(Math.round(root.batteryFraction * 100)) + "%" : ""
     tooltipText: ""
     onPressed: function(b) {

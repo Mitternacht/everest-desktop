@@ -1,11 +1,16 @@
 import QtQuick
 import Quickshell
 import qs.Commons
+import qs.Commons as Commons
 
 WidgetButton {
   id: root
 
   property Component iconComponent: null
+  // The thin symbol that stands for this status, drawn instead of the glyph or
+  // component under a theme whose [bar] section asks for symbols.
+  property string symbol: ""
+  readonly property bool symbolShown: symbol !== "" && Commons.Color.pick("bar.symbols", "") === "thin"
   property real slotSize: Style.bar.iconSlot
   property real opticalSize: Style.bar.iconCanvas
   property real iconSize: Math.min(Style.bar.iconSize, opticalSize)
@@ -16,7 +21,7 @@ WidgetButton {
   // The empty canvas either side of a full-size icon, and of a narrow one
   // (the battery).
   readonly property real labelInset: (canvasSize - visualIconSize) / 2
-  readonly property real iconInset: (canvasSize - (glyph.visible ? glyph.paintedWidth : customIcon.paintedWidth)) / 2
+  readonly property real iconInset: (canvasSize - (symbolShown ? visualIconSize : glyph.visible ? glyph.paintedWidth : customIcon.paintedWidth)) / 2
   // The label starts where a full-size icon's ink would, so the gap to the
   // neighbour is an icon's, and sits a fixed gap from this icon's ink however
   // narrow it is. Whole pixels, so the slot's neighbours stay on the pixel grid.
@@ -38,7 +43,7 @@ WidgetButton {
   readonly property rect componentSourceBounds: customIcon.sourceBounds
 
   labelVisible: false
-  hasVisualContent: text !== "" || iconComponent !== null || labelText !== ""
+  hasVisualContent: text !== "" || iconComponent !== null || symbol !== "" || labelText !== ""
   fontSize: Style.bar.iconFont
   // A label widens the slot by what it adds, so the margins stay an icon's.
   fixedWidth: vertical ? -1 : slotSize + labelExtent
@@ -85,7 +90,7 @@ WidgetButton {
       OpticalGlyph {
         id: glyph
         anchors.fill: parent
-        visible: root.iconComponent === null
+        visible: root.iconComponent === null && !root.symbolShown
         text: root.text
         fontFamily: root.fontFamily
         fontSize: root.fontSize
@@ -98,9 +103,16 @@ WidgetButton {
       BarIconContent {
         id: customIcon
         anchors.fill: parent
-        visible: root.iconComponent !== null
+        visible: root.iconComponent !== null && !root.symbolShown
         sourceComponent: root.iconComponent
         sourceSize: root.opticalSize
+      }
+
+      SymbolIcon {
+        anchors.centerIn: parent
+        visible: root.symbolShown
+        name: root.symbolShown ? root.symbol : ""
+        color: root.active && root.useActiveColor ? root.activeColor : root.foreground
       }
 
       Rectangle {

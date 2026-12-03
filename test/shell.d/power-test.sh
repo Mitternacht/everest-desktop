@@ -42,6 +42,8 @@ assertEqual(power.localizeReading(undefined), '', 'power reads a missing battery
 assertEqual(power.modeLabel({ isPresent: true, percentage: 0.5, state: states.Discharging }, true, states), 'On battery', 'power labels battery mode')
 assertEqual(power.modeLabel({ isPresent: true, percentage: 0.5, state: states.Discharging }, false, states), 'Charging', 'power treats external power as newer than stale discharging state')
 assert(power.batteryIcon({ isPresent: true, percentage: 0.4, state: states.Charging }, false, states).length > 0, 'power maps battery icons')
+assertEqual(power.batterySymbol({ isPresent: true, percentage: 0.9, state: states.Charging, changeRate: 1.0, timeToFull: 120 }, false, states), 'battery-charging', 'power draws a charging battery while it fills')
+assertEqual(power.batterySymbol({ isPresent: true, percentage: 0.1, state: states.Discharging }, true, states), 'battery-warning', 'power draws a warning battery when nearly empty')
 assertEqual(
   power.batteryIcon({ isPresent: true, percentage: 0.4, state: states.Discharging }, false, states),
   power.batteryIcon({ isPresent: true, percentage: 0.4, state: states.Charging, changeRate: 1.0, timeToFull: 120 }, false, states),

@@ -249,6 +249,7 @@ Panel {
     bar: root.bar
     tooltipText: Commons.I18n.t("controlCenter.title")
     onPressed: root.toggle()
+    symbol: "settings-2"
     iconComponent: Item {
       implicitWidth: 20
       implicitHeight: 20

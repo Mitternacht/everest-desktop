@@ -2183,8 +2183,24 @@ Item {
       }
 
       Loader {
+        id: barContent
         anchors.fill: parent
         sourceComponent: root.vertical ? verticalBar : horizontalBar
+        // On a clear bar a theme can lift its text and symbols off the
+        // wallpaper with a soft shadow, light under dark text.
+        readonly property real shadowAlpha: Commons.Color.pickAlpha("bar.text-shadow-alpha", 0)
+        layer.enabled: root.transparent && shadowAlpha > 0
+        layer.effect: MultiEffect {
+          readonly property bool lightText: root.barForeground.r * 0.2126 + root.barForeground.g * 0.7152 + root.barForeground.b * 0.0722 > 0.5
+          autoPaddingEnabled: false
+          shadowEnabled: true
+          shadowColor: lightText ? "black" : "white"
+          shadowOpacity: barContent.shadowAlpha
+          shadowBlur: 0.5
+          blurMax: 10
+          shadowVerticalOffset: 1
+          shadowHorizontalOffset: 0
+        }
       }
     }
 

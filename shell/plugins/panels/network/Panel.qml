@@ -1288,6 +1288,7 @@ Panel {
     anchors.fill: parent
     bar: root.bar
     text: root.icon
+    symbol: Model.connectionSymbol(root.kind, root.signalStrength)
     active: root.restricted
     tooltipText: root.hasCaptivePortal ? Commons.I18n.t("network.signInToNetwork")
       : (root.restricted ? Commons.I18n.t("network.limitedAccess") : "")

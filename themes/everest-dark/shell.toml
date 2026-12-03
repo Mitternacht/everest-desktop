@@ -1,6 +1,9 @@
 # Everest Summit: near-black glass chrome, hairline edges, glacier focus, alpenglow kept for brand moments.
 # Geometry stays fixed when font size changes; display scaling remains compositor-owned.
 [bar]
+# A clear bar lifts its text with a soft shadow and draws status as thin symbols.
+text-shadow-alpha = 0.55
+symbols = "thin"
 background = "#121316"
 background-alpha = 0.0
 text = "#ECEDEF"

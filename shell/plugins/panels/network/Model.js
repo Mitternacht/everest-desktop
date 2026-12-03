@@ -27,6 +27,13 @@ function wifiIconFor(strength) {
   return icons[index]
 }
 
+// The same states as thin symbols, for themes that draw the bar with them.
+function connectionSymbol(kind, signalStrength) {
+  if (kind === "ethernet") return "ethernet-port"
+  if (kind !== "wifi") return "wifi-off"
+  return signalStrength >= 60 ? "wifi" : signalStrength >= 40 ? "wifi-high" : signalStrength >= 15 ? "wifi-low" : "wifi-zero"
+}
+
 // The connected network's own strength comes from the access points
 // Quickshell grouped under its SSID. When it has none (an OWE transition-mode
 // network between scans files the in-use access point under its hidden
@@ -449,6 +456,7 @@ if (typeof module !== "undefined") {
     parseNetworkStatus: parseNetworkStatus,
     wifiIconFor: wifiIconFor,
     connectionIcon: connectionIcon,
+    connectionSymbol: connectionSymbol,
     connectedSignalStrength: connectedSignalStrength,
     parseActiveApSignal: parseActiveApSignal,
     connectivityState: connectivityState,

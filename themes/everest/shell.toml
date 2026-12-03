@@ -1,6 +1,9 @@
 # Everest: neutral content, restrained blue interaction, native frosted shell chrome.
 # Geometry stays fixed when font size changes; display scaling remains compositor-owned.
 [bar]
+# A clear bar lifts its text with a soft shadow and draws status as thin symbols.
+text-shadow-alpha = 0.7
+symbols = "thin"
 background = "#E4EAEE"
 background-alpha = 0.86
 text = "#26323F"

@@ -83,6 +83,15 @@ function batteryIcon(device, onBattery, states, rateFresh, limitState) {
   return defaultIcons[index]
 }
 
+// The same states as thin symbols, for themes that draw the bar with them.
+function batterySymbol(device, onBattery, states, rateFresh, limitState) {
+  var d = device || {}
+  if (!d.isPresent) return ""
+  if (!onBattery && d.state !== states.FullyCharged && !chargeThresholdActive(d, onBattery, states, rateFresh, limitState)) return "battery-charging"
+  var level = d.percentage
+  return level >= 0.85 ? "battery-full" : level >= 0.4 ? "battery-medium" : level >= 0.15 ? "battery-low" : "battery-warning"
+}
+
 function modeLabel(device, onBattery, states, tr, rateFresh, limitState) {
   var t = typeof tr === "function" ? tr : function(key, english) { return english }
   var d = device || {}
@@ -232,6 +241,7 @@ if (typeof module !== "undefined") {
     batteryFraction: batteryFraction,
     chargeThresholdActive: chargeThresholdActive,
     batteryIcon: batteryIcon,
+    batterySymbol: batterySymbol,
     modeLabel: modeLabel,
     profileLabel: profileLabel,
     localizeReading: localizeReading,

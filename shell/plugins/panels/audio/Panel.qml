@@ -475,6 +475,14 @@ Panel {
     return ""
   }
 
+  // The same states as thin symbols, for themes that draw the bar with them.
+  function outputSymbol() {
+    if (!sink || !sink.audio) return "volume-x"
+    if (isHeadphones(sink)) return "headphones"
+    if (outputMuted) return "volume-x"
+    return outputVolume >= 0.67 ? "volume-2" : outputVolume >= 0.34 ? "volume-1" : "volume"
+  }
+
   function inputIcon() {
     if (!hasInput) return "󰍭"
     return inputMuted ? "󰍭" : "󰍬"
@@ -718,6 +726,7 @@ Panel {
     anchors.fill: parent
     bar: root.bar
     text: root.outputIcon()
+    symbol: root.outputSymbol()
     onPressed: function(b) {
       if (b === Qt.RightButton) root.toggleAllMuted()
       else root.toggle()
