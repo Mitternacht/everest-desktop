@@ -34,9 +34,24 @@ FORK = HERE.parents[1]
 MARKER = ".everest-nested"
 # Commands the nested desktop must never run against the daily session's
 # processes or user manager: they would act on the host desktop.
-HOST_ACTIONS = ("pkill", "killall", "systemctl", "loginctl", "uwsm", "uwsm-app", "omarchy-restart-shell",
+HOST_ACTIONS = ("pkill", "killall", "systemctl", "loginctl", "uwsm", "omarchy-restart-shell",
                 "omarchy-restart-walker", "omarchy-update-available", "omarchy-hyprland-monitor-watch",
                 "dbus-update-activation-environment", "systemd-run")
+# uwsm-app would start the app in a scope of the daily session's user manager.
+# Here it starts the app directly instead, inside the nested session, so
+# launchers and terminals opened by bindings appear in the preview.
+UWSM_APP = """#!/bin/bash
+# The nested preview has no user manager of its own: start the app directly.
+while (( $# )); do
+  case $1 in
+    --) shift; break ;;
+    -s | -t | -a | -u | -d | -S | -p) shift 2 ;;
+    -*) shift ;;
+    *) break ;;
+  esac
+done
+exec "$@"
+"""
 
 NESTED_CONFIG = """-- Nested Everest preview: the daily desktop's user manager and D-Bus
 -- activation environment stay untouched, so nothing here calls uwsm,
@@ -113,6 +128,11 @@ def prepare(run, packages_dir):
   stage.seed_profile(run, FORK, str(prefix), values, True)
   home = run / "profile/home"
   (home / ".config/hypr/hyprland.lua").write_text(NESTED_CONFIG)
+  # An installed user has Omarchy's foot entry, whose X-TerminalArg keys let a
+  # launcher give a terminal its own app id, which window rules match.
+  applications = home / ".local/share/applications"
+  applications.mkdir(parents=True, exist_ok=True)
+  shutil.copyfile(FORK / "applications/foot.desktop", applications / "foot.desktop")
 
   stubs = run / "host-actions"
   stubs.mkdir()
@@ -120,6 +140,8 @@ def prepare(run, packages_dir):
     stub = stubs / name
     stub.write_text("#!/bin/bash\n# The nested preview never acts on the host session.\nexit 0\n")
     stub.chmod(0o755)
+  (stubs / "uwsm-app").write_text(UWSM_APP)
+  (stubs / "uwsm-app").chmod(0o755)
   return prefix, home, stubs
 
 
