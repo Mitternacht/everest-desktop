@@ -95,7 +95,7 @@ def stage_plymouth(fork, root):
     run(["rsvg-convert", source / f"{name}.svg", "-o", theme / f"{name}.png"])
 
 
-def stage_sddm(fork, root):
+def stage_sddm(fork, root, preview_user=None):
   source = fork / "dev/macos/login-boot/sddm"
   theme = root / SDDM.lstrip("/")
   theme.mkdir(parents=True)
@@ -106,7 +106,11 @@ def stage_sddm(fork, root):
   shutil.copyfile(fork / "shell/Ui/assets/everest-peak.svg", theme / "everest-peak.svg")
   run(["magick", wallpaper, "-strip", "-resize", "1280x", "-blur", "0x18", "-modulate", "105,115",
        "-quality", "88", theme / "background-blur.jpg"])
-  write(root / THEME_CONFIG.lstrip("/"), "[Theme]\nCurrent=everest\n")
+  # The preview account is for its own text-console session. Offered here, it
+  # was preselected as the last greeter login and signed in to a session it is
+  # not set up for, which left the machine stuck.
+  hidden = f"\n[Users]\nHideUsers={preview_user}\n" if preview_user else ""
+  write(root / THEME_CONFIG.lstrip("/"), "[Theme]\nCurrent=everest\n" + hidden)
 
 
 def stage_appearance(fork, root, avatar):
@@ -305,7 +309,7 @@ def stage(args):
   try:
     root = destination / "root"
     stage_plymouth(fork, root)
-    stage_sddm(fork, root)
+    stage_sddm(fork, root, manifest.get("test_user"))
     stage_appearance(fork, root, avatar)
     stage_session(fork, root, {"PREFIX": prefix, "SESSION": session, "USER": account.pw_name,
                                "UID": os.getuid(), "MATERIALS": str(materials).lower()})
