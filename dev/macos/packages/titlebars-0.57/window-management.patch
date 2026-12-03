@@ -142,7 +142,7 @@ index 78d52a1..917bace 100644
    int m_iLastHeight = 0;
  
 diff --git a/globals.hpp b/globals.hpp
-index 1e6578a..a4e30f2 100644
+index 1e6578a..9566639 100644
 --- a/globals.hpp
 +++ b/globals.hpp
 @@ -22,6 +22,9 @@ struct SOmarchyFloatingHyprButton {
@@ -155,7 +155,14 @@ index 1e6578a..a4e30f2 100644
    // Icon textures keyed by monitor scale x100: a window can be drawn on
    // monitors of different scales in the same frame.
    std::map<int, SP<Render::ITexture>> iconTex;
-@@ -50,7 +53,7 @@ struct SOmarchyFloatingGlobalState {
+@@ -44,13 +47,14 @@ struct SOmarchyFloatingGlobalState {
+   struct {
+     SP<Config::Values::CColorValue> barColor, textColor, inactiveBarColor, inactiveButtonColor, buttonBorderColor;
+     SP<Config::Values::CIntValue> barHeight;
++    SP<Config::Values::CIntValue> snapDwell;
+     SP<Config::Values::CIntValue> barTextSize;
+     SP<Config::Values::CFontWeightValue> barTextWeight;
+     SP<Config::Values::CIntValue> barPadding;
      SP<Config::Values::CIntValue> barButtonPadding;
      SP<Config::Values::CIntValue> buttonRounding;
      SP<Config::Values::CIntValue> buttonBorderSize;
@@ -165,7 +172,7 @@ index 1e6578a..a4e30f2 100644
    } config;
  
 diff --git a/main.cpp b/main.cpp
-index 9484b44..7a5eed0 100644
+index 9484b44..e4b2d44 100644
 --- a/main.cpp
 +++ b/main.cpp
 @@ -26,6 +26,7 @@
@@ -205,24 +212,27 @@ index 9484b44..7a5eed0 100644
    {
      Hyprutils::Utils::CScopeGuard x([L] { lua_pop(L, 1); });
  
-@@ -354,6 +370,8 @@ static PLUGIN_DESCRIPTION_INFO initializeOmarchyFloating(HANDLE handle) {
+@@ -354,6 +370,10 @@ static PLUGIN_DESCRIPTION_INFO initializeOmarchyFloating(HANDLE handle) {
    state->config.enabled = makeShared<Config::Values::CBoolValue>("plugin:hyprbars:enabled", "Whether bars are enabled", false);
    state->config.handleClientMinimize = makeShared<Config::Values::CBoolValue>(
        "plugin:hyprbars:handle_client_minimize", "Route client minimize requests to the Omarchy Dock", false);
 +  state->config.snapZones = makeShared<Config::Values::CBoolValue>(
 +      "plugin:hyprbars:snap_zones", "Report screen-edge zones while a floating window is dragged, with a preview Lua can place", false);
++  state->config.snapDwell = makeShared<Config::Values::CIntValue>(
++      "plugin:hyprbars:snap_dwell", "Milliseconds the pointer rests at a screen edge before its snap preview shows", 150);
    state->config.iconOnHover =
        makeShared<Config::Values::CBoolValue>("plugin:hyprbars:icon_on_hover", "Whether to use an icon on hover of the buttons", false);
    state->config.onDoubleClick =
-@@ -384,6 +402,7 @@ static PLUGIN_DESCRIPTION_INFO initializeOmarchyFloating(HANDLE handle) {
+@@ -384,6 +404,8 @@ static PLUGIN_DESCRIPTION_INFO initializeOmarchyFloating(HANDLE handle) {
        state->config.buttonBorderColor,
        state->config.enabled,
        state->config.handleClientMinimize,
 +      state->config.snapZones,
++      state->config.snapDwell,
        state->config.workspaceTag,
        state->config.iconOnHover,
        state->config.onDoubleClick,
-@@ -408,6 +427,14 @@ static PLUGIN_DESCRIPTION_INFO initializeOmarchyFloating(HANDLE handle) {
+@@ -408,6 +430,14 @@ static PLUGIN_DESCRIPTION_INFO initializeOmarchyFloating(HANDLE handle) {
    g_pOmarchyFloatingGlobalState->listeners.configReloaded = Event::bus()->m_events.config.reloaded.listen([] { onConfigReloaded(); });
    g_pOmarchyFloatingGlobalState->listeners.windowClose = Event::bus()->m_events.window.close.listen([](PHLWINDOW w) { forgetClientMinimize(w); });
  
@@ -237,7 +247,7 @@ index 9484b44..7a5eed0 100644
    // add deco to existing windows
    for (auto &w : Desktop::windowState()->windows()) {
      if (!validMapped(w))
-@@ -423,6 +450,7 @@ static void exitOmarchyFloating() {
+@@ -423,6 +453,7 @@ static void exitOmarchyFloating() {
    if (!g_pOmarchyFloatingGlobalState)
      return;
  
@@ -247,37 +257,44 @@ index 9484b44..7a5eed0 100644
  
 diff --git a/snapZone.hpp b/snapZone.hpp
 new file mode 100644
-index 0000000..d676b65
+index 0000000..d80e927
 --- /dev/null
 +++ b/snapZone.hpp
-@@ -0,0 +1,53 @@
+@@ -0,0 +1,60 @@
 +#pragma once
 +
 +#include <algorithm>
 +#include <string>
 +
-+// Everest: which screen-edge zone a window dragged by the pointer asks for, as
-+// on a Mac. Pressing the pointer against the left or right edge asks for that
-+// half and against the top edge for the whole screen; near a corner, along
-+// any edge, it asks for that quarter. The bottom edge belongs to the Dock, so
-+// only its corners count. Free of compositor types so it can be tested alone.
++// Everest: which screen-edge zone a window dragged by the pointer asks for.
++// Pressing the pointer against the left or right edge asks for that half, and
++// against the top edge for Fill, between the bar and the Dock; near a corner,
++// along any edge, it asks for that quarter. The bottom edge belongs to the
++// Dock, so only its corners count. An edge shared with another monitor, which
++// the pointer crosses rather than presses against, never counts. Free of
++// compositor types so it can be tested alone.
 +namespace OmarchySnap {
 +  struct SArea {
 +    double x = 0, y = 0, w = 0, h = 0;
 +  };
 +
++  // The edges of a monitor with no other monitor beyond them.
++  struct SEdges {
++    bool left = true, right = true, top = true, bottom = true;
++  };
++
 +  // How far from a corner, along an edge, the corner's zone reaches.
 +  inline double cornerReach(const SArea &monitor) { return std::max(48.0, std::min(monitor.w, monitor.h) * 0.12); }
 +
-+  inline std::string zoneAt(double x, double y, const SArea &monitor, double edge = 2) {
++  inline std::string zoneAt(double x, double y, const SArea &monitor, const SEdges &open = {}, double edge = 2) {
 +    if (monitor.w <= 0 || monitor.h <= 0 || x < monitor.x || y < monitor.y || x >= monitor.x + monitor.w || y >= monitor.y + monitor.h)
 +      return "";
 +
 +    const double corner = cornerReach(monitor);
-+    const bool left = x <= monitor.x + edge;
-+    const bool right = x >= monitor.x + monitor.w - 1 - edge;
-+    const bool top = y <= monitor.y + edge;
-+    const bool bottom = y >= monitor.y + monitor.h - 1 - edge;
++    const bool left = open.left && x <= monitor.x + edge;
++    const bool right = open.right && x >= monitor.x + monitor.w - 1 - edge;
++    const bool top = open.top && y <= monitor.y + edge;
++    const bool bottom = open.bottom && y >= monitor.y + monitor.h - 1 - edge;
 +    const bool nearLeft = x < monitor.x + corner;
 +    const bool nearRight = x >= monitor.x + monitor.w - corner;
 +    const bool nearTop = y < monitor.y + corner;
@@ -306,10 +323,10 @@ index 0000000..d676b65
 +} // namespace OmarchySnap
 diff --git a/tools/snap_zone_test.cpp b/tools/snap_zone_test.cpp
 new file mode 100644
-index 0000000..b0a5e63
+index 0000000..28f03cc
 --- /dev/null
 +++ b/tools/snap_zone_test.cpp
-@@ -0,0 +1,45 @@
+@@ -0,0 +1,52 @@
 +#include "snapZone.hpp"
 +
 +#include <cmath>
@@ -349,6 +366,13 @@ index 0000000..b0a5e63
 +
 +  expect(zoneAt(1919, 720, monitor), "", "a pointer on another monitor asks for nothing here");
 +
++  // The first monitor sits to the left: that edge is crossed, not pressed.
++  const SEdges besideLeft{.left = false};
++  expect(zoneAt(1920, 720, monitor, besideLeft), "", "an edge shared with another monitor does not snap");
++  expect(zoneAt(1920, 10, monitor, besideLeft), "", "nor does its corner along that edge");
++  expect(zoneAt(1925, 0, monitor, besideLeft), "top-left", "the corner still snaps along the open top edge");
++  expect(zoneAt(4479, 720, monitor, besideLeft), "right", "the open edge across still snaps");
++
 +  const auto fitted = fitInside({100, 100, 1200, 800}, {900, 1000, 64, 64});
 +  check(std::abs(fitted.w - 64) < 0.001 && std::abs(fitted.h - 64.0 * 800 / 1200) < 0.001, "a flight keeps the window's proportions");
 +  check(std::abs(fitted.x + fitted.w / 2 - 932) < 0.001 && std::abs(fitted.y + fitted.h / 2 - 1032) < 0.001, "a flight lands on the target's middle");
@@ -357,10 +381,10 @@ index 0000000..b0a5e63
 +}
 diff --git a/windowManagement.cpp b/windowManagement.cpp
 new file mode 100644
-index 0000000..99530c0
+index 0000000..33f28d0
 --- /dev/null
 +++ b/windowManagement.cpp
-@@ -0,0 +1,471 @@
+@@ -0,0 +1,518 @@
 +#include "windowManagement.hpp"
 +
 +#include <charconv>
@@ -377,6 +401,7 @@ index 0000000..99530c0
 +#include <hyprland/src/layout/LayoutManager.hpp>
 +#include <hyprland/src/layout/supplementary/DragController.hpp>
 +#include <hyprland/src/layout/target/Target.hpp>
++#include <hyprland/src/managers/eventLoop/EventLoopManager.hpp>
 +#include <hyprland/src/managers/fullscreen/FullscreenController.hpp>
 +#include <hyprland/src/managers/input/InputManager.hpp>
 +#include <hyprland/src/output/Monitor.hpp>
@@ -455,6 +480,20 @@ index 0000000..99530c0
 +
 +  bool snapZonesEnabled() { return g_pOmarchyFloatingGlobalState && g_pOmarchyFloatingGlobalState->config.snapZones->value(); }
 +
++  // The edges of a monitor no other monitor lies beyond, where the pointer
++  // stops instead of crossing over.
++  OmarchySnap::SEdges openEdges(PHLMONITOR monitor, const Vector2D &cursor) {
++    const CBox box{monitor->m_position, monitor->m_size};
++    const auto beyond = [&](double x, double y) {
++      for (const auto &other : State::monitorState()->monitors()) {
++        if (other && other != monitor && CBox{other->m_position, other->m_size}.containsPoint({x, y}))
++          return true;
++      }
++      return false;
++    };
++    return {.left = !beyond(box.x - 1, cursor.y), .right = !beyond(box.x + box.w, cursor.y), .top = !beyond(cursor.x, box.y - 1), .bottom = !beyond(cursor.x, box.y + box.h)};
++  }
++
 +  bool animationsEnabled() {
 +    static auto PANIMATIONS = CConfigValue<Config::INTEGER>("animations:enabled");
 +    return *PANIMATIONS;
@@ -515,6 +554,11 @@ index 0000000..99530c0
 +  m_flightConfig->internalBezier = move && move->pValues ? move->pValues->internalBezier : "default";
 +  m_flightConfig->pValues = m_flightConfig;
 +
++  // The preview waits for the pointer to rest at the edge a moment, so a
++  // window dragged past an edge or a corner does not flash one.
++  m_dwell = makeShared<CEventLoopTimer>(std::nullopt, [this](SP<CEventLoopTimer>, void *) { showZone(); }, nullptr);
++  g_pEventLoopManager->addTimer(m_dwell);
++
 +  m_mouseMove = Event::bus()->m_events.input.mouse.move.listen([this](Vector2D cursor, Event::SCallbackInfo &) { onMouseMove(cursor); });
 +  m_dragEnded = g_layoutManager->dragController()->m_events.ended.listen([this] { onDragEnded(); });
 +  m_render = Event::bus()->m_events.render.stage.listen([this](Event::SRenderStageEvent event) { onRender(event); });
@@ -528,6 +572,10 @@ index 0000000..99530c0
 +}
 +
 +COmarchyWindowManagement::~COmarchyWindowManagement() {
++  if (m_dwell) {
++    m_dwell->cancel();
++    g_pEventLoopManager->removeTimer(m_dwell);
++  }
 +  m_mouseMove.reset();
 +  m_dragEnded.reset();
 +  m_render.reset();
@@ -573,38 +621,61 @@ index 0000000..99530c0
 +    return;
 +  }
 +  const OmarchySnap::SArea area{monitor->m_position.x, monitor->m_position.y, monitor->m_size.x, monitor->m_size.y};
-+  setZone(window, OmarchySnap::zoneAt(cursor.x, cursor.y, area), monitor);
++  setZone(window, OmarchySnap::zoneAt(cursor.x, cursor.y, area, openEdges(monitor, cursor)), monitor);
 +}
 +
 +void COmarchyWindowManagement::setZone(PHLWINDOW window, const std::string &zone, PHLMONITOR monitor) {
 +  if (zone == m_zone && m_dragWindow.lock() == window && m_zoneMonitor.lock() == monitor)
 +    return;
 +
-+  const bool hadZone = !m_zone.empty();
++  const bool wasShown = m_zoneShown;
++  const bool sameMonitor = m_zoneMonitor.lock() == monitor;
 +  m_dragWindow = window;
 +  m_zoneMonitor = monitor;
 +  m_zone = zone;
++  m_zoneShown = false;
++  m_dwell->updateTimeout(std::nullopt);
 +
-+  if (zone.empty())
++  if (zone.empty()) {
++    // Leaving the edge takes the preview away; Lua hears of it when one was
++    // showing.
 +    hidePreview();
-+  // Lua answers a zone with snap_preview(frame), and an empty one only matters
-+  // to it when a zone was showing.
-+  if (window && monitor && !zone.empty())
-+    (void)m_zoneEvent->emit({PHLWINDOWREF{window}, zone, PHLMONITORREF{monitor}});
-+  else if (window && hadZone && zone.empty()) {
-+    const auto at = monitor ? monitor : window->m_monitor.lock();
-+    if (at)
++    const auto at = monitor ? monitor : (window ? window->m_monitor.lock() : nullptr);
++    if (window && wasShown && at)
 +      (void)m_zoneEvent->emit({PHLWINDOWREF{window}, std::string{}, PHLMONITORREF{at}});
++    return;
 +  }
++
++  // Sliding along the edge from one shown zone to the next moves the preview
++  // at once; a fresh arrival waits out the dwell.
++  const auto dwell = g_pOmarchyFloatingGlobalState ? std::max<Config::INTEGER>(0, g_pOmarchyFloatingGlobalState->config.snapDwell->value()) : 0;
++  if ((wasShown && sameMonitor) || dwell == 0)
++    showZone();
++  else
++    m_dwell->updateTimeout(std::chrono::milliseconds(dwell));
++}
++
++// Lua answers the zone with snap_preview(frame).
++void COmarchyWindowManagement::showZone() {
++  m_dwell->updateTimeout(std::nullopt);
++  const auto window = m_dragWindow.lock();
++  const auto monitor = m_zoneMonitor.lock();
++  if (m_zone.empty() || m_zoneShown || !validMapped(window) || !monitor)
++    return;
++  m_zoneShown = true;
++  (void)m_zoneEvent->emit({PHLWINDOWREF{window}, m_zone, PHLMONITORREF{monitor}});
 +}
 +
 +void COmarchyWindowManagement::onDragEnded() {
 +  const auto window = m_dragWindow.lock();
 +  const auto monitor = m_zoneMonitor.lock();
-+  const auto zone = m_zone;
++  // A window dropped before its preview showed stays where it was put.
++  const auto zone = m_zoneShown ? m_zone : std::string{};
 +  m_dragWindow.reset();
 +  m_zoneMonitor.reset();
 +  m_zone.clear();
++  m_zoneShown = false;
++  m_dwell->updateTimeout(std::nullopt);
 +  hidePreview();
 +
 +  if (validMapped(window) && monitor && !zone.empty())
@@ -815,7 +886,7 @@ index 0000000..99530c0
 +  if (!g_pOmarchyWindowManagement)
 +    return 0;
 +  const auto box = lua_istable(L, 1) ? boxArgument(L) : std::nullopt;
-+  if (box && !g_pOmarchyWindowManagement->m_zone.empty())
++  if (box && g_pOmarchyWindowManagement->m_zoneShown)
 +    g_pOmarchyWindowManagement->showPreview(*box);
 +  else
 +    g_pOmarchyWindowManagement->hidePreview();
@@ -834,10 +905,10 @@ index 0000000..99530c0
 +}
 diff --git a/windowManagement.hpp b/windowManagement.hpp
 new file mode 100644
-index 0000000..90722ef
+index 0000000..82972ef
 --- /dev/null
 +++ b/windowManagement.hpp
-@@ -0,0 +1,96 @@
+@@ -0,0 +1,102 @@
 +#pragma once
 +
 +#define WLR_USE_UNSTABLE
@@ -850,6 +921,7 @@ index 0000000..90722ef
 +#include <hyprland/src/helpers/AnimatedVariable.hpp>
 +#include <hyprland/src/helpers/signal/Signal.hpp>
 +#include <hyprland/src/render/Framebuffer.hpp>
++#include <hyprland/src/managers/eventLoop/EventLoopTimer.hpp>
 +
 +struct lua_State;
 +
@@ -905,7 +977,11 @@ index 0000000..90722ef
 +
 +  PHLWINDOWREF m_dragWindow;
 +  PHLMONITORREF m_zoneMonitor;
++  // The zone under the pointer, and whether it has been there long enough to
++  // show its preview. Only a shown zone takes a dropped window.
 +  std::string m_zone;
++  bool m_zoneShown = false;
++  SP<CEventLoopTimer> m_dwell;
 +
 +  PHLMONITORREF m_previewMonitor;
 +  bool m_previewShown = false;
@@ -927,6 +1003,7 @@ index 0000000..90722ef
 +  void onMouseMove(const Vector2D &cursor);
 +  void onDragEnded();
 +  void setZone(PHLWINDOW window, const std::string &zone, PHLMONITOR monitor);
++  void showZone();
 +  void onRender(const Event::SRenderStageEvent &event);
 +  void damagePreview();
 +  void drawPreview(Render::CRenderContext &ctx, PHLMONITOR monitor);

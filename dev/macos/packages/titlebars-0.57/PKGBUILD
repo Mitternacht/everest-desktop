@@ -15,7 +15,7 @@ options=('!lto' '!debug')
 source=("$pkgname-$_commit.tar.gz::$url/archive/$_commit.tar.gz" 'client-minimize.patch' 'window-management.patch')
 sha256sums=('01d9f2800bcf37adc095f799b828b4bbbd1624a320a89adc2cc8deb296b08dd2'
             'b0156565f40af9944141669af1ddb0be414e6bb419aac3566299ad8edb7e772a'
-            'bceae44becaf6ba7adb9e4c094d41ca6c8b2ea80e6580a27c18d7f6be4bb62db')
+            '2ea27f2102d373c414599ebf78df4ddface078da3aee0284bea1162436bed135')
 
 prepare() {
   patch -d "$pkgname-$_commit" -Np1 -i "$srcdir/client-minimize.patch"
