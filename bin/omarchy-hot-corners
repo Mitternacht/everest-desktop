@@ -2,7 +2,7 @@
 
 # omarchy:summary=Choose what resting the pointer in a screen corner does
 # omarchy:group=hot-corners
-# omarchy:args=<top-left|top-right|bottom-left|bottom-right> [off|mission-control|show-desktop|notification-center|lock|screensaver]
+# omarchy:args=<top-left|top-right|bottom-left|bottom-right> [off|mission-control|app-expose|show-desktop|notification-center|lock|screensaver]
 # omarchy:examples=omarchy hot-corners top-left mission-control | omarchy hot-corners bottom-right off
 
 set -euo pipefail
@@ -10,7 +10,7 @@ set -euo pipefail
 source omarchy-shell-config
 
 usage() {
-  echo "Usage: omarchy hot-corners <top-left|top-right|bottom-left|bottom-right> [off|mission-control|show-desktop|notification-center|lock|screensaver]"
+  echo "Usage: omarchy hot-corners <top-left|top-right|bottom-left|bottom-right> [off|mission-control|app-expose|show-desktop|notification-center|lock|screensaver]"
 }
 
 if [[ ${1:-} == "-h" || ${1:-} == "--help" ]]; then
@@ -29,7 +29,7 @@ fi
 if (( $# == 1 )); then
   jq -r --arg corner "$corner" '.hotCorners[$corner] // "off"' "$(source_file)"
 else
-  [[ $action =~ ^(off|mission-control|show-desktop|notification-center|lock|screensaver)$ ]] ||
+  [[ $action =~ ^(off|mission-control|app-expose|show-desktop|notification-center|lock|screensaver)$ ]] ||
     fail "unknown action: $action"
   commit "$NORMALIZE | .hotCorners = ((.hotCorners // {}) | .[\$corner] = \$action)" --arg corner "$corner" --arg action "$action"
   echo "Hot corner $corner set to $action"

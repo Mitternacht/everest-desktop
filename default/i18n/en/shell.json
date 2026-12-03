@@ -161,7 +161,7 @@
   "fingerprint.touchAgain": "Lift and touch again",
   "fingerprint.verifySwipe": "Swipe once more to verify",
   "fingerprint.verifyTouch": "Touch once more to verify",
-  "hotCorners.missionControlUnavailable": "Mission Control needs the Hymission plugin.",
+  "hotCorners.overviewUnavailable": "Mission Control and App Exposé need a matching Hymission plugin.",
   "localModels.contextFact": "%1K context",
   "localModels.installingMeter": "Installing",
   "localModels.linkOffer": "%1 is cabled to this Spark",

@@ -658,6 +658,9 @@
   "setup.hot-corners.top-left.mission-control": {
     "label": "Mission Control"
   },
+  "setup.hot-corners.top-left.app-expose": {
+    "label": "App Exposé"
+  },
   "setup.hot-corners.top-left.show-desktop": {
     "label": "Show Desktop"
   },
@@ -678,6 +681,9 @@
   },
   "setup.hot-corners.top-right.mission-control": {
     "label": "Mission Control"
+  },
+  "setup.hot-corners.top-right.app-expose": {
+    "label": "App Exposé"
   },
   "setup.hot-corners.top-right.show-desktop": {
     "label": "Show Desktop"
@@ -700,6 +706,9 @@
   "setup.hot-corners.bottom-left.mission-control": {
     "label": "Mission Control"
   },
+  "setup.hot-corners.bottom-left.app-expose": {
+    "label": "App Exposé"
+  },
   "setup.hot-corners.bottom-left.show-desktop": {
     "label": "Show Desktop"
   },
@@ -720,6 +729,9 @@
   },
   "setup.hot-corners.bottom-right.mission-control": {
     "label": "Mission Control"
+  },
+  "setup.hot-corners.bottom-right.app-expose": {
+    "label": "App Exposé"
   },
   "setup.hot-corners.bottom-right.show-desktop": {
     "label": "Show Desktop"

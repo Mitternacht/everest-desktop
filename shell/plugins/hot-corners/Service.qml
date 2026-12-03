@@ -3,10 +3,12 @@ import Quickshell
 import Quickshell.Hyprland
 import qs.Commons
 import "Model.js" as Model
+import "../bar/BarModel.js" as BarModel
 
 // Hot corners: resting the pointer in a screen corner runs the action chosen
 // for it in shell.json's hotCorners. A corner without an action has no
-// surface, and neither does any corner under a fullscreen window.
+// surface, and neither does any corner under a fullscreen window or while the
+// session is locked.
 Item {
   id: root
 
@@ -16,6 +18,7 @@ Item {
   readonly property var config: shell && shell.shellConfig && shell.shellConfig.hotCorners ? shell.shellConfig.hotCorners : ({})
   readonly property var corners: Model.activeCorners(config)
   readonly property int delay: Model.dwellDelay(config)
+  readonly property bool locked: !!shell && shell.sessionLocked === true
 
   readonly property var surfaces: {
     var screens = Quickshell.screens
@@ -27,9 +30,11 @@ Item {
     return out
   }
 
-  // Hyprland's window list does not follow fullscreen on its own.
+  // Hyprland's window and monitor snapshots do not follow fullscreen or a
+  // special workspace on their own.
   function refresh() {
     if (corners.length === 0) return
+    Hyprland.refreshMonitors()
     Hyprland.refreshWorkspaces()
     Hyprland.refreshToplevels()
   }
@@ -41,29 +46,27 @@ Item {
     target: Hyprland
     enabled: root.corners.length > 0
     function onRawEvent(event) {
-      var name = event ? String(event.name) : ""
-      if (name === "fullscreen" || name === "configreloaded") root.refresh()
+      switch (event ? String(event.name) : "") {
+      case "fullscreen": case "configreloaded": case "activespecial": case "movewindowv2": case "workspacev2": case "monitoraddedv2":
+        root.refresh()
+      }
     }
   }
 
-  // 1 is maximized, which leaves the corners in reach; 2 and 3 are fullscreen.
   function fullscreenOn(screen) {
     var monitor = Hyprland.monitorFor(screen)
     var workspace = monitor ? monitor.activeWorkspace : null
-    if (!workspace) return false
-    var toplevels = Hyprland.toplevels.values
-    for (var i = 0; i < toplevels.length; i++) {
-      var toplevel = toplevels[i]
-      if (!toplevel.workspace || toplevel.workspace.id !== workspace.id) continue
-      var ipc = toplevel.lastIpcObject
-      if (ipc && ipc.fullscreen >= 2) return true
-    }
-    return false
+    var ipc = monitor ? monitor.lastIpcObject : null
+    if (!workspace || !ipc) return false
+    var special = ipc.specialWorkspace
+    return BarModel.fullscreenOn(Hyprland.toplevels.values, workspace.id, workspace.hasFullscreen,
+      special ? special.name : null, { x: ipc.x, y: ipc.y, width: screen.width, height: screen.height })
   }
 
   function run(action, screenName) {
-    if (action === "mission-control")
-      Hyprland.dispatch(Model.missionControlDispatch(I18n.t("hotCorners.missionControlUnavailable")))
+    var overview = Model.overviewArgument(action)
+    if (overview)
+      Hyprland.dispatch(Model.overviewDispatch(overview, I18n.t("hotCorners.overviewUnavailable")))
     else
       Util.execArgv(Model.command(action, screenName))
   }
@@ -77,9 +80,9 @@ Item {
       screen: modelData.screen
       corner: modelData.corner
       delay: root.delay
-      visible: !root.fullscreenOn(modelData.screen)
+      visible: !root.locked && !root.fullscreenOn(modelData.screen)
       onTriggered: {
-        if (!root.fullscreenOn(modelData.screen)) root.run(modelData.action, modelData.screen.name)
+        if (!root.locked && !root.fullscreenOn(modelData.screen)) root.run(modelData.action, modelData.screen.name)
       }
     }
   }
