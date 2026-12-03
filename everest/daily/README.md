@@ -146,6 +146,18 @@ Browser back and forward: two-finger swipe, or the mouse side buttons. Alt+Left 
 
 Drive it without a keyboard: `omarchy-shell everest.app-switcher next|previous|commit|cancel|state`. Quickshell caches a plugin's inner QML files, so after editing `Switcher.qml` run `omarchy-restart-shell`.
 
+## Omarchy updates
+
+The layer is written against Omarchy 4.5 and checked against upstream `quattro` (4.6 release candidates). It adapts without changes when 4.6 arrives:
+
+- Titlebar buttons: 4.6 draws button symbols as shapes and adds a fourth "tile" button. The traffic-light wrapper still replaces Omarchy's buttons with three lights and passes the shapes (close, minimize, maximize) along when the plugin supports them.
+- Titlebar options are only set when the loaded plugin knows them, so a renamed or dropped option cannot stop `everest.lua` from loading.
+- 4.6 gives apps that frame themselves (Chromium and other `o.self_framed_apps`) no compositor titlebar. When that list exists, their own window buttons are shown on the left in macOS order (`button-layout` `close,minimize,maximize:`); on 4.5 they stay hidden because the compositor titlebar already has the lights.
+- Zoom recognises 4.6's `omarchy-titlebar` tag and the Dock's `visibility` setting (`hidden` and `first-app` give zoom the full height).
+- 4.6 stops forcing click-to-focus on floating workspaces; the layer sets it for every workspace anyway.
+
+A Hyprland package update disables Mission Control until `build-mission-control` is re-pinned and rebuilt for the new version.
+
 ## Known limits
 
 - Holding Super and releasing it to switch has not been exercised with a physical keyboard here; IPC next/previous/commit/cancel, minimized restore and grouping were tested live.

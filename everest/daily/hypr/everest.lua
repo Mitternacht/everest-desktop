@@ -274,25 +274,42 @@ hl.gesture({ fingers = 4, direction = "pinchout", action = toggle_desktop })
 
 -- macOS-style titlebar: traffic lights on the left (added by everest-early),
 -- proportional centered title, grey lights on inactive windows.
+-- Only options the loaded plugin knows are set: a plugin update that drops
+-- one must not stop the rest of this file from loading.
 if hl.plugin and hl.plugin.hyprbars then
-  hl.config({
-    plugin = {
-      hyprbars = {
-        bar_height = 32,
-        bar_text_font = "Adwaita Sans",
-        bar_text_size = 12,
-        bar_text_weight = "bold",
-        bar_text_align = "center",
-        bar_buttons_alignment = "left",
-        bar_padding = 13,
-        bar_button_padding = 8,
-        button_rounding = -1,
-        icon_on_hover = true,
-        inactive_button_color = "rgba(8a8f9a55)",
-      },
-    },
-  })
+  local style = {
+    bar_height = 32,
+    bar_text_font = "Adwaita Sans",
+    bar_text_size = 12,
+    bar_text_weight = "bold",
+    bar_text_align = "center",
+    bar_buttons_alignment = "left",
+    bar_padding = 13,
+    bar_button_padding = 8,
+    button_rounding = -1,
+    icon_on_hover = true,
+    inactive_button_color = "rgba(8a8f9a55)",
+  }
+  local known = {}
+  for option, value in pairs(style) do
+    if hl.get_config("plugin.hyprbars." .. option) ~= nil then
+      known[option] = value
+    end
+  end
+  local ok, err = pcall(hl.config, { plugin = { hyprbars = known } })
+  if not ok then
+    hl.notification.create({ text = "Everest: titlebar style not applied: " .. tostring(err), timeout = 8000, icon = 0 })
+  end
 end
+
+-- Window buttons drawn by the apps themselves (GTK headerbars, Chromium).
+-- Omarchy 4.5 puts the compositor titlebar, with the traffic lights, on every
+-- floating window, so the apps' own buttons would be a second set: hide them.
+-- Omarchy 4.6 drops the compositor titlebar for apps that frame themselves
+-- (o.self_framed_apps), so their own buttons are the only ones: show them on
+-- the left in macOS order.
+local button_layout = o.self_framed_apps and "close,minimize,maximize:" or "appmenu:"
+hl.exec_cmd("gsettings set org.gnome.desktop.wm.preferences button-layout '" .. button_layout .. "'")
 
 ------------------------------------------------------------------------------
 -- Command key (Super)
@@ -465,7 +482,14 @@ local function dock_autohides()
   local text = file:read("*a")
   file:close()
   local dock = text:match('"dock"%s*:%s*(%b{})')
-  return dock ~= nil and dock:find('"autohide"%s*:%s*true') ~= nil
+  if not dock then
+    return false
+  end
+  -- Omarchy 4.5: "autohide": true. 4.6: "visibility": "hidden", or
+  -- "first-app", which hides the Dock once a window is open.
+  return dock:find('"autohide"%s*:%s*true') ~= nil
+    or dock:find('"visibility"%s*:%s*"hidden"') ~= nil
+    or dock:find('"visibility"%s*:%s*"first%-app"') ~= nil
 end
 local dock_hidden = dock_autohides()
 
@@ -499,9 +523,12 @@ local function zoom_frame(window)
   local width, height = monitor.width / scale, monitor.height / scale
   local r = monitor.reserved
   local border = hl.get_config("general.border_size") or 1
+  -- Omarchy 4.5 tags windows on floating workspaces; 4.6 tags every window
+  -- that gets a titlebar.
   local floating_space = false
   for _, tag in ipairs(window.tags or {}) do
-    if tag:gsub("%*$", "") == "omarchy-floating-workspace" then
+    local clean = tag:gsub("%*$", "")
+    if clean == "omarchy-floating-workspace" or clean == "omarchy-titlebar" then
       floating_space = true
     end
   end
