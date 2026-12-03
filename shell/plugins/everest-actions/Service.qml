@@ -38,12 +38,12 @@ Item {
     return root.loadedCatalog
   }
 
-  function service(id) {
+  function lookupService(id) {
     return root.shell && typeof root.shell.serviceFor === "function" ? root.shell.serviceFor(id) : null
   }
 
   function dock() {
-    var value = root.service("omarchy.dock")
+    var value = root.lookupService("omarchy.dock")
     if (!value) Model.raise("unavailable", "The Dock is not running")
     return value
   }
@@ -102,7 +102,7 @@ Item {
       if (!library) Model.raise("unavailable", "The app library is not loaded")
       var running = {}
       var pinned = {}
-      var dock = root.service("omarchy.dock")
+      var dock = root.lookupService("omarchy.dock")
       if (dock) {
         var items = root.dockItems(dock)
         for (var i = 0; i < items.length; i++) {
@@ -171,7 +171,7 @@ Item {
       return { panel: args.panel, open: false }
     },
     "notifications.recent": function(args) {
-      var notifications = root.service("omarchy.notifications")
+      var notifications = root.lookupService("omarchy.notifications")
       if (!notifications) Model.raise("unavailable", "Notifications are not running")
       return Model.recentNotifications(notifications.liveEntries, notifications.historyEntries, args.limit)
     },
@@ -183,7 +183,7 @@ Item {
       return { open: args.open !== false }
     },
     "notifications.clear": function(args) {
-      var notifications = root.service("omarchy.notifications")
+      var notifications = root.lookupService("omarchy.notifications")
       if (!notifications || typeof notifications.clearFromCenter !== "function")
         Model.raise("unavailable", "Notifications cannot be cleared")
       var cards = []
@@ -193,7 +193,7 @@ Item {
       return { cleared: keys.length }
     },
     "notifications.set_dnd": function(args) {
-      var notifications = root.service("omarchy.notifications")
+      var notifications = root.lookupService("omarchy.notifications")
       if (!notifications) Model.raise("unavailable", "Notifications are not running")
       notifications.setDoNotDisturb(args.on)
       return { dnd: notifications.doNotDisturb === true }
