@@ -11,12 +11,13 @@ import Quickshell.Wayland
 // (greeter.qml) both draw it, each as its `shell`, which all its screens share:
 // `phase`, `progress`, `colors`, `password` (Password.qml), `layouts`
 // (Layouts.qml), `submit()`, `dismiss()` and `showPointer()`, and the boot
-// splash's `message` too.
+// splash's `message` too. `appearance` names an Appearance directory, which
+// puts a wallpaper and a card behind all of it.
 PanelWindow {
   id: window
 
   required property var shell
-  readonly property var colors: shell.colors
+  readonly property var colors: look.active ? look.colors : shell.colors
   readonly property Password password: shell.password
   readonly property Layouts layouts: shell.layouts
 
@@ -31,6 +32,16 @@ PanelWindow {
   WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
   WlrLayershell.namespace: "omarchy-splash"
   color: colors.background
+
+  Appearance {
+    id: look
+    directory: window.shell.appearance ?? ""
+  }
+
+  // The login screen names who is signing in; the boot splash does not know.
+  readonly property string user: shell.user ?? ""
+  // The card's dark field, which the eye and the lock are cut out of.
+  readonly property color well: look.active ? "#10141b" : colors.background
 
   // The one font the boot image carries (etc/initcpio/install/omarchy-splash),
   // at the same path in the real root for the login screen.
@@ -66,8 +77,121 @@ PanelWindow {
     password.revealed = shown && field.visible
   }
 
+  Image {
+    anchors.fill: parent
+    visible: look.active
+    source: look.picture("wallpaper.png")
+    fillMode: Image.PreserveAspectCrop
+  }
+
+  Card {
+    visible: look.active
+    width: Math.min(440, parent.width - 32)
+    height: field.y + field.height + 44 - y
+    x: Math.round((parent.width - width) / 2)
+    y: Math.round(logo.y - 28)
+    picture: look.picture("wallpaper-blur.png")
+    screen: Qt.size(parent.width, parent.height)
+  }
+
+  // In the logo's place on the card: the user's picture and name at the login
+  // screen, the mark and its name at boot.
+  Item {
+    visible: look.active
+    anchors.fill: logo
+
+    Column {
+      anchors.horizontalCenter: parent.horizontalCenter
+      anchors.bottom: parent.bottom
+      anchors.bottomMargin: 6
+      spacing: 18
+
+      Item {
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: 118
+        height: 118
+
+        Rectangle {
+          anchors.fill: parent
+          radius: width / 2
+          visible: window.user !== "" && face.status !== Image.Ready
+          color: "#344658"
+          border.width: 1
+          border.color: Qt.rgba(0.85, 0.92, 0.95, 0.35)
+
+          Text {
+            anchors.centerIn: parent
+            text: window.user.charAt(0).toUpperCase()
+            textFormat: Text.PlainText
+            font.family: "Adwaita Sans"
+            font.pixelSize: 50
+            color: window.colors.foreground
+          }
+        }
+
+        // Staging crops the picture round, as no shader can here.
+        Image {
+          id: face
+          anchors.fill: parent
+          visible: window.user !== ""
+          source: window.user !== "" ? look.picture("face.png") : ""
+        }
+
+        Image {
+          anchors.fill: parent
+          visible: window.user === ""
+          source: look.picture("mark.png")
+          fillMode: Image.PreserveAspectFit
+        }
+      }
+
+      Text {
+        anchors.horizontalCenter: parent.horizontalCenter
+        visible: window.user !== ""
+        text: window.user
+        textFormat: Text.PlainText
+        font.family: "Adwaita Sans"
+        font.pixelSize: 24
+        font.weight: Font.DemiBold
+        color: window.colors.foreground
+      }
+
+      // A picture, since the boot image carries no proportional font.
+      Image {
+        anchors.horizontalCenter: parent.horizontalCenter
+        visible: window.user === ""
+        source: look.picture("wordmark.png")
+        width: 168
+        height: 40
+      }
+    }
+  }
+
+  // The login screen's signature, where the card shows the user instead.
+  Row {
+    visible: look.active && window.user !== ""
+    anchors.left: parent.left
+    anchors.bottom: parent.bottom
+    anchors.margins: 32
+    spacing: 10
+
+    Image {
+      width: 32
+      height: 32
+      source: look.picture("mark.png")
+    }
+
+    Image {
+      anchors.verticalCenter: parent.verticalCenter
+      width: 101
+      height: 24
+      source: look.picture("wordmark.png")
+    }
+  }
+
   Logo {
     id: logo
+    visible: !look.active
     anchors.centerIn: parent
     // Narrower than the logo on a portrait screen at scale 2.
     width: Math.min(810, parent.width - 80)
@@ -92,6 +216,8 @@ PanelWindow {
     readonly property real contentEnd: width - eye.anchors.rightMargin - eye.width - 8
 
     Lock {
+      // Off balance on a centred card, whose pill field says enough.
+      visible: !look.active
       anchors.right: parent.left
       anchors.rightMargin: 15
       anchors.verticalCenter: parent.verticalCenter
@@ -102,9 +228,10 @@ PanelWindow {
 
     Rectangle {
       anchors.fill: parent
-      color: Qt.rgba(0, 0, 0, 0.05)
+      radius: look.active ? height / 2 : 0
+      color: look.active ? window.well : Qt.rgba(0, 0, 0, 0.05)
       border.width: 2
-      border.color: field.color
+      border.color: look.active && !window.password.failed ? window.colors.accent : field.color
     }
 
     Eye {
@@ -115,7 +242,7 @@ PanelWindow {
       height: 14
       color: field.color
       // The field's own shade, over which it is drawn.
-      cutout: Qt.tint(window.colors.background, Qt.rgba(0, 0, 0, 0.05))
+      cutout: look.active ? window.well : Qt.tint(window.colors.background, Qt.rgba(0, 0, 0, 0.05))
       crossed: !window.password.revealed
 
       MouseArea {
@@ -226,12 +353,14 @@ PanelWindow {
   Rectangle {
     visible: window.shell.phase === "progress"
     width: 300
-    height: 10
+    height: look.active ? 4 : 10
+    radius: look.active ? 2 : 0
     x: (parent.width - width) / 2
     y: field.y + (field.height - height) / 2
-    color: Qt.tint(window.colors.background, Qt.alpha(window.colors.foreground, 0.1))
+    color: look.active ? Qt.alpha(window.colors.foreground, 0.2) : Qt.tint(window.colors.background, Qt.alpha(window.colors.foreground, 0.1))
 
     Rectangle {
+      radius: parent.radius
       width: Math.max(1, Math.round(parent.width * window.shell.progress))
       height: parent.height
       color: window.colors.foreground

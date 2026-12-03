@@ -88,6 +88,25 @@ if grep -Fq "/usr/lib/omarchy-splash/no-kms" <<<"$output"; then
 fi
 pass "omits no-kms marker by default"
 
+# An appearance in the real root goes into the image, without the user's
+# picture, which only the login screen draws; one without colors does not.
+appearance="$test_tmp/appearance"
+sed -i "s|local appearance=/var/lib/omarchy/login/appearance|local appearance=$appearance|" "$test_tmp/omarchy-splash"
+mkdir -p "$appearance"
+touch "$appearance/wallpaper.png" "$appearance/face.png"
+output=$(build_full_hook "")
+if grep -Fq "/usr/lib/omarchy-splash/appearance/" <<<"$output"; then
+  fail "an appearance without colors stays out of the image" "$output"
+fi
+touch "$appearance/colors"
+output=$(build_full_hook "")
+grep -qx "file: $appearance/wallpaper.png -> /usr/lib/omarchy-splash/appearance/wallpaper.png (644)" <<<"$output" ||
+  fail "the appearance goes into the image" "$output"
+if grep -Fq face.png <<<"$output"; then
+  fail "the user's picture stays out of the boot image" "$output"
+fi
+pass "carries an appearance into the image only when it has colors"
+
 # add_omarchy_splash_dir bulk-copies static data directories, points chained
 # relative directory symlinks at the resolved target so they never dangle in
 # the image, and triggers mkinitcpio's add_* build-error trap when cp fails.
