@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Everest
+Comment=Everest desktop on the patched compositor
+Exec=@@SESSION@@/start
+TryExec=@@SESSION@@/start
+Type=Application
+DesktopNames=Hyprland

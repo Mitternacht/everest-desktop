@@ -1,0 +1,16 @@
+#!/bin/bash
+# The Exec line of the "Everest" login session: the patched compositor from the
+# private prefix, for the daily user.
+set -euo pipefail
+source "@@SESSION@@/guard"
+if /usr/bin/uwsm check is-active -q; then
+  echo "This account already has a graphical session running. Log out of it before starting Everest." >&2
+  exit 1
+fi
+# A system update can rebuild host hypr* libraries under the private stack.
+# Refusing here returns to the login screen, where Omarchy is still offered.
+python3 -I "@@PREFIX@@/session/check-native.py" "@@PREFIX@@"
+# uwsm reads env files from these directories only for the session it starts,
+# and removes what they set when the session ends. Nothing in $HOME changes.
+export XDG_CONFIG_DIRS="@@SESSION@@/xdg:${XDG_CONFIG_DIRS:-/etc/xdg}"
+exec /usr/bin/uwsm start -g -1 -e -D Hyprland -N "Everest" "@@SESSION@@/bin/start-hyprland"
