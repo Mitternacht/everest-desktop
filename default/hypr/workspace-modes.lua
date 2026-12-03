@@ -451,6 +451,12 @@ function o.workspace_mode(spec)
   sync_open_rules()
 end
 
+-- Whether a workspace has a mode of its own, kept by its id. Full-screen
+-- Spaces (default.hypr.macos-windows) never move such a workspace along.
+function M.has_mode(id)
+  return modes[tostring(id)] ~= nil
+end
+
 local function theme_colors()
   local colors = {}
   -- omarchy-theme-set writes the current theme under ~/.local/state whatever
@@ -602,7 +608,9 @@ local function titlebars()
     buttons = {
       { icon = "×", shape = "close", color = "rgb(ff5f57)", action = "hyprctl dispatch 'hl.dsp.window.close({ " .. window .. " })'" },
       { icon = "−", shape = "minimize", color = "rgb(febc2e)", action = "omarchy-hyprland-window-minimize %WINDOW%" },
-      { icon = "+", shape = "maximize", color = "rgb(28c840)", action = "hyprctl dispatch 'hl.dsp.window.fullscreen({ mode = \"fullscreen\", action = \"toggle\", " .. window .. " })'" },
+      -- Resting on it opens the window menu (shell/plugins/window-menu);
+      -- builds without the menu field ignore it.
+      { icon = "+", shape = "maximize", color = "rgb(28c840)", menu = "window", action = "hyprctl dispatch 'hl.dsp.window.fullscreen({ mode = \"fullscreen\", action = \"toggle\", " .. window .. " })'" },
     }
   end
 
@@ -613,6 +621,7 @@ local function titlebars()
       size = macos and 12 or 20,
       icon = button.icon,
       shape = button.shape,
+      menu = button.menu,
       action = button.action,
     })
   end

@@ -22,6 +22,9 @@ Item {
   readonly property string position: DockModel.normalizePosition(dockConfig.position)
   readonly property bool vertical: DockModel.isVertical(position)
   readonly property string visibility: DockModel.normalizeVisibility(dockConfig.visibility, dockConfig.autohide)
+  // The macOS profile's window management (default/hypr/macos-windows.lua):
+  // App Exposé from the menu, and icon places for the minimize flight.
+  readonly property bool windowManagement: Quickshell.env("EVEREST_WINDOW_MANAGEMENT") === "1"
   // Auto unless set to glassy or none, or turned on or off as the
   // backdrop it used to be.
   readonly property string background: dockConfig.background || (dockConfig.backdrop === false ? "none" : dockConfig.backdrop === true ? "glassy" : "auto")
@@ -294,6 +297,13 @@ Item {
     if (!item) return
     var windows = item.windows.slice()
     for (var i = 0; i < windows.length; i++) windows[i].toplevel.close()
+  }
+
+  // App Exposé for the app's own class, which its first window carries.
+  function showAllWindows(item) {
+    var windows = item ? item.windows : []
+    var appId = windows.length > 0 && windows[0].toplevel ? String(windows[0].toplevel.appId || "") : ""
+    if (/^[A-Za-z0-9._-]+$/.test(appId)) Hyprland.dispatch("everest_windows.expose(\"" + appId + "\")")
   }
 
   function openApps() {

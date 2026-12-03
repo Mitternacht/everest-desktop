@@ -43,6 +43,15 @@ hl.layer_rule({
   no_anim = true,
 })
 
+-- The green traffic light's window menu (shell/plugins/window-menu).
+hl.layer_rule({
+  name = "everest-window-menu-material",
+  match = { namespace = "^everest-window-menu$" },
+  blur = true,
+  ignore_alpha = 0.2,
+  no_anim = true,
+})
+
 hl.layer_rule({
   name = "everest-panel-material",
   match = { namespace = "^omarchy-keyboard-card-.+$" },

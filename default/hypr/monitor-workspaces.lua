@@ -282,6 +282,10 @@ local function renumber(workspace, id)
   end
 end
 
+-- Full-screen Spaces (default.hypr.macos-windows) move the Spaces after them
+-- along by one, keeping the records of where merged ones came from.
+M.renumber = renumber
+
 local function owner(id, monitors, by_connector)
   if id < 1 then
     return nil

@@ -19,6 +19,9 @@ local effects_enabled = hl.get_config("animations.enabled") ~= false
 -- Adwaita Sans is the Inter-derived UI face Omarchy already installs.
 hl.env("OMARCHY_UI_FONT", "Adwaita Sans")
 hl.env("OMARCHY_MENU_FONT", "Adwaita Sans")
+-- Shell parts of default.hypr.macos-windows: the Dock publishes where its
+-- icons rest, the window menu and the switcher's App Exposé turn on.
+hl.env("EVEREST_WINDOW_MANAGEMENT", "1")
 if (os.getenv("OMARCHY_MACOS_PREFIX") or "") ~= "" then
   -- The compositor's launcher has already resolved its private native stack.
   -- Ordinary applications keep the system library search path.
@@ -135,6 +138,7 @@ workspace_modes.apply()
 o.rebind("SUPER + CTRL + F", "Toggle full screen", hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" }))
 o.rebind("SUPER + ALT + F", "Toggle maximize", hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" }))
 require("default.hypr.macos-keys")
+require("default.hypr.macos-windows").setup()
 -- Window, Space, Dock and panel actions for scripts and agents, under stable
 -- names (docs/everest-actions.md).
 require("default.hypr.everest-actions")
@@ -183,6 +187,12 @@ if package.loaded["default.hypr.macos-plugins"] == true and hymission and hymiss
   hymission.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
   hymission.gesture({ fingers = 3, direction = "vertical", action = "toggle", args = "onlycurrentworkspace" })
   o.rebind("F3", "Mission Control", function() hymission.toggle("onlycurrentworkspace") end)
+  -- App Exposé (default.hypr.macos-windows), a variant of Mission Control:
+  -- every window of the focused application, on all of its Spaces. The same
+  -- chord or swipe, or Escape, leaves it. A Hymission without the app filter
+  -- refuses the swipe's arguments; the rest of the profile still loads.
+  o.bind("ALT + F3", "Show all windows of the application", function() hymission.toggle("forceall,activeapp") end)
+  pcall(hymission.gesture, { fingers = 4, direction = "down", action = "toggle", args = "forceall,activeapp" })
 else
   M.overview_reason = "Mission Control needs the matching experimental Hymission package and macos-plugins loader in this test session."
   hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })

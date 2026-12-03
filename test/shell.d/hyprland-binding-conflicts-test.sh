@@ -231,7 +231,7 @@ pass "rebinding replaces all bindings for a key and preserves binding options"
 # of window-manager actions, and the actions they displace move to chords no
 # other binding holds.
 profile=$(PATH="$stub_bin:$PATH" list_bindings "$home" \
-  'omarchy_macos_desktop = true require("default.hypr.macos-keys") require("default.hypr.macos-shell")')
+  'omarchy_macos_desktop = true require("default.hypr.macos-keys") require("default.hypr.macos-windows").setup() require("default.hypr.macos-shell")')
 [[ -n $profile ]] || fail "the macOS desktop bindings load for the conflict check"
 
 # Exactly two initial dispatchers intentionally share these two global keys:
@@ -266,7 +266,7 @@ for signature in "SUPER+TAB" "SHIFT+SUPER+TAB"; do
   is_switcher_entry_pair "$signature" "$profile" || fail "switcher chord entry has exactly its intended action and callback" "$signature"
 done
 extra=$(PATH="$stub_bin:$PATH" list_bindings "$home" \
-  'omarchy_macos_desktop = true require("default.hypr.macos-keys") require("default.hypr.macos-shell") hl.bind("SUPER + TAB", function() end)')
+  'omarchy_macos_desktop = true require("default.hypr.macos-keys") require("default.hypr.macos-windows").setup() require("default.hypr.macos-shell") hl.bind("SUPER + TAB", function() end)')
 if is_switcher_entry_pair "SUPER+TAB" "$extra"; then
   fail "switcher chord allowance rejects an accidental third action"
 fi

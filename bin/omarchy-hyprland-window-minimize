@@ -29,6 +29,11 @@ remember_minimized_from() {
 }
 
 remember_minimized_from "$ADDRESS" "$WORKSPACE"
+# The macOS desktop flies a snapshot of the window into its Dock icon as it
+# goes; elsewhere everest_windows is nil and this does nothing.
+if [[ $ADDRESS =~ ^0x[0-9a-fA-F]+$ ]]; then
+  hyprctl eval "return everest_windows and everest_windows.minimize_flight('$ADDRESS')" >/dev/null 2>&1
+fi
 hyprctl dispatch "hl.dsp.window.move({ workspace = \"special:minimized\", follow = false, window = \"address:$ADDRESS\" })" >/dev/null
 
 # Focus would otherwise stay with the minimized window, and the next window

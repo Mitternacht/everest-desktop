@@ -15,6 +15,8 @@ Item {
   property var session: null
   readonly property bool opticalMaterial: !Style.reduceMotion && !!shell && !!shell.shellConfig && !!shell.shellConfig.materials && shell.shellConfig.materials.layerGeometry === true
   readonly property var appLibrary: shell ? shell.appLibrary : null
+  // App Exposé on Down needs the macOS profile's window management.
+  readonly property bool windowManagement: Quickshell.env("EVEREST_WINDOW_MANAGEMENT") === "1"
 
   readonly property var terminalEntries: {
     var entries = DesktopEntries.applications.values
@@ -87,6 +89,18 @@ Item {
   }
   function close() { cancel() }
   function cancel() { root.opened = false; root.session = null }
+
+  // Down shows the selected application's windows in App Exposé, through the
+  // macOS profile's window management, instead of switching to it.
+  function expose() {
+    if (!root.opened || !root.windowManagement) return
+    var group = Model.selectedGroup(root.session, root.groups)
+    var window = group && group.windows.length > 0 ? group.windows[0] : null
+    root.cancel()
+    if (!window || !/^[A-Za-z0-9._-]+$/.test(String(window.appId || ""))) return
+    root.dismissOverlays()
+    Hyprland.dispatch("everest_windows.expose(\"" + window.appId + "\")")
+  }
 
   // Other exclusive overlays can remain mapped underneath this switcher.
   // Release those grabs before the asynchronous native focus dispatch; cancel
@@ -170,6 +184,7 @@ Item {
     onReleased: root.commit()
   }
   GlobalShortcut { appid: "everest.app-switcher"; name: "cancel"; description: Commons.I18n.t("appSwitcher.cancel"); onPressed: root.cancel() }
+  GlobalShortcut { appid: "everest.app-switcher"; name: "expose"; description: Commons.I18n.t("appSwitcher.expose"); onPressed: root.expose() }
   // qmllint enable unresolved-type
 
   ShellIpc {
@@ -178,6 +193,7 @@ Item {
     function previous(): void { root.previous() }
     function commit(): void { root.commit() }
     function cancel(): void { root.cancel() }
+    function expose(): void { root.expose() }
     function state(): string { return root.stateJson() }
   }
 
@@ -219,6 +235,7 @@ Item {
             root.step(event.key === Qt.Key_Backtab || (event.modifiers & Qt.ShiftModifier) ? -1 : 1)
           else if (event.key === Qt.Key_Left) root.previous()
           else if (event.key === Qt.Key_Right) root.next()
+          else if (event.key === Qt.Key_Down && root.windowManagement) root.expose()
           else return
           event.accepted = true
         }
