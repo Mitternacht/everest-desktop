@@ -1,0 +1,109 @@
+#!/bin/bash
+# Everest daily desktop: a macOS-like layer on a stock Omarchy 4.5 install.
+# No root, no package changes. Run as the desktop user inside the session.
+#
+#   everest/daily/install           apply (idempotent; backs up first)
+#   everest/daily/install --revert  go back to stock Omarchy behavior
+#
+# What it does:
+#   - floating windows by default on every workspace (Omarchy's own
+#     Appearance > Workspace Layout setting), which also shows the Dock
+#   - traffic-light titlebar buttons on the left, centered proportional title
+#   - Super acts as Command (Q quit, W close, S save, Z undo, Tab switch, ...)
+#   - click to focus, natural scrolling, 3-finger swipe between Spaces
+#   - GTK/Chromium drop their own window buttons so only the traffic lights show
+set -euo pipefail
+
+here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+hypr=${XDG_CONFIG_HOME:-$HOME/.config}/hypr
+state=${XDG_STATE_HOME:-$HOME/.local/state}
+layouts=$state/omarchy/workspace-layouts
+backups=$state/everest-daily/backups
+loader=$hypr/hyprland.lua
+early_line='require("hypr.everest-early")'
+late_line='require("hypr.everest")'
+
+reload() {
+  if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
+    hyprctl reload >/dev/null
+    errors=$(hyprctl configerrors 2>/dev/null | tr -d '[:space:]')
+    if [[ -n $errors ]]; then
+      echo "Hyprland reported config errors:" >&2
+      hyprctl configerrors >&2
+      exit 1
+    fi
+  fi
+}
+
+revert() {
+  python3 - "$loader" <<'PY'
+import sys
+from pathlib import Path
+p = Path(sys.argv[1])
+lines = []
+skip_blank = False
+for line in p.read_text().splitlines(keepends=True):
+    if skip_blank and line.strip() == '':
+        skip_blank = False
+        continue
+    skip_blank = False
+    if 'hypr.everest' in line or line.startswith('-- Everest:'):
+        # The early hook was inserted with a blank line after it.
+        skip_blank = 'everest-early' in line
+        continue
+    lines.append(line)
+text = ''.join(lines)
+while '\n\n\n' in text:
+    text = text.replace('\n\n\n', '\n\n')
+p.write_text(text.rstrip('\n') + '\n')
+PY
+  rm -f "$hypr/everest.lua" "$hypr/everest-early.lua"
+  # Back to Omarchy's own default (tiling); per-workspace choices stay.
+  rm -f "$layouts/default.lua"
+  gsettings set org.gnome.desktop.wm.preferences button-layout 'appmenu:close' 2>/dev/null || true
+  reload
+  echo "Everest daily layer removed. Backups remain in $backups."
+}
+
+apply() {
+  local stamp
+  stamp=$(date +%Y%m%dT%H%M%S.%N)
+  mkdir -p "$backups/$stamp"
+  cp -a "$hypr" "$backups/$stamp/hypr"
+  [[ -d $layouts ]] && cp -a "$layouts" "$backups/$stamp/workspace-layouts"
+  gsettings get org.gnome.desktop.wm.preferences button-layout >"$backups/$stamp/button-layout" 2>/dev/null || true
+
+  install -m 644 "$here/hypr/everest.lua" "$hypr/everest.lua"
+  install -m 644 "$here/hypr/everest-early.lua" "$hypr/everest-early.lua"
+
+  python3 - "$loader" "$early_line" "$late_line" <<'PY'
+import sys
+from pathlib import Path
+p, early, late = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+s = p.read_text()
+if early not in s:
+    anchor = 'require("default.hypr.omarchy")'
+    if anchor not in s:
+        raise SystemExit('hyprland.lua has no require("default.hypr.omarchy"); add the Everest lines by hand.')
+    s = s.replace(anchor, '-- Everest: macOS traffic lights (must load before Omarchy defaults).\n' + early + '\n\n' + anchor, 1)
+if late not in s:
+    s = s.rstrip('\n') + '\n\n-- Everest: macOS-like windows and Command-key shortcuts. Remove to go back to stock.\n' + late + '\n'
+p.write_text(s)
+PY
+
+  # Floating everywhere: drop per-workspace tiling overrides, set the default.
+  mkdir -p "$layouts"
+  find "$layouts" -maxdepth 1 -name '[0-9]*.lua' -delete
+  printf '%s\n' 'o.workspace_mode({ default = "floating" })' >"$layouts/default.lua"
+
+  gsettings set org.gnome.desktop.wm.preferences button-layout 'appmenu:' 2>/dev/null || true
+
+  reload
+  echo "Everest daily layer applied. Backup: $backups/$stamp"
+}
+
+if [[ ${1:-} == "--revert" ]]; then
+  revert
+else
+  apply
+fi
