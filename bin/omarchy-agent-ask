@@ -170,9 +170,10 @@ in_terminal() {
   fi
   printf '%s\n' "$prompt" >"$dir/prompt.txt"
   printf '\033[2J\033[3J\033[H'
-  # With no default agent yet, --pick opens the agents panel to choose one,
-  # with the prompt waiting on the clipboard.
-  exec omarchy-agent --inline --pick --prompt "$prompt"
+  # The prompt quotes whatever was on screen or copied, which may try to
+  # instruct the agent, so it never starts with auto-approval. With no default
+  # agent yet, --pick opens the agents panel to choose one.
+  exec omarchy-agent --inline --pick --supervised --prompt "$prompt"
 }
 
 case "${1:-}" in

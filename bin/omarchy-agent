@@ -1,12 +1,13 @@
 #!/bin/bash
 
 # omarchy:summary=Launch the default coding agent in a terminal
-# omarchy:args=[--inline] [--pick] [--local-model <recipe>] [--agent <id>] [--provider <fireworks|openrouter|deepseek|minimax|synthetic|zai>] [--session <id>|--continue] [--app-id=<app-id>]
+# omarchy:args=[--inline] [--pick] [--supervised] [--local-model <recipe>] [--agent <id>] [--provider <fireworks|openrouter|deepseek|minimax|synthetic|zai>] [--session <id>|--continue] [--app-id=<app-id>]
 # omarchy:examples=omarchy agent | omarchy agent --inline | omarchy agent --agent codex | omarchy agent --provider fireworks
 
 inline=false
 pick=false
 check_only=false
+supervised=false
 use_local=false
 local_model=""
 agent_override=""
@@ -28,6 +29,13 @@ while (($#)); do
       ;;
     --pick)
       pick=true
+      shift
+      ;;
+    # For a prompt carrying content the user didn't write, such as text read
+    # off the screen: the agent starts in its read-only or plan mode, and one
+    # with no such mode isn't started.
+    --supervised)
+      supervised=true
       shift
       ;;
     --check)
@@ -83,6 +91,11 @@ if [[ -n $session && $continue_last == "true" ]]; then
   exit 2
 fi
 
+if [[ $supervised == "true" ]] && [[ -n $session || $continue_last == "true" ]]; then
+  echo "--supervised opens a new session; omit --session and --continue." >&2
+  exit 2
+fi
+
 # Agents refuse to remember trust for $HOME, so launches from the keybinding or
 # menu start in the work directory instead of re-asking on every session.
 [[ $PWD == "$HOME" && -d $HOME/Work ]] && cd "$HOME/Work"
@@ -123,7 +136,12 @@ fi
 # picked. --pick offers the choice instead of the error, which is what the
 # keybinding wants: a keypress that opens nothing explains nothing.
 if [[ -z $agent ]]; then
-  if [[ $pick == "true" ]]; then
+  # A supervised prompt is not left on the clipboard: pasted into an agent
+  # opened from the panel, it would run without supervision.
+  if [[ $pick == "true" && $supervised == "true" ]]; then
+    omarchy-notification-send -g 󰚩 "$(omarchy-i18n agents.chooseForPrompt)" "$(omarchy-i18n agents.chooseThenAskAgain)"
+    exec omarchy-shell omarchy.agents open
+  elif [[ $pick == "true" ]]; then
     # The agents panel sets one up, and its agent is started from there, so a
     # prompt (a crash report, a Make something task) waits on the clipboard
     # to paste into it.
@@ -330,6 +348,57 @@ amp)
   exit 1
   ;;
 esac
+
+# Supervised launches replace the unattended command above. An agent is listed
+# only where its own help names the mode used here.
+if [[ $supervised == "true" ]]; then
+  prompt_via_clipboard=""
+  case "$agent" in
+  claude)
+    command=(claude --permission-mode plan)
+    [[ -n ${prompt:-} ]] && command+=(-- "$prompt")
+    ;;
+  codex)
+    command=(codex --sandbox read-only --ask-for-approval on-request)
+    [[ -n ${prompt:-} ]] && command+=(-- "$prompt")
+    ;;
+  pi)
+    # Pi asks no permissions, so it gets only its tools that read, with no
+    # extensions, MCP servers or project files adding others.
+    command=(pi --tools read,grep,find,ls --no-extensions --no-mcp --no-approve)
+    [[ -n ${prompt:-} ]] && command+=("$prompt")
+    ;;
+  cursor-agent)
+    command=(cursor-agent --mode plan)
+    [[ -n ${prompt:-} ]] && command+=(agent -- "$prompt")
+    ;;
+  copilot)
+    command=(copilot --plan)
+    [[ -n ${prompt:-} ]] && command+=(--interactive "$prompt")
+    ;;
+  grok)
+    command=(grok --permission-mode plan)
+    [[ -n ${prompt:-} ]] && command+=(-- "$prompt")
+    ;;
+  agy)
+    command=(agy --mode plan)
+    [[ -n ${prompt:-} ]] && command+=(--prompt-interactive "$prompt")
+    ;;
+  qwen)
+    command=(qwen --approval-mode plan)
+    [[ -n ${prompt:-} ]] && command+=("--prompt-interactive=$prompt")
+    ;;
+  kilo)
+    command=(kilo --agent plan)
+    [[ -n ${prompt:-} ]] && command+=("--prompt=$prompt")
+    ;;
+  *)
+    omarchy-notification-send -g 󰚩 "$(omarchy-i18n agents.noSupervisedMode "$agent")" "$(omarchy-i18n agents.noSupervisedModeBody)"
+    echo "$agent has no read-only or plan mode Omarchy knows, so it was not started." >&2
+    exit 1
+    ;;
+  esac
+fi
 
 if [[ -n $session || $continue_last == "true" ]] && [[ $resume_supported != "true" ]]; then
   echo "$agent does not support --session or --continue; omit it to open a new session with --prompt." >&2
