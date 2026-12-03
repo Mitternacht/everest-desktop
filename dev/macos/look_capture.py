@@ -282,11 +282,14 @@ def nested(args):
 
     for backdrop in BACKDROPS:
       if backdrop == "window":
+        # Sized to the output's logical size, clear of the menu bar and the Dock.
+        monitor = desktop.json("monitors")[0]
+        width, height = (round(monitor[side] / monitor["scale"]) for side in ("width", "height"))
         page = run_dir / "browser.qml"
-        page.write_text(BROWSER_QML)
+        page.write_text(BROWSER_QML.replace("width: 1840", f"width: {width - 80}").replace("height: 960", f"height: {height - 170}"))
         open_in(desktop, ["foot", "--app-id", "look-lab-terminal"], '{ float = true, size = "760 460", move = "60 90" }')
         wait_for_window(desktop, "class", "look-lab-terminal")
-        open_in(desktop, ["/usr/lib/qt6/bin/qml", str(page)], '{ float = true, size = "1860 940", move = "30 74" }')
+        open_in(desktop, ["/usr/lib/qt6/bin/qml", str(page)], f'{{ float = true, size = "{width - 60} {height - 170}", move = "30 72" }}')
         wait_for_window(desktop, "title", "Look lab browser")
       for name in surfaces:
         if name in NEEDS_WINDOWS and backdrop != "window":
