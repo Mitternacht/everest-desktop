@@ -1,0 +1,144 @@
+#!/bin/bash
+
+# omarchy:summary=Show or set key repeat, pointer speed, natural scrolling and tap to click
+# omarchy:args=[get | set <setting> <value> | reset <setting>]
+# omarchy:examples=omarchy hyprland input | omarchy hyprland input set repeat-rate 30 | omarchy hyprland input reset tap-to-click
+
+# Settings are kept as one Hyprland toggle file, which loads after
+# ~/.config/hypr/input.lua, so a choice made here wins over the file and
+# resetting it hands the setting back. Hyprland runs the file as code, so only
+# values validated below are ever written to it.
+
+set -euo pipefail
+
+settings_file="$HOME/.local/state/omarchy/toggles/hypr/input-settings.lua"
+
+usage() {
+  cat <<USAGE
+Usage: omarchy-hyprland-input [get]
+       omarchy-hyprland-input set <setting> <value>
+       omarchy-hyprland-input reset <setting>
+
+Settings:
+  repeat-rate      Key repeats per second, 1-100
+  repeat-delay     Milliseconds a key is held before it repeats, 100-2000
+  pointer-speed    Pointer and trackpad speed, -1.0 to 1.0
+  natural-scroll   Content follows the fingers on a trackpad: true or false
+  tap-to-click     A tap on a trackpad clicks: true or false
+
+get prints the values Hyprland is using as JSON.
+USAGE
+}
+
+fail() {
+  echo "omarchy-hyprland-input: $1" >&2
+  exit 1
+}
+
+# The Hyprland option behind a setting, and whether it is a whole number, a
+# fraction or a switch.
+option_for() {
+  case $1 in
+  repeat-rate) echo "input:repeat_rate int" ;;
+  repeat-delay) echo "input:repeat_delay int" ;;
+  pointer-speed) echo "input:sensitivity float" ;;
+  natural-scroll) echo "input:touchpad:natural_scroll bool" ;;
+  tap-to-click) echo "input:touchpad:tap_to_click bool" ;;
+  *) fail "unknown setting: $1" ;;
+  esac
+}
+
+validate() {
+  local setting=$1 value=$2
+
+  case $setting in
+  repeat-rate)
+    [[ $value =~ ^[0-9]{1,3}$ ]] && (( 10#$value >= 1 && 10#$value <= 100 )) || fail "repeat-rate takes a number from 1 to 100"
+    echo "$((10#$value))"
+    ;;
+  repeat-delay)
+    [[ $value =~ ^[0-9]{1,4}$ ]] && (( 10#$value >= 100 && 10#$value <= 2000 )) || fail "repeat-delay takes milliseconds from 100 to 2000"
+    echo "$((10#$value))"
+    ;;
+  pointer-speed)
+    [[ $value =~ ^-?(0(\.[0-9]{1,3})?|1(\.0{1,3})?)$ ]] || fail "pointer-speed takes a number from -1.0 to 1.0"
+    echo "$value"
+    ;;
+  natural-scroll | tap-to-click)
+    [[ $value == "true" || $value == "false" ]] || fail "$setting takes true or false"
+    echo "$value"
+    ;;
+  esac
+}
+
+lua_for() {
+  local setting=$1 value=$2
+
+  case $setting in
+  repeat-rate) echo "hl.config({ input = { repeat_rate = $value } })" ;;
+  repeat-delay) echo "hl.config({ input = { repeat_delay = $value } })" ;;
+  pointer-speed) echo "hl.config({ input = { sensitivity = $value } })" ;;
+  natural-scroll) echo "hl.config({ input = { touchpad = { natural_scroll = $value } } })" ;;
+  tap-to-click) echo "hl.config({ input = { touchpad = { tap_to_click = $value } } })" ;;
+  esac
+}
+
+# Rewrites the file without a setting's line, then with its new one when given.
+# Each line ends in a comment naming its setting.
+save() {
+  local setting=$1 line=${2:-} temp
+
+  mkdir -p "${settings_file%/*}"
+  temp=$(mktemp "$settings_file.XXXXXX")
+  if [[ -f $settings_file ]]; then
+    grep -v -e "-- $setting\$" "$settings_file" >"$temp" || true
+  fi
+  [[ -z $line ]] || echo "$line -- $setting" >>"$temp"
+
+  if [[ -s $temp ]]; then
+    mv "$temp" "$settings_file"
+  else
+    rm -f "$temp" "$settings_file"
+  fi
+}
+
+get() {
+  local setting option type value json="{}"
+
+  for setting in repeat-rate repeat-delay pointer-speed natural-scroll tap-to-click; do
+    read -r option type <<<"$(option_for "$setting")"
+    value=$(hyprctl -j getoption "$option" | jq -c ".$type")
+    json=$(jq -c --arg key "${setting//-/_}" --argjson value "$value" '.[$key] = $value' <<<"$json")
+  done
+
+  echo "$json"
+}
+
+case ${1:-get} in
+get)
+  (( $# <= 1 )) || fail "get takes no arguments"
+  get
+  ;;
+set)
+  (( $# == 3 )) || fail "set takes a setting and a value"
+  option_for "$2" >/dev/null
+  value=$(validate "$2" "$3")
+  line=$(lua_for "$2" "$value")
+  save "$2" "$line"
+  # Applied on its own: a full reload would redo the whole configuration.
+  hyprctl eval "$line" >/dev/null
+  ;;
+reset)
+  (( $# == 2 )) || fail "reset takes a setting"
+  option_for "$2" >/dev/null
+  save "$2"
+  omarchy-restart-hyprctl
+  ;;
+-h | --help)
+  usage
+  ;;
+*)
+  usage >&2
+  exit 1
+  ;;
+esac
