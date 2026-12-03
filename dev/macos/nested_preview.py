@@ -5,6 +5,8 @@ run inside a private nested compositor with a private home, runtime directory
 and GSettings store, so nothing touches the daily desktop's configuration.
 
   dev/macos/nested-preview start [--hidden]   start it (in a window, or on a hidden output)
+      [--mode WxH@HZ] [--scale N]             size of the hidden output (default 1920x1080@60 at 1x)
+      [--private-bus]                         give it a session bus of its own, so its notifications stay inside
   dev/macos/nested-preview shot FILE.png      screenshot the nested desktop
   dev/macos/nested-preview run COMMAND...     run a command inside it (hyprctl, omarchy-shell, apps)
   dev/macos/nested-preview open COMMAND...    launch an application in it, on a private D-Bus session
@@ -92,8 +94,9 @@ require("default.hypr.macos")
 require("default.hypr.macos-shell")
 require("default.hypr.macos-materials")
 hl.config({ misc = { disable_hyprland_logo = true, disable_splash_rendering = true } })
--- The hidden output stands in for a 1080p laptop panel at 1x.
-hl.monitor({ output = "HEADLESS-1", mode = "1920x1080@60", position = "0x0", scale = 1 })
+-- The hidden output stands in for a 1080p laptop panel at 1x unless asked otherwise.
+hl.monitor({ output = "HEADLESS-1", mode = os.getenv("EVEREST_NESTED_MODE") or "1920x1080@60", position = "0x0",
+  scale = tonumber(os.getenv("EVEREST_NESTED_SCALE")) or 1 })
 -- default.hypr.envs moves the checkout's bin/ to the front of PATH, ahead of
 -- the host-action stubs. Put them back first, once, however often this reloads.
 local stubs = os.getenv("EVEREST_NESTED_STUBS")
@@ -199,7 +202,7 @@ def start(args):
 
   # A short runtime path keeps hypr/<signature>/.socket2.sock under sun_path.
   runtime = Path(tempfile.mkdtemp(prefix="evn.", dir="/tmp"))
-  for name in ("bus", "pipewire-0", "pulse"):
+  for name in (("pipewire-0", "pulse") if args.private_bus else ("bus", "pipewire-0", "pulse")):
     if (outer_runtime / name).exists():
       (runtime / name).symlink_to(outer_runtime / name)
   environment = {
@@ -221,7 +224,11 @@ def start(args):
     "HYPRLAND_NO_SD_NOTIFY": "1",
     "HYPRLAND_NO_SD_VARS": "1",
     "HYPRLAND_NO_CRASHREPORTER": "1",
+    "EVEREST_NESTED_MODE": args.mode,
+    "EVEREST_NESTED_SCALE": args.scale,
   }
+  if args.private_bus:
+    start_bus(runtime, environment)
   (prefix / "session/bin").mkdir(parents=True, exist_ok=True)
   # The seeded shell startup files read this, as in the dedicated preview account.
   (prefix / "session/environment").write_text(
@@ -240,8 +247,10 @@ def start(args):
     + f"export WAYLAND_DISPLAY={shlex.quote(outer_wayland)}\n"
     + f"export LD_LIBRARY_PATH={shlex.quote(str(prefix / 'usr/lib'))}\n"
     + "ulimit -c 0\n"
+    # A caller that runs at low priority (nice) keeps the preview there too: the
+    # host compositor launches it, so the niceness is not inherited.
     + f"echo $$ >{shlex.quote(str(runtime / 'hyprland.pid'))}\n"
-    + f"exec {shlex.quote(str(prefix / 'usr/bin/Hyprland'))} --config {shlex.quote(str(home / '.config/hypr/hyprland.lua'))}"
+    + f"exec nice -n {os.nice(0)} {shlex.quote(str(prefix / 'usr/bin/Hyprland'))} --config {shlex.quote(str(home / '.config/hypr/hyprland.lua'))}"
     + f" >{shlex.quote(str(run / 'hyprland.log'))} 2>&1\n")
   launcher.chmod(0o755)
 
@@ -299,6 +308,20 @@ def start(args):
     print("The shell did not answer yet; see", run / "shell.log", file=sys.stderr)
   print(json.dumps({"running": True, "hidden": args.hidden, "run": str(run), "hyprland_log": str(run / "hyprland.log"),
                     "shell_log": str(run / "shell.log")}, indent=2))
+
+
+def start_bus(runtime, environment):
+  """A session bus at the nested runtime's own socket. It carries that runtime
+  directory in its environment, so stopping the preview ends it too."""
+  socket = runtime / "bus"
+  subprocess.Popen(["dbus-daemon", "--session", f"--address=unix:path={socket}", "--nofork", "--nopidfile"],
+                   env={**environment, "XDG_RUNTIME_DIR": str(runtime)}, stdin=subprocess.DEVNULL,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+  for _ in range(100):
+    if socket.is_socket():
+      return
+    time.sleep(0.05)
+  raise SystemExit("The nested preview's session bus did not start.")
 
 
 def nested_processes(runtime, compositor):
@@ -399,6 +422,9 @@ def main():
   commands = parser.add_subparsers(dest="action", required=True)
   starting = commands.add_parser("start")
   starting.add_argument("--hidden", action="store_true", help="render on a hidden 1920x1080 output instead of a window")
+  starting.add_argument("--mode", default="1920x1080@60", help="hidden output mode")
+  starting.add_argument("--scale", default="1", help="hidden output scale")
+  starting.add_argument("--private-bus", action="store_true", help="run on a session bus of its own")
   starting.add_argument("--packages", default=str(FORK.parent / "native/packages"), help="dev/macos/build-native output directory")
   starting.set_defaults(handler=start)
   commands.add_parser("stop").set_defaults(handler=stop)
