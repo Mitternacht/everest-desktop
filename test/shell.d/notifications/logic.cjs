@@ -406,7 +406,7 @@ const capacityFunctions = ['pinDeckDisplay', 'showsOn', 'fullscreenOn',
   'nextKey', 'rowIndexFor', 'keyForOriginal', 'keyForDuplicate', 'handleNotification', 'watchNotification', 'showRow', 'release', 'closeToast',
   'closeToasts', 'unmarkLeaving', 'finishDeparted', 'newestLive', 'finishLeaving', 'finishClose', 'clearAll', 'dismissNewest', 'releaseHeld', 'restoreRows', 'actionsOf', 'senderActions', 'dismissOne',
   'deedsFor', 'runDeed', 'invokeAction', 'invokeSenderAction', 'actOnNewest', 'act', 'clickable', 'activate', 'openWindows', 'windowForPid', 'focusWindow',
-  'storePut', 'storeClose', 'storeDrop', 'storeRecord', 'saveSoon', 'loadLive', 'clearFromCenter', 'forgetHistory']
+  'storePut', 'storeClose', 'storeDrop', 'storeRecord', 'forgetSeen', 'saveSoon', 'loadLive', 'clearFromCenter', 'forgetHistory']
 
 function newCapacityScope() {
   const toasts = { rows: [],
@@ -1246,6 +1246,25 @@ const eq = (actual, expected, message) => assert.deepEqual(plain(actual), plain(
   assert.equal(unread().length, 0)
   s.finishClose(s.keyForOriginal(3), 'expired')
   assert.equal(unread().length, 0, 'a card seen while up stays read once it times out')
+  assert.deepEqual(Object.keys(s.seenLive), [], 'nothing is remembered of a card once it is gone')
+}
+
+{ // New words on a card already seen are unread again, on screen or, kept off
+  // it by Do Not Disturb, in history.
+  const s = newCapacityScope()
+  runIn(s, 'markSeen')
+  const download = s.fakeNotification(1, 'Downloading')
+  s.admit(download)
+  const unread = () => Store.unread(s.liveEntries, s.historyEntries, s.seenLive)
+  s.markSeen(unread().map(e => e.key))
+  download.replace({ summary: 'Download finished' })
+  s.drainCallLater()
+  assert.equal(unread().length, 1, 'updated in place while away: the badge shows')
+  s.markSeen(unread().map(e => e.key))
+  s.doNotDisturb = true
+  download.replace({ summary: 'Download failed' })
+  s.drainCallLater()
+  assert.equal(unread().length, 1, 'a silenced update is not stored as seen')
 }
 
 { // A transient card is shown but never stored, so the next login does not
