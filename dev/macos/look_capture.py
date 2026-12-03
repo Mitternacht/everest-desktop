@@ -4,7 +4,7 @@
       On the running Everest session: announce it with a notification, open each
       surface briefly, take a read-only grim shot into OUT and put the desktop
       back. Run it from the session whose desktop it should capture.
-  dev/macos/look-capture nested OUT [--run DIR] [--scale N] [--mode WxH@HZ] [--only NAME]...
+  dev/macos/look-capture nested OUT [--run DIR] [--scale N] [--mode WxH@HZ] [--only NAME]... [--theme NAME] [--wallpaper FILE]
       The same surfaces in a hidden nested preview, once over the wallpaper alone
       and once with a bright white browser window behind them, then one contact
       sheet per surface in OUT/sheets.
@@ -265,6 +265,11 @@ def nested(args):
     env.update(state["env"])
     desktop = Desktop(env, str(run_dir / "prefix/session/bin/hyprctl"), output="HEADLESS-1")
     time.sleep(4)
+    if args.theme:
+      # The theme picks the compositor's glass set too, as it reloads.
+      run(["omarchy-theme-set", args.theme], env={**env, "OMARCHY_THEME_OFFLINE": "1"}, check=True)
+      desktop.hypr("reload")
+      time.sleep(4)
     if args.wallpaper:
       desktop.shell("background", "setInstant", str(Path(args.wallpaper).resolve()))
       time.sleep(2)
@@ -351,6 +356,7 @@ def main():
   nesting.add_argument("--packages")
   nesting.add_argument("--mode", default="1920x1080@60")
   nesting.add_argument("--scale", default="1")
+  nesting.add_argument("--theme", help="switch the preview to this theme first, e.g. everest")
   nesting.add_argument("--wallpaper", help="show this wallpaper instead of the theme's")
   nesting.add_argument("--only", action="append", choices=NESTED_SURFACES, help="capture only these surfaces")
   nesting.set_defaults(handler=nested)
