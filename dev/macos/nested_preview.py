@@ -38,10 +38,11 @@ HOST_ACTIONS = ("pkill", "killall", "systemctl", "loginctl", "uwsm", "omarchy-re
                 "omarchy-restart-walker", "omarchy-update-available", "omarchy-hyprland-monitor-watch",
                 "dbus-update-activation-environment", "systemd-run")
 # uwsm-app would start the app in a scope of the daily session's user manager.
-# Here it starts the app directly instead, inside the nested session, so
-# launchers and terminals opened by bindings appear in the preview.
+# Here it starts the app inside the nested session instead, on a private D-Bus
+# session and without portals, so launchers and terminals opened by bindings
+# appear in the preview and cannot reach the daily desktop's bus.
 UWSM_APP = """#!/bin/bash
-# The nested preview has no user manager of its own: start the app directly.
+# The nested preview has no user manager of its own.
 while (( $# )); do
   case $1 in
     --) shift; break ;;
@@ -50,7 +51,7 @@ while (( $# )); do
     *) break ;;
   esac
 done
-exec "$@"
+exec env GTK_USE_PORTAL=0 GDK_DEBUG=no-portals dbus-run-session -- "$@"
 """
 
 NESTED_CONFIG = """-- Nested Everest preview: the daily desktop's user manager and D-Bus

@@ -71,7 +71,7 @@ dev/macos/nested-preview shot /tmp/everest.png
 dev/macos/nested-preview stop
 ```
 
-`--hidden` renders on a private 1920x1080 output for scripted checks; without it the desktop opens in a window, where the host still owns its Super bindings. `run` executes a command such as `hyprctl` or `omarchy-shell` inside it. The nested session stubs commands that would act on the daily session (`pkill`, `systemctl`, `uwsm`, shell restarts) and never updates the daily D-Bus activation environment; `uwsm-app` starts the app directly inside the preview instead of in a scope of the daily user manager, so bindings and launchers open their windows there. It has no settings portal, so GTK headerbars keep their default button layout there; trackpad gestures, idle and power remain checks for the dedicated preview account.
+`--hidden` renders on a private 1920x1080 output for scripted checks; without it the desktop opens in a window, where the host still owns its Super bindings. `run` executes a command such as `hyprctl` or `omarchy-shell` inside it. The nested session stubs commands that would act on the daily session (`pkill`, `systemctl`, `uwsm`, shell restarts) and never updates the daily D-Bus activation environment; `uwsm-app` starts the app inside the preview, on a private D-Bus session, instead of in a scope of the daily user manager, so bindings and launchers open their windows there. It has no settings portal, so GTK headerbars keep their default button layout there; trackpad gestures, idle and power remain checks for the dedicated preview account.
 
 ## Isolated development
 
