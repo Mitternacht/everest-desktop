@@ -1750,8 +1750,11 @@ Item {
         anchors.topMargin: surface.margins.top
         // Room for the arrival's scale animation, and the gap from the edge.
         readonly property int motionInset: Style.spacing.sm
-        width: surface.maxCardWidth + motionInset + surface.margins.right
-        height: deck.y + deck.height + motionInset
+        // Room under and beside the cards for their shadows; input stays with
+        // the deck.
+        readonly property int shadowRoom: Style.space(56)
+        width: surface.maxCardWidth + motionInset + surface.margins.right + shadowRoom
+        height: deck.y + deck.height + shadowRoom
         clip: true
 
         Item {

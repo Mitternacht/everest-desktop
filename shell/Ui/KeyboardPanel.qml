@@ -45,7 +45,13 @@ PanelWindow {
   property int padding: Style.spacing.popupPadding
   property int contentWidth: Style.space(280)
   property int contentHeight: Style.space(200)
-  property color cardBackground: Commons.Color.popups.background
+  // A card the compositor draws glass under: it gets a light tint of its own,
+  // light on its edge and its shadows, and no outline.
+  readonly property bool glassCard: materialRequested && materialOwnerName !== "" && !Style.reduceMotion
+    && WlrLayershell.namespace !== "omarchy-keyboard-panel"
+  property color cardBackground: glassCard
+    ? Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), Commons.Color.pickAlpha("glass.panel-alpha", Commons.Color.popups.background.a))
+    : Commons.Color.popups.background
   property real cardRadius: Style.cornerRadius
   property bool materialRim: false
   readonly property var materialShell: bar && bar.shell ? bar.shell : null
@@ -72,7 +78,8 @@ PanelWindow {
     interval: 60
     onTriggered: root.heightLive = root.open
   }
-  property var borderSpec: Border.surfaceSpec("popups", "border", Commons.Color.popups.border, Math.max(1, Style.space(2)))
+  property var borderSpec: glassCard ? Border.none()
+    : Border.surfaceSpec("popups", "border", Commons.Color.popups.border, Math.max(1, Style.space(2)))
   property bool centerOnBar: false
   property bool open: false
   property int gap: Style.gapsOut  // distance between bar edge and panel
@@ -537,10 +544,30 @@ PanelWindow {
 
   // --- card ----------------------------------------------------------------
 
+  // Beside the card rather than in it, so a card cropping its content as it
+  // grows does not crop its shadow too.
+  CardShadow {
+    visible: root.glassCard
+    casts: false
+    x: card.x
+    y: card.y
+    width: card.width
+    height: card.height
+    radius: root.cardRadius
+    opacity: card.opacity
+    transform: Scale {
+      origin.x: root.growOrigin.x
+      origin.y: root.growOrigin.y
+      xScale: 0.97 + 0.03 * card.shown
+      yScale: 0.97 + 0.03 * card.shown
+    }
+  }
+
   BorderSurface {
     id: card
-    x: root.morphed(root.morphFrom.x, root.cardOrigin.x)
-    y: root.morphed(root.morphFrom.y, root.cardOrigin.y)
+    // On whole physical pixels, so the card's edges and hairline stay sharp.
+    x: Style.snap(root.morphed(root.morphFrom.x, root.cardOrigin.x), root.devicePixelRatio)
+    y: Style.snap(root.morphed(root.morphFrom.y, root.cardOrigin.y), root.devicePixelRatio)
     width: root.morphed(root.morphFrom.width, root.contentWidth)
     height: root.morphed(root.morphFrom.height, root.drawnHeight)
     // While it morphs or grows, the content keeps its own size and the card
@@ -553,7 +580,7 @@ PanelWindow {
 
     Loader {
       anchors.fill: parent
-      active: root.materialRim && !Style.reduceMotion
+      active: (root.materialRim || root.glassCard) && !Style.reduceMotion
       sourceComponent: GlassRim { radius: root.cardRadius }
     }
 

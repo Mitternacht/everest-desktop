@@ -212,6 +212,13 @@ Item {
       active: root.opened
     }
 
+    CardShadow {
+      anchors.fill: card
+      visible: root.opticalMaterial
+      casts: false
+      radius: card.radius
+    }
+
     BorderSurface {
       id: card
       anchors.centerIn: parent
@@ -219,7 +226,8 @@ Item {
       height: Style.space(156)
       radius: Style.space(24)
       color: Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), root.opticalMaterial ? Commons.Color.pickAlpha("glass.panel-alpha", 0.86) : 0.94)
-      borderSpec: Border.surfaceSpec("menu", "border", Commons.Color.menu.border, Math.max(1, Style.space(1)))
+      borderSpec: root.opticalMaterial ? Border.none()
+        : Border.surfaceSpec("menu", "border", Commons.Color.menu.border, Math.max(1, Style.space(1)))
 
       GlassRim { anchors.fill: parent; radius: parent.radius; visible: root.opticalMaterial }
 

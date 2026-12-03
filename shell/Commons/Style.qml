@@ -33,6 +33,18 @@ QtObject {
   property int cornerRadius: 0
   property int gapsOut: 5
 
+  // ---------------------------------------------------------- device pixels
+  //
+  // One physical pixel in logical units, for lines that must stay crisp at a
+  // fractional scale, and a snap to that grid. Pass the window's ratio
+  // (Window.window.devicePixelRatio): Screen.devicePixelRatio is rounded up to
+  // a whole number on Wayland.
+  function hairline(ratio) { return 1 / Math.max(1, Number(ratio) || 1) }
+  function snap(value, ratio) {
+    var r = Math.max(1, Number(ratio) || 1)
+    return Math.round(value * r) / r
+  }
+
   // ---------------------------------------------------------- state tokens
   //
   // Shared interactive-state tokens for every reusable surface in the kit.

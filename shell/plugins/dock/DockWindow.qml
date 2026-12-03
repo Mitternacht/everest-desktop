@@ -684,11 +684,18 @@ PanelWindow {
 
     // The translucent tint lets the compositor's layer blur supply the
     // background material. The highlight is shell chrome, not refraction.
+    CardShadow {
+      anchors.fill: parent
+      visible: window.glass && window.opticalMaterial
+      radius: window.surfaceRadius
+      casts: false
+    }
+
     BorderSurface {
       anchors.fill: parent
       visible: window.glass
       radius: window.surfaceRadius
-      borderSpec: Border.flat(Util.alpha(Commons.Color.foreground, 0.10), 1)
+      borderSpec: window.opticalMaterial ? Border.none() : Border.flat(Util.alpha(Commons.Color.foreground, 0.10), 1)
       gradient: Gradient {
         // Over native glass the Dock is a light frost, so it reads as glass
         // rather than a dark hole on a dark wallpaper.
@@ -699,6 +706,7 @@ PanelWindow {
       Rectangle {
         anchors.fill: parent
         anchors.margins: 1
+        visible: !window.opticalMaterial
         radius: Math.max(0, parent.radius - 1)
         color: "transparent"
         border.width: 1
@@ -1153,8 +1161,12 @@ PanelWindow {
     y: window.popupY(window.menuSlot, menu)
     radius: Style.cornerRadius
     color: Commons.Color.popups.background
-    borderSpec: Border.surfaceSpec("popups", "border", Commons.Color.popups.border, Style.normalBorderWidth)
+    borderSpec: window.opticalMaterial ? Border.none()
+      : Border.surfaceSpec("popups", "border", Commons.Color.popups.border, Style.normalBorderWidth)
     padding: Style.spacing.sm
+
+    CardShadow { anchors.fill: parent; z: -1; visible: window.opticalMaterial; radius: parent.radius; casts: false }
+    GlassRim { anchors.fill: parent; visible: window.opticalMaterial; radius: parent.radius }
 
     Column {
       id: menuColumn
@@ -1283,8 +1295,12 @@ PanelWindow {
     y: window.submenuY(row, submenu)
     radius: Style.cornerRadius
     color: Commons.Color.popups.background
-    borderSpec: Border.surfaceSpec("popups", "border", Commons.Color.popups.border, Style.normalBorderWidth)
+    borderSpec: window.opticalMaterial ? Border.none()
+      : Border.surfaceSpec("popups", "border", Commons.Color.popups.border, Style.normalBorderWidth)
     padding: Style.spacing.sm
+
+    CardShadow { anchors.fill: parent; z: -1; visible: window.opticalMaterial; radius: parent.radius; casts: false }
+    GlassRim { anchors.fill: parent; visible: window.opticalMaterial; radius: parent.radius }
 
     Column {
       id: submenuColumn

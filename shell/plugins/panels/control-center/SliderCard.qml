@@ -26,8 +26,8 @@ BorderSurface {
 
   implicitHeight: Style.space(82)
   radius: Style.space(18)
-  color: Util.alpha(Commons.Color.foreground, 0.065)
-  borderSpec: Border.flat(root.hasCursor ? Util.alpha(Commons.Color.accent, 0.8) : Util.alpha(Commons.Color.foreground, 0.08), 1)
+  color: Util.alpha(Commons.Color.foreground, 0.07)
+  borderSpec: root.hasCursor ? Border.flat(Util.alpha(Commons.Color.accent, 0.8), 1) : Border.none()
 
   HoverHandler {
     onHoveredChanged: if (hovered) root.pointed()

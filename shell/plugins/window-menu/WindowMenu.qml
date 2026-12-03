@@ -227,14 +227,18 @@ Item {
     }
     // Under the button, its left edge level with the button's, kept on the
     // screen.
+    readonly property int cardLeft: Math.max(0, Math.min(Math.round(root.button.x - Style.space(10)), (root.targetScreen ? root.targetScreen.width : 0) - card.width))
+    readonly property int cardTop: Math.max(0, Math.min(Math.round(root.button.y + root.button.height + Style.space(8)), (root.targetScreen ? root.targetScreen.height : 0) - card.height))
+    // The layer reaches past the card for its hairline; only the card takes input.
+    readonly property int room: root.opticalMaterial ? 2 : 0
     // qmllint disable unresolved-type
     margins {
-      left: Math.max(0, Math.min(Math.round(root.button.x - Style.space(10)), (root.targetScreen ? root.targetScreen.width : 0) - card.width))
-      top: Math.max(0, Math.min(Math.round(root.button.y + root.button.height + Style.space(8)), (root.targetScreen ? root.targetScreen.height : 0) - card.height))
+      left: Math.max(0, popup.cardLeft - popup.room)
+      top: Math.max(0, popup.cardTop - popup.room)
     }
     // qmllint enable unresolved-type
-    implicitWidth: card.width
-    implicitHeight: card.height
+    implicitWidth: card.x + card.width + popup.room
+    implicitHeight: card.y + card.height + popup.room
 
     LayerMaterial {
       layerWindow: popup
@@ -244,13 +248,26 @@ Item {
       active: root.shown
     }
 
+    CardShadow {
+      anchors.fill: card
+      visible: root.opticalMaterial
+      casts: false
+      radius: card.radius
+      opacity: card.opacity
+      scale: card.scale
+      transformOrigin: Item.TopLeft
+    }
+
     BorderSurface {
       id: card
+      x: popup.cardLeft - Math.max(0, popup.cardLeft - popup.room)
+      y: popup.cardTop - Math.max(0, popup.cardTop - popup.room)
       width: content.width + Style.space(20)
       height: content.implicitHeight + Style.space(20)
       radius: Style.space(12)
       color: Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), root.opticalMaterial ? Commons.Color.pickAlpha("glass.panel-alpha", 0.86) : 0.94)
-      borderSpec: Border.surfaceSpec("menu", "border", Commons.Color.menu.border, Math.max(1, Style.space(1)))
+      borderSpec: root.opticalMaterial ? Border.none()
+        : Border.surfaceSpec("menu", "border", Commons.Color.menu.border, Math.max(1, Style.space(1)))
 
       // It grows out of the button it hangs from, and leaves faster than it
       // came.

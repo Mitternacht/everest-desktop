@@ -163,7 +163,12 @@ Item {
   property color foreground: Commons.Color.menu.text
   property color border: Commons.Color.menu.border
   property var borderSpec: Border.surfaceSpec("menu", "border", border, Math.max(1, Style.space(2)))
-  property color scrim: Commons.Color.menu.scrim
+  // The profile's compositor draws glass under cards, with a low blur cutoff:
+  // a scrim would put the whole screen under glass, and Spotlight has none.
+  readonly property bool layerGlass: !Style.reduceMotion && !!shell && !!shell.shellConfig
+    && !!shell.shellConfig.materials && shell.shellConfig.materials.layerGeometry === true
+  readonly property bool glassCard: commandSurface && layerGlass
+  property color scrim: layerGlass ? "transparent" : Commons.Color.menu.scrim
   property color selectedBackground: Commons.Color.menu.selectedBackground
   property color selectedText: Commons.Color.menu.selectedText
   property color selectedBorder: Commons.Color.menu.selectedBorder
@@ -1553,6 +1558,13 @@ Item {
       onClicked: root.cancel()
     }
 
+    CardShadow {
+      anchors.fill: card
+      visible: root.glassCard
+      casts: false
+      radius: card.radius
+    }
+
     BorderSurface {
       id: card
       width: root.cardWidth
@@ -1560,8 +1572,10 @@ Item {
       radius: root.cornerRadius
       anchors.horizontalCenter: parent.horizontalCenter
       y: panel.effectiveCardTop
-      color: root.background
-      borderSpec: root.borderSpec
+      color: root.glassCard
+        ? Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), Commons.Color.pickAlpha("glass.panel-alpha", Commons.Color.menu.background.a))
+        : root.background
+      borderSpec: root.glassCard ? Border.none() : root.borderSpec
       padding: root.contentMargin
 
       Loader { anchors.fill: parent; active: root.commandSurface && !Style.reduceMotion; sourceComponent: GlassRim { radius: root.cornerRadius } }

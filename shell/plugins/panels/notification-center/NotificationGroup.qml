@@ -127,9 +127,7 @@ Column {
           y: plateStrip.parent.peek * (index + 1) - height
           z: -index
           radius: Style.space(14)
-          color: Util.alpha(Commons.Color.foreground, index === 0 ? 0.1 : 0.06)
-          border.width: 1
-          border.color: Util.alpha(Commons.Color.foreground, 0.08)
+          color: Util.alpha(Commons.Color.foreground, index === 0 ? 0.09 : 0.05)
         }
       }
     }

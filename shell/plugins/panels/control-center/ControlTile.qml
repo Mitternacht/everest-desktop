@@ -25,8 +25,8 @@ BorderSurface {
 
   implicitHeight: Style.space(root.compact ? 106 : 64)
   radius: Style.space(18)
-  color: Util.alpha(Commons.Color.foreground, mouse.containsMouse && root.available ? 0.1 : 0.065)
-  borderSpec: Border.flat(root.hasCursor ? Util.alpha(Commons.Color.accent, 0.8) : Util.alpha(Commons.Color.foreground, 0.08), 1)
+  color: Util.alpha(Commons.Color.foreground, mouse.containsMouse && root.available ? 0.12 : 0.07)
+  borderSpec: root.hasCursor ? Border.flat(Util.alpha(Commons.Color.accent, 0.8), 1) : Border.none()
   opacity: available ? 1 : 0.6
 
   Accessible.role: Accessible.CheckBox
@@ -55,9 +55,6 @@ BorderSurface {
     x: Style.space(root.compact ? 12 : 13)
     y: root.compact ? Style.space(12) : Math.round((root.height - height) / 2)
     color: root.checked ? root.activeColor : Util.alpha(Commons.Color.foreground, 0.12)
-    border.width: 1
-    border.color: Util.alpha("#FFFFFF", root.checked ? 0.22 : 0.06)
-
     Behavior on color {
       ColorAnimation { duration: Style.duration(160); easing.type: Easing.OutCubic }
     }

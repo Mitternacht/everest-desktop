@@ -239,6 +239,20 @@ Item {
   // card is at opacity 0 and costs no drawing; `enabled` refuses the pointer.
   enabled: !place.hidden && !place.leaving
 
+  // Over the profile's glass the card has light on its edge and a shadow in
+  // place of an outline.
+  readonly property bool glass: {
+    var shell = scene ? scene.shell : null
+    return !Style.reduceMotion && !!shell && !!shell.shellConfig && !!shell.shellConfig.materials
+      && shell.shellConfig.materials.layerGeometry === true
+  }
+
+  CardShadow {
+    anchors.fill: plate
+    visible: card.glass
+    radius: plate.radius
+  }
+
   // BorderSurface keeps gradients and per-side border widths; content below is
   // inset by those exact widths.
   BorderSurface {
@@ -247,8 +261,10 @@ Item {
     height: body.height
     radius: Style.cornerRadius
     color: Commons.Color.notifications.background
-    borderSpec: Border.surfaceSpec("notifications", "border", Commons.Color.notifications.border,
-                                   Math.max(1, Style.space(2)))
+    borderSpec: card.glass ? Border.none()
+      : Border.surfaceSpec("notifications", "border", Commons.Color.notifications.border, Math.max(1, Style.space(2)))
+
+    GlassRim { anchors.fill: parent; visible: card.glass; radius: parent.radius }
   }
 
   // The keyboard's card is tinted with the theme's hover fill, buttons and all.

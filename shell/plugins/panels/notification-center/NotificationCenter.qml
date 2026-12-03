@@ -299,7 +299,7 @@ Panel {
     cardBackground: Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), root.opticalMaterial ? Commons.Color.pickAlpha("glass.panel-alpha", 0.86) : 0.92)
     cardRadius: Style.space(26)
     materialRim: root.opticalMaterial
-    borderSpec: Border.flat(Util.alpha(Commons.Color.foreground, 0.09), 1)
+    borderSpec: root.opticalMaterial ? Border.none() : Border.flat(Util.alpha(Commons.Color.foreground, 0.09), 1)
     padding: Style.space(14)
     WlrLayershell.namespace: "everest-notification-center"
 
@@ -484,9 +484,6 @@ Panel {
     radius: height / 2
     opacity: enabled ? 1 : 0.5
     color: checked ? activeColor : Util.alpha(Commons.Color.foreground, pillMouse.containsMouse ? 0.18 : 0.1)
-    border.width: 1
-    border.color: Util.alpha("#FFFFFF", checked ? 0.22 : 0.06)
-
     Behavior on color {
       ColorAnimation { duration: Style.duration(160); easing.type: Easing.OutCubic }
     }

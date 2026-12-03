@@ -193,7 +193,7 @@ Item {
     implicitHeight: moduleColumn.implicitHeight + Style.space(28)
     radius: Style.space(14)
     color: Util.alpha(Commons.Color.foreground, 0.065)
-    borderSpec: Border.flat(Util.alpha(Commons.Color.foreground, 0.08), 1)
+    borderSpec: Border.none()
 
     Column {
       id: moduleColumn
@@ -261,6 +261,13 @@ Item {
       active: root.opened
     }
 
+    CardShadow {
+      anchors.fill: card
+      visible: root.opticalMaterial
+      casts: false
+      radius: card.radius
+    }
+
     BorderSurface {
       id: card
       readonly property real inset: Style.space(18)
@@ -269,7 +276,7 @@ Item {
       height: Math.min(panel.height - Style.space(96), header.height + body.implicitHeight + inset * 3)
       radius: Style.space(22)
       color: Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), root.opticalMaterial ? Commons.Color.pickAlpha("glass.panel-alpha", 0.86) : 0.95)
-      borderSpec: Border.flat(Util.alpha(Commons.Color.foreground, 0.09), 1)
+      borderSpec: root.opticalMaterial ? Border.none() : Border.flat(Util.alpha(Commons.Color.foreground, 0.09), 1)
 
       GlassRim {
         anchors.fill: parent

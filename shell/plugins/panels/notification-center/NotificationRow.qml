@@ -76,9 +76,9 @@ BorderSurface {
   implicitHeight: content.implicitHeight + Style.space(22)
   radius: Style.space(16)
   color: Util.alpha(Commons.Color.foreground, hovered ? 0.11 : 0.075)
-  borderSpec: Border.flat(root.hasCursor ? Util.alpha(Commons.Color.accent, 0.8)
-    : root.critical ? Util.alpha(Commons.Color.urgent, 0.55)
-    : Util.alpha(Commons.Color.foreground, 0.08), 1)
+  borderSpec: root.hasCursor ? Border.flat(Util.alpha(Commons.Color.accent, 0.8), 1)
+    : root.critical ? Border.flat(Util.alpha(Commons.Color.urgent, 0.55), 1)
+    : Border.none()
 
   Behavior on color {
     ColorAnimation { duration: Style.duration(120); easing.type: Easing.InOutQuad }

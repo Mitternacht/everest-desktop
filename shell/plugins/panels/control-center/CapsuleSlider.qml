@@ -32,8 +32,6 @@ Item {
     anchors.fill: parent
     radius: height / 2
     color: Util.alpha(Commons.Color.foreground, 0.12)
-    border.width: 1
-    border.color: Util.alpha(Commons.Color.foreground, 0.06)
   }
 
   Rectangle {

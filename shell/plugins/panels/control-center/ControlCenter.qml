@@ -271,7 +271,7 @@ Panel {
     cardBackground: Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), root.opticalMaterial ? Commons.Color.pickAlpha("glass.panel-alpha", 0.86) : 0.92)
     cardRadius: Style.space(26)
     materialRim: root.opticalMaterial
-    borderSpec: Border.flat(Util.alpha(Commons.Color.foreground, 0.09), 1)
+    borderSpec: root.opticalMaterial ? Border.none() : Border.flat(Util.alpha(Commons.Color.foreground, 0.09), 1)
     padding: Style.space(14)
     WlrLayershell.namespace: "everest-control-center"
 
@@ -416,8 +416,8 @@ Panel {
           width: parent.width
           height: powerColumn.implicitHeight + Style.space(28)
           radius: Style.space(18)
-          color: Util.alpha(Commons.Color.foreground, 0.065)
-          borderSpec: Border.flat(root.cursorActive && root.cursorIndex === 7 ? Util.alpha(Commons.Color.accent, 0.8) : Util.alpha(Commons.Color.foreground, 0.08), 1)
+          color: Util.alpha(Commons.Color.foreground, 0.07)
+          borderSpec: root.cursorActive && root.cursorIndex === 7 ? Border.flat(Util.alpha(Commons.Color.accent, 0.8), 1) : Border.none()
 
           Column {
             id: powerColumn
@@ -457,8 +457,8 @@ Panel {
                     height: parent.height
                     radius: height / 2
                     color: selected ? Util.alpha("#FFFFFF", 0.18) : segmentMouse.containsMouse ? Util.alpha("#FFFFFF", 0.06) : "transparent"
-                    border.width: cursor || selected ? 1 : 0
-                    border.color: cursor ? Util.alpha(Commons.Color.accent, 0.8) : Util.alpha("#FFFFFF", 0.14)
+                    border.width: cursor ? 1 : 0
+                    border.color: Util.alpha(Commons.Color.accent, 0.8)
 
                     Behavior on color {
                       ColorAnimation { duration: Style.duration(160); easing.type: Easing.OutCubic }

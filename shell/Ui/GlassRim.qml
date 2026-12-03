@@ -1,49 +1,46 @@
 import QtQuick
+import QtQuick.Shapes
+import QtQuick.Window
 import qs.Commons
 import qs.Commons as Commons
+import "../Commons/BorderGeometry.js" as Geometry
 
-// Static edge lighting over native material: no texture capture, extra render
-// target, animation clock or shader pass. The compositor owns the refraction.
-// The snowline is the top edge catching light like a ridge at dusk: cool white
-// at its brightest, warming toward alpenglow before it fades.
+// Light on the edge of a glass card, from the upper left: one physical pixel,
+// brightest along the lit corner and the top edge, fading out down the sides,
+// with nothing along the bottom. No all-round outline: the compositor draws
+// the rest of the rim. Static: no texture capture, shader pass or clock.
 Item {
   id: root
   property real radius: 20
   property color highlight: Commons.Color.pick("glass.highlight", Commons.Color.foreground)
-  property color alpenglow: Commons.Color.pick("glass.alpenglow", Commons.Color.accent)
+  property real strength: 1
+  readonly property real pixel: Style.hairline(Window.window ? Window.window.devicePixelRatio : 1)
+  // How far down the sides the light reaches.
+  readonly property real reach: Math.min(height * 0.85, Math.max(radius * 2.4, 56))
 
-  Rectangle {
+  Shape {
     anchors.fill: parent
-    radius: root.radius
-    gradient: Gradient {
-      GradientStop { position: 0; color: Util.alpha(root.highlight, 0.07) }
-      GradientStop { position: 0.28; color: "transparent" }
-      GradientStop { position: 1; color: Util.alpha(root.highlight, 0.025) }
-    }
-    border.width: 1
-    border.color: Util.alpha(root.highlight, 0.16)
-  }
+    preferredRendererType: Shape.CurveRenderer
+    visible: root.width > 0 && root.height > 0
 
-  Rectangle {
-    anchors.fill: parent
-    anchors.margins: 1
-    radius: Math.max(0, root.radius - 1)
-    color: "transparent"
-    border.width: 1
-    border.color: Util.alpha(root.highlight, 0.05)
-  }
-
-  Rectangle {
-    x: root.radius * 0.6
-    y: 0
-    width: Math.max(0, parent.width - root.radius * 1.2)
-    height: 1
-    gradient: Gradient {
-      orientation: Gradient.Horizontal
-      GradientStop { position: 0; color: "transparent" }
-      GradientStop { position: 0.3; color: Util.alpha(root.highlight, 0.55) }
-      GradientStop { position: 0.74; color: Util.alpha(root.alpenglow, 0.28) }
-      GradientStop { position: 1; color: "transparent" }
+    ShapePath {
+      fillRule: ShapePath.WindingFill
+      strokeWidth: -1
+      fillGradient: LinearGradient {
+        // Mostly downward, leaning right, so the upper left corner leads.
+        x1: 0
+        y1: 0
+        x2: root.reach * 0.22
+        y2: root.reach
+        GradientStop { position: 0; color: Util.alpha(root.highlight, 0.46 * root.strength) }
+        GradientStop { position: 0.14; color: Util.alpha(root.highlight, 0.22 * root.strength) }
+        GradientStop { position: 0.5; color: Util.alpha(root.highlight, 0.07 * root.strength) }
+        GradientStop { position: 1; color: Util.alpha(root.highlight, 0) }
+      }
+      PathSvg {
+        path: Geometry.ringPath(root.width, root.height, root.radius,
+          { top: root.pixel, right: root.pixel, bottom: root.pixel, left: root.pixel })
+      }
     }
   }
 }

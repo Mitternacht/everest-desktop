@@ -15,8 +15,7 @@ BorderSurface {
 
   implicitHeight: column.implicitHeight + inset * 2
   radius: Style.space(18)
-  color: Util.alpha(Commons.Color.foreground, 0.065)
-  borderSpec: Border.flat(Util.alpha(Commons.Color.foreground, 0.08), 1)
+  color: Util.alpha(Commons.Color.foreground, 0.07)
 
   Column {
     id: column

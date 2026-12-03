@@ -97,6 +97,15 @@ PanelWindow {
       active: popup.mode === "downloads" && popup.shown
     }
 
+    CardShadow {
+      anchors.fill: card
+      visible: card.visible && popup.opticalMaterial
+      radius: card.radius
+      opacity: card.opacity
+      scale: card.scale
+      transformOrigin: card.transformOrigin
+    }
+
     BorderSurface {
       id: card
 
@@ -116,8 +125,9 @@ PanelWindow {
       radius: stack ? Style.space(18) : Style.cornerRadius
       padding: stack ? Style.space(12) : Style.spacing.sm
       color: !stack ? Commons.Color.popups.background
-        : Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), popup.opticalMaterial ? 0.46 : popup.materialConfigured ? 0.94 : 0.9)
-      borderSpec: stack ? Border.flat(Util.alpha(Commons.Color.foreground, 0.1), 1)
+        : Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), popup.opticalMaterial ? 0.24 : popup.materialConfigured ? 0.94 : 0.9)
+      borderSpec: popup.opticalMaterial ? Border.none()
+        : stack ? Border.flat(Util.alpha(Commons.Color.foreground, 0.1), 1)
         : Border.surfaceSpec("popups", "border", Commons.Color.popups.border, Style.normalBorderWidth)
 
       transformOrigin: popup.position === "top" ? Item.Top
@@ -133,7 +143,7 @@ PanelWindow {
       // Clicks on the card stay with it.
       MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
 
-      Loader { anchors.fill: parent; active: card.stack && popup.opticalMaterial; sourceComponent: GlassRim { radius: card.radius } }
+      Loader { anchors.fill: parent; active: popup.opticalMaterial; sourceComponent: GlassRim { radius: card.radius } }
 
       Column {
         id: menuColumn
