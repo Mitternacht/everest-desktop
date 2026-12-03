@@ -33,11 +33,19 @@ Item {
   }
 
   function show(requested) {
-    if (requested !== "") pane = requested
     closingFromHost = false
     var wasOpen = opened
     opened = true
-    if (wasOpen) raise()
+    if (requested !== "") pick(requested)
+    if (wasOpen && !(Model.paneById(requested) || {}).opens) raise()
+  }
+
+  // Shows a pane the user asked for, and the window of its own if it has one.
+  function pick(requested) {
+    pane = requested
+    var plugin = (Model.paneById(requested) || {}).opens
+    if (plugin && shell && shell.pluginRegistry && shell.pluginRegistry.installedPlugins[plugin])
+      Qt.callLater(function() { root.shell.summon(plugin, "{}") })
   }
 
   // A window already open comes forward, back from the Dock if it was
@@ -47,7 +55,9 @@ Item {
     var windows = Hyprland.toplevels.values
     for (var i = 0; i < windows.length; i++) {
       var window = windows[i]
-      if (window.title !== title) continue
+      // Among the shell's own windows, told apart by app id from any other
+      // program's, the title says which one this is.
+      if (!window.wayland || window.wayland.appId !== "org.quickshell" || window.title !== title) continue
       var selector = "window = \"address:0x" + window.address + "\""
       if (window.workspace && window.workspace.name === "special:minimized" && Hyprland.focusedWorkspace)
         Hyprland.dispatch("hl.dsp.window.move({ workspace = \"" + Hyprland.focusedWorkspace.id + "\", " + selector + " })")
@@ -131,7 +141,8 @@ Item {
             id: sidebar
             anchors.fill: parent
             current: root.pane
-            onPicked: function(pane) { root.pane = pane }
+            onPicked: function(pane) { root.pick(pane) }
+            onWalked: function(pane) { root.pane = pane }
           }
 
           Rectangle {

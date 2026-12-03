@@ -55,6 +55,14 @@ SettingsPage {
     }
   }
 
+  Button {
+    anchors.right: parent.right
+    text: Commons.I18n.t("settings.resetDefaults")
+    bordered: true
+    focusable: true
+    onClicked: input.reset(["tap-to-click", "natural-scroll", "pointer-speed"])
+  }
+
   SettingsGroup {
     visible: pane.device !== ""
 

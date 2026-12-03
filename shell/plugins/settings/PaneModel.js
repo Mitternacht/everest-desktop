@@ -44,6 +44,52 @@ function monitorStateDisplays(text) {
   return Array.isArray(displays) ? displays.filter(function(display) { return display && display.name }) : []
 }
 
+// A display change on trial: applied without saving, then kept or taken back.
+// Each step returns the trial that remains, or null, and the command to run.
+var TRIAL_SECONDS = 15
+
+// A reload brings back what is saved and configured, whatever was tried.
+function trialRevertCommand() {
+  return ["omarchy-restart-hyprctl"]
+}
+
+function trialStart(command) {
+  return {
+    trial: { command: command.slice(), left: TRIAL_SECONDS },
+    run: ["env", "OMARCHY_MONITOR_NO_SAVE=1"].concat(command)
+  }
+}
+
+function trialTick(trial) {
+  if (!trial) return { trial: null, run: null }
+  if (trial.left <= 1) return trialRevert(trial)
+  return { trial: { command: trial.command, left: trial.left - 1 }, run: null }
+}
+
+// Running the same command again, this time saving, keeps exactly what is shown.
+function trialKeep(trial) {
+  return { trial: null, run: trial ? trial.command : null }
+}
+
+function trialRevert(trial) {
+  return { trial: null, run: trial ? trialRevertCommand() : null }
+}
+
+// The charge limit switch reads on whenever any battery is limited, and a flip
+// always asks for the opposite of what it shows.
+function chargeLimitOn(state) {
+  return state === "on" || state === "mixed"
+}
+
+function chargeLimitRequest(state) {
+  return chargeLimitOn(state) ? "off" : "on"
+}
+
+// By SSID alone: a bare name would also match a profile's UUID or name.
+function forgetNetworkCommand(ssid) {
+  return ["omarchy-network-wifi", "forget", "--ssid", "--", String(ssid)]
+}
+
 // The Dock's icon size and the square slot around it, which keeps the margin
 // the current settings use.
 function dockSize(dock, iconSize) {
@@ -96,6 +142,15 @@ if (typeof module !== "undefined") {
     needsPassword: needsPassword,
     needsIdentity: needsIdentity,
     monitorStateDisplays: monitorStateDisplays,
+    TRIAL_SECONDS: TRIAL_SECONDS,
+    trialRevertCommand: trialRevertCommand,
+    trialStart: trialStart,
+    trialTick: trialTick,
+    trialKeep: trialKeep,
+    trialRevert: trialRevert,
+    chargeLimitOn: chargeLimitOn,
+    chargeLimitRequest: chargeLimitRequest,
+    forgetNetworkCommand: forgetNetworkCommand,
     dockSize: dockSize,
     dockVisibility: dockVisibility,
     dockBackground: dockBackground,

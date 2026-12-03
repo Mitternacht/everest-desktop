@@ -12,7 +12,10 @@ Item {
   property string current: ""
   readonly property var panes: Model.filterPanes(search.text, Commons.I18n.t)
 
+  // picked: chosen by a click or Return. walked: passed over with the arrows,
+  // which shows a pane but opens nothing.
   signal picked(string pane)
+  signal walked(string pane)
 
   function focusSearch() {
     search.forceActiveFocus()
@@ -23,7 +26,7 @@ Item {
 
   function step(direction) {
     var next = Model.neighbourPane(panes, current, direction)
-    if (next !== current) picked(next)
+    if (next !== current) walked(next)
   }
 
   TextField {

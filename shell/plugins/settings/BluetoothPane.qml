@@ -13,7 +13,10 @@ SettingsPage {
   readonly property var adapter: Bluetooth.defaultAdapter
   readonly property bool powered: !!adapter && adapter.enabled
   property bool searching: false
+  // By address: the action under way, and what went wrong with the last one.
   property var pending: ({})
+  property var failures: ({})
+  property string forgetAddress: ""
 
   // Plain rows, not live device objects: BlueZ can drop a device while a
   // delegate still holds it.
@@ -32,12 +35,18 @@ SettingsPage {
     return { mine: rows(lists.connected).concat(rows(lists.known)), nearby: rows(lists.discovered) }
   }
 
+  function changed(map, address, value) {
+    var next = BluetoothModel.cloneMap(map)
+    if (value) next[address] = value
+    else delete next[address]
+    return next
+  }
+
   function act(address, action) {
-    var next = BluetoothModel.cloneMap(pending)
-    next[address] = action
-    pending = next
-    pendingTimeout.restart()
-    Quickshell.execDetached(["omarchy-bluetooth", action, "--", address])
+    if (pending[address]) return
+    pending = changed(pending, address, action)
+    failures = changed(failures, address, "")
+    queue.run(["omarchy-bluetooth", action, "--", address])
   }
 
   function search(on) {
@@ -45,25 +54,17 @@ SettingsPage {
     if (adapter) adapter.discovering = on
   }
 
-  onGroupsChanged: {
-    var next = {}
-    var all = groups.mine.concat(groups.nearby)
-    for (var i = 0; i < all.length; i++) {
-      var action = pending[all[i].address]
-      var done = action === "disconnect" ? !all[i].connected : all[i].connected
-      if (action && !done) next[all[i].address] = action
+  CommandQueue {
+    id: queue
+    onFinished: function(command, code, error) {
+      var address = command[command.length - 1]
+      pane.pending = pane.changed(pane.pending, address, "")
+      if (code !== 0) pane.failures = pane.changed(pane.failures, address, error.split("\n").pop() || Commons.I18n.t("settings.bluetooth.failed"))
     }
-    if (Object.keys(next).length !== Object.keys(pending).length) pending = next
   }
 
   // Only the scan this pane started is stopped with it.
   Component.onDestruction: if (searching && adapter) adapter.discovering = false
-
-  Timer {
-    id: pendingTimeout
-    interval: 30000
-    onTriggered: pane.pending = ({})
-  }
 
   SettingsGroup {
     SettingsRow {
@@ -98,6 +99,7 @@ SettingsPage {
         description: busy === "disconnect" ? Commons.I18n.t("settings.bluetooth.disconnecting")
           : busy === "forget" ? Commons.I18n.t("settings.bluetooth.forgetting")
           : busy ? Commons.I18n.t("settings.bluetooth.connecting")
+          : pane.failures[modelData.address] ? pane.failures[modelData.address]
           : !modelData.connected ? Commons.I18n.t("settings.bluetooth.notConnected")
           : modelData.battery >= 0 ? Commons.I18n.t("settings.bluetooth.connectedBattery").arg(Commons.I18n.formatNumber(modelData.battery))
           : Commons.I18n.t("settings.connected")
@@ -110,11 +112,28 @@ SettingsPage {
         }
 
         Button {
+          visible: pane.forgetAddress !== deviceRow.modelData.address
           text: Commons.I18n.t("settings.forget")
           bordered: true
           focusable: true
-          onClicked: pane.act(deviceRow.modelData.address, "forget")
+          onClicked: pane.forgetAddress = deviceRow.modelData.address
         }
+
+        below: [
+          SettingsConfirm {
+            visible: pane.forgetAddress === deviceRow.modelData.address
+            question: Commons.I18n.t("settings.bluetooth.forgetQuestion").arg(deviceRow.modelData.name)
+            action: Commons.I18n.t("settings.forget")
+            onCanceled: {
+              pane.forgetAddress = ""
+              pane.forceActiveFocus()
+            }
+            onAccepted: {
+              pane.forgetAddress = ""
+              pane.act(deviceRow.modelData.address, "forget")
+            }
+          }
+        ]
       }
     }
   }
@@ -142,7 +161,7 @@ SettingsPage {
 
         glyph: String.fromCodePoint(0xF00AF)
         label: modelData.name
-        description: pane.pending[modelData.address] ? Commons.I18n.t("settings.bluetooth.connecting") : ""
+        description: pane.pending[modelData.address] ? Commons.I18n.t("settings.bluetooth.connecting") : String(pane.failures[modelData.address] || "")
 
         Button {
           text: Commons.I18n.t("settings.bluetooth.pair")

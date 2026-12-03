@@ -24,12 +24,16 @@ A pane owns no settings. It reads and writes what the rest of Omarchy already us
 | Sound | Pipewire, `omarchy-audio-*-set-default` |
 | Appearance | `omarchy-theme-*`, `omarchy-hyprland-window-transparency`, `omarchy-toggle-animations`, `materials.layerGeometry` in `shell.json`; the accent comes from the theme |
 | Desktop & Dock | `omarchy-dock` (with `magnification` once the Dock has it), the `dock` icon size in `shell.json`, and `omarchy-hot-corners` where the hot corners plugin is installed |
-| Displays | `omarchy-monitor-state`, the `omarchy-hyprland-monitor-*` helpers and the Night Light service |
+| Displays | `omarchy-monitor-state`, the `omarchy-hyprland-monitor-*` helpers and the Night Light service; resolution, refresh rate and scale are tried first (see below) |
 | Battery | UPower, `omarchy-powerprofiles-*`, `omarchy-battery-limit`, and `omarchy-toggle-low-power` where it exists |
 | Keyboard | `omarchy-hyprland-input` for key repeat, `omarchy-setup-keyboard` for layouts |
 | Trackpad | `omarchy-hyprland-input`, `omarchy-device-touchpad` |
 
-General, Accessibility, Privacy & Security, Users & Groups and Software Update show **Coming soon**.
+General, Accessibility, Privacy & Security and Users & Groups show **Coming soon**, as does Software Update until the `everest.software-update` plugin is installed; picking it then opens that window.
+
+## Trying a display change
+
+A change of resolution, refresh rate or scale runs with `OMARCHY_MONITOR_NO_SAVE=1`, which makes `omarchy-hyprland-monitor-persist` save nothing. **Keep changes** runs the same command again without it. **Revert**, 15 seconds without an answer, or leaving the pane reloads Hyprland, which brings back what is saved and configured.
 
 A pane is a QML file named in `SettingsModel.js`, built on `SettingsPage`, `SettingsGroup` and `SettingsRow`. Logic that can be wrong on its own lives in `SettingsModel.js` and `PaneModel.js`, which `test/shell.d/settings-test.sh` runs under Node.
 

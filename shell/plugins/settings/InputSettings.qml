@@ -16,6 +16,11 @@ Item {
     queue.run(["omarchy-hyprland-input", "set", setting, String(value)])
   }
 
+  // Hands the settings back to the user's configuration and the defaults.
+  function reset(settings) {
+    queue.run(["omarchy-hyprland-input", "reset"].concat(settings))
+  }
+
   CommandRead {
     id: reader
     command: ["omarchy-hyprland-input", "get"]

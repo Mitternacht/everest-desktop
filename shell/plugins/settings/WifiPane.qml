@@ -16,6 +16,16 @@ SettingsPage {
   property string busySsid: ""
   property string failedSsid: ""
   property string failure: ""
+  property string forgetSsid: ""
+  // What has been typed for the open network, kept here because a scan landing
+  // mid-way rebuilds the rows.
+  property string typedPassword: ""
+  property string typedIdentity: ""
+
+  onOpenSsidChanged: {
+    typedPassword = ""
+    typedIdentity = ""
+  }
 
   readonly property bool available: status.available === true
   readonly property bool radioOn: status.radio === "on"
@@ -154,14 +164,27 @@ SettingsPage {
         }
 
         Button {
-          visible: networkRow.modelData.known === true
+          visible: NetworkModel.canForgetNetwork(networkRow.modelData) && pane.forgetSsid !== networkRow.modelData.ssid
           text: Commons.I18n.t("settings.forget")
           bordered: true
           focusable: true
-          onClicked: queue.run(["omarchy-network-wifi", "forget", "--", networkRow.modelData.ssid])
+          onClicked: pane.forgetSsid = networkRow.modelData.ssid
         }
 
         below: [
+          SettingsConfirm {
+            visible: pane.forgetSsid === networkRow.modelData.ssid
+            question: Commons.I18n.t("settings.wifi.forgetQuestion").arg(networkRow.modelData.ssid)
+            action: Commons.I18n.t("settings.forget")
+            onCanceled: {
+              pane.forgetSsid = ""
+              pane.forceActiveFocus()
+            }
+            onAccepted: {
+              pane.forgetSsid = ""
+              queue.run(Model.forgetNetworkCommand(networkRow.modelData.ssid))
+            }
+          },
           Text {
             textFormat: Text.PlainText
             visible: pane.failedSsid === networkRow.modelData.ssid
@@ -177,6 +200,13 @@ SettingsPage {
             visible: networkRow.expanded && networkRow.enterprise
             width: parent.width
             placeholderText: Commons.I18n.t("settings.wifi.username")
+            Component.onCompleted: if (networkRow.expanded) text = pane.typedIdentity
+            onTextEdited: pane.typedIdentity = text
+            // Escape leaves the field, not the window.
+            Keys.onEscapePressed: {
+              pane.openSsid = ""
+              pane.forceActiveFocus()
+            }
           },
           Row {
             visible: networkRow.expanded
@@ -188,6 +218,15 @@ SettingsPage {
               password: true
               placeholderText: Commons.I18n.t("settings.wifi.password")
               onVisibleChanged: if (visible) forceActiveFocus(); else text = ""
+              Component.onCompleted: if (networkRow.expanded) {
+                text = pane.typedPassword
+                forceActiveFocus()
+              }
+              onTextEdited: pane.typedPassword = text
+              Keys.onEscapePressed: {
+              pane.openSsid = ""
+              pane.forceActiveFocus()
+            }
               onAccepted: joinButton.clicked()
             }
 

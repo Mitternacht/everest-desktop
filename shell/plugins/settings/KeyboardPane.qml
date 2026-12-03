@@ -1,9 +1,11 @@
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 import "PaneModel.js" as Model
+import "../bar/widgets/KeyboardLayoutModel.js" as LayoutModel
 
 // Key repeat through omarchy-hyprland-input; layouts through Omarchy's own
 // layout picker.
@@ -11,13 +13,25 @@ SettingsPage {
   id: pane
 
   property var keyboard: null
+  property string typedKeyboard: ""
 
   CommandRead {
     id: devices
     command: ["hyprctl", "devices", "-j"]
     onRead: function(text) {
       var list = Model.parseJson(text, {}).keyboards || []
-      pane.keyboard = list.filter(function(board) { return board.main })[0] || list[0] || null
+      var typed = list.filter(function(board) { return LayoutModel.isTypedKeyboard(board.name) })
+      pane.keyboard = LayoutModel.selectKeyboard(typed, pane.typedKeyboard) || list[0] || null
+    }
+  }
+
+  // Switching layouts anywhere, by key or from the bar, updates the label.
+  Connections {
+    target: Hyprland
+    function onRawEvent(event) {
+      var name = String(event && event.name || "")
+      if (name === "activelayout") pane.typedKeyboard = LayoutModel.eventKeyboardName(event) || pane.typedKeyboard
+      if (name.indexOf("activelayout") !== -1 || name === "configreloaded") devices.refresh()
     }
   }
 
@@ -82,5 +96,13 @@ SettingsPage {
         placeholderText: Commons.I18n.t("settings.keyboard.testHint")
       }
     }
+  }
+
+  Button {
+    anchors.right: parent.right
+    text: Commons.I18n.t("settings.resetDefaults")
+    bordered: true
+    focusable: true
+    onClicked: input.reset(["repeat-rate", "repeat-delay"])
   }
 }

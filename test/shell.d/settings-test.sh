@@ -31,6 +31,24 @@ const state = ['50', 'eDP-1', '', 'eDP-1', '', 'eDP-1', '1', '[{"name":"eDP-1","
 assertDeepEqual(panes.monitorStateDisplays(state).map((d) => d.name), ['eDP-1'], 'displays are read from omarchy-monitor-state')
 assertDeepEqual(panes.monitorStateDisplays(''), [], 'no state means no displays')
 
+// A display change is applied unsaved; only Keep runs it saving.
+const change = ['omarchy-hyprland-monitor-scaling', '--monitor', 'eDP-1', '4']
+const started = panes.trialStart(change)
+assertDeepEqual(started.run, ['env', 'OMARCHY_MONITOR_NO_SAVE=1', ...change], 'a display change is tried without saving')
+assertDeepEqual(panes.trialKeep(started.trial), { trial: null, run: change }, 'keeping runs the change again, saving it')
+assertDeepEqual(panes.trialRevert(started.trial), { trial: null, run: panes.trialRevertCommand() }, 'reverting reloads what is saved')
+let step = { trial: started.trial, run: null }
+for (let second = 1; second < panes.TRIAL_SECONDS; second++) {
+  step = panes.trialTick(step.trial)
+  assert(step.trial && !step.run, `the trial is still open after ${second} seconds`)
+}
+assertDeepEqual(panes.trialTick(step.trial), { trial: null, run: panes.trialRevertCommand() }, 'a trial nobody answers is reverted when the countdown ends')
+assertDeepEqual([panes.trialKeep(null).run, panes.trialRevert(null).run, panes.trialTick(null).run], [null, null, null], 'with no trial there is nothing to keep or revert')
+
+assertDeepEqual(['on', 'mixed', 'off', 'once'].map(panes.chargeLimitRequest), ['off', 'off', 'on', 'on'], 'a charge limit that is only partly on can be turned off')
+assertDeepEqual(panes.forgetNetworkCommand('Home'), ['omarchy-network-wifi', 'forget', '--ssid', '--', 'Home'], 'forgetting matches the SSID only')
+assertEqual(settings.resolvePane('update'), '', 'update names are left to Software Update')
+
 assertDeepEqual(panes.dockSize({ iconSize: 48, slotSize: 64 }, 56), { iconSize: 56, slotSize: 72 }, 'resizing the Dock keeps the room around its icons')
 assertDeepEqual(panes.dockSize({}, 40), { iconSize: 40 }, 'a Dock without a slot size gets none')
 assertDeepEqual(panes.dockSize({}, 500), { iconSize: 96 }, 'the size stays within what the Dock draws')
@@ -69,8 +87,28 @@ input set repeat-rate 50
 hl.config({ input = { repeat_rate = 50 } }) -- repeat-rate" ]] || fail "input keeps one line per setting, replacing the earlier choice" "$(<"$settings_file")"
 pass "input keeps one line per setting, replacing the earlier choice"
 
+! input reset repeat-rate bogus >/dev/null 2>&1 || fail "reset rejects an unknown setting"
+[[ $(grep -c . "$settings_file") == "2" ]] || fail "a rejected reset drops nothing"
+
 input reset repeat-rate
 [[ $(<"$settings_file") == "hl.config({ input = { touchpad = { tap_to_click = false } } }) -- tap-to-click" ]] || fail "reset drops only its setting" "$(<"$settings_file")"
-input reset tap-to-click
+input set repeat-delay 300
+input reset tap-to-click repeat-delay
 [[ ! -e $settings_file ]] || fail "resetting the last setting removes the file"
 pass "input removes its file with the last setting"
+
+# --- A monitor change on trial saves nothing ---
+
+monitor_state="$test_home/monitor-state"
+for command in omarchy-hyprland-monitor-identity; do
+  printf '#!/bin/bash\necho panel\n' >"$test_home/bin/$command"
+  chmod +x "$test_home/bin/$command"
+done
+persist() {
+  HOME="$test_home" XDG_STATE_HOME="$monitor_state" PATH="$test_home/bin:$PATH" "$ROOT/bin/omarchy-hyprland-monitor-persist" eDP-1 4
+}
+OMARCHY_MONITOR_NO_SAVE=1 persist
+[[ ! -e $monitor_state/omarchy/monitors/settings ]] || fail "a trial saves no monitor settings"
+persist
+[[ -s $monitor_state/omarchy/monitors/settings ]] || fail "a kept change is saved"
+pass "a monitor change is saved only outside a trial"

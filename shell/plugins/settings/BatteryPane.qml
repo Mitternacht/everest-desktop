@@ -4,6 +4,7 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 import "../panels/power/Model.js" as PowerModel
+import "PaneModel.js" as Model
 
 // Charge from UPower, power profiles and the charge limit through the commands
 // the power panel uses, and Low Power Mode where that command exists.
@@ -18,6 +19,8 @@ SettingsPage {
   readonly property var battery: UPower.displayDevice
   readonly property bool hasBattery: !!battery && battery.isPresent && battery.isLaptopBattery
   readonly property bool onBattery: UPower.onBattery
+  // omarchy-battery-limit tells the battery service whenever it changes the limit.
+  readonly property var batteryService: shell ? shell.firstPartyServiceFor("omarchy.battery") : null
 
   function profileLabel(name) {
     if (name === "power-saver") return Commons.I18n.t("settings.battery.powerSaver")
@@ -62,6 +65,16 @@ SettingsPage {
   Connections {
     target: UPower
     function onOnBatteryChanged() { pane.refresh() }
+  }
+
+  Connections {
+    target: pane.batteryService
+    function onChargeLimitSignalsChanged() { limitRead.refresh() }
+  }
+
+  Connections {
+    target: pane.battery
+    function onStateChanged() { limitRead.refresh() }
   }
 
   Connections {
@@ -123,9 +136,9 @@ SettingsPage {
       description: pane.limit.state === "once" ? Commons.I18n.t("settings.battery.toppingUp") : Commons.I18n.t("settings.battery.limitHint")
 
       SettingsSwitch {
-        checked: pane.limit.state === "on" || pane.limit.state === "mixed"
+        checked: Model.chargeLimitOn(pane.limit.state)
         busy: queue.busy
-        onToggled: queue.run(["omarchy-battery-limit", pane.limit.state === "on" ? "off" : "on"])
+        onToggled: queue.run(["omarchy-battery-limit", Model.chargeLimitRequest(pane.limit.state)])
       }
     }
   }

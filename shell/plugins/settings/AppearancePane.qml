@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 import qs.Commons
 import qs.Commons as Commons
@@ -13,7 +14,9 @@ SettingsPage {
 
   property var themes: []
   property var wallpapers: []
-  property string currentWallpaper: ""
+  // The background service holds what is on the desktop, however it was set.
+  readonly property var background: shell ? shell.firstPartyServiceFor("omarchy.background") : null
+  readonly property string currentWallpaper: background ? String(background.currentBackground || "") : ""
   property string transparency: ""
 
   readonly property string themeSlug: themeName.text().trim()
@@ -25,8 +28,10 @@ SettingsPage {
     return String(name).toLowerCase().replace(/ /g, "-")
   }
 
+  // Detached: a theme switch takes seconds, and must not be cut off by leaving
+  // the pane. The theme name file reports when it has landed.
   function setTheme(name) {
-    if (slug(name) !== themeSlug) queue.run(["omarchy-theme-set", name])
+    if (slug(name) !== themeSlug) Quickshell.execDetached(["omarchy-theme-set", name])
   }
 
   function setEdgeGlass(on) {
@@ -39,7 +44,6 @@ SettingsPage {
 
   function refreshWallpapers() {
     wallpaperList.refresh()
-    wallpaperCurrent.refresh()
   }
 
   FileView {
@@ -64,29 +68,24 @@ SettingsPage {
   }
 
   CommandRead {
-    id: wallpaperCurrent
-    command: ["bash", "-c", "readlink -f \"$HOME/.local/state/omarchy/current/background\""]
-    onRead: function(text) { pane.currentWallpaper = text.trim() }
-  }
-
-  CommandRead {
     id: transparencyRead
     command: ["omarchy-hyprland-window-transparency"]
     onRead: function(text) { pane.transparency = text.trim() }
   }
 
+  // Window transparency is a Hyprland toggle, so changing it reloads the config.
+  Connections {
+    target: Hyprland
+    function onRawEvent(event) { if (event.name === "configreloaded") transparencyRead.refresh() }
+  }
+
   CommandQueue {
     id: queue
-    onFinished: function(command) {
-      themeName.reload()
-      pane.refreshWallpapers()
-      transparencyRead.refresh()
-    }
+    onFinished: transparencyRead.refresh()
   }
 
   SettingsGroup {
     heading: Commons.I18n.t("settings.appearance.theme")
-    note: queue.busy ? Commons.I18n.t("settings.applying") : ""
 
     SettingsRow {
       label: Commons.I18n.t("settings.appearance.mode")

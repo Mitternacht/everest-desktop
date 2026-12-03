@@ -2,7 +2,8 @@
 // accepts. Plain JavaScript so Node can test it.
 
 // Groups are drawn with a gap between them, as in a Mac sidebar. A pane without
-// a `page` has no backend yet and shows "Coming soon". Glyphs are code points,
+// a `page` has no backend yet and shows "Coming soon". `opens` names a window of
+// its own that picking the pane brings up, where that plugin is installed. Glyphs are code points,
 // since editing tools strip the raw characters.
 var PANES = [
   { id: "wifi", group: 0, glyph: 0xF05A9, tint: "#2f80ed", page: "WifiPane" },
@@ -16,7 +17,7 @@ var PANES = [
   { id: "displays", group: 2, glyph: 0xF0379, tint: "#2f80ed", page: "DisplaysPane" },
   { id: "privacy", group: 3, glyph: 0xF0498, tint: "#2f80ed", page: "" },
   { id: "users", group: 3, glyph: 0xF0849, tint: "#2f80ed", page: "" },
-  { id: "software-update", group: 3, glyph: 0xF06B0, tint: "#8e8e93", page: "" },
+  { id: "software-update", group: 3, glyph: 0xF06B0, tint: "#8e8e93", page: "SoftwareUpdatePane", opens: "everest.software-update" },
   { id: "battery", group: 4, glyph: 0xF0079, tint: "#30a46c", page: "BatteryPane" },
   { id: "keyboard", group: 4, glyph: 0xF030C, tint: "#8e8e93", page: "KeyboardPane" },
   { id: "trackpad", group: 4, glyph: 0xF0741, tint: "#8e8e93", page: "TrackpadPane" }
@@ -35,9 +36,7 @@ var ALIASES = {
   "dock": "desktop-dock",
   "desktop": "desktop-dock",
   "power": "battery",
-  "touchpad": "trackpad",
-  "updates": "software-update",
-  "update": "software-update"
+  "touchpad": "trackpad"
 }
 
 var DEFAULT_PANE = "wifi"
