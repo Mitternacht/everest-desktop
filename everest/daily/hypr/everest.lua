@@ -120,25 +120,157 @@ if overview then
   })
 end
 
--- Trackpad, as on a Mac (tap to click and two-finger right click are
--- Hyprland/Omarchy defaults):
---   three fingers left / right   move between Spaces
---   three fingers up / down      Mission Control open / close (F3 too); the
---                                Command+Tab switcher when Hymission is absent
---   pinch in with four fingers   Launchpad: the Dock's grid of every app
+------------------------------------------------------------------------------
+-- Spaces, as on a Mac
+------------------------------------------------------------------------------
+-- Hyprland deletes a workspace the moment it is empty and will not swipe past
+-- an empty last one or before the first. With every window on one workspace,
+-- a three-finger swipe therefore worked once per direction. Keep a fixed row
+-- of Spaces on every monitor, inside that monitor's Omarchy block of ten, so a
+-- swipe always has somewhere to go; swiping stops at either end, as on a Mac.
+local SPACES = 5
+
+local function keep_spaces(monitor)
+  if not (monitor and o.workspaces and o.workspaces.workspace_id) then
+    return
+  end
+  for slot = 1, SPACES do
+    hl.workspace_rule({ workspace = tostring(o.workspaces.workspace_id(monitor, slot)), monitor = monitor.name, persistent = true })
+  end
+end
+
+for _, monitor in ipairs(hl.get_monitors()) do
+  keep_spaces(monitor)
+end
+hl.on("hyprland.start", function()
+  for _, monitor in ipairs(hl.get_monitors()) do
+    keep_spaces(monitor)
+  end
+end)
+hl.on("monitor.added", keep_spaces)
+
+hl.config({
+  gestures = {
+    workspace_swipe_distance = 300,
+    workspace_swipe_cancel_ratio = 0.5,
+    workspace_swipe_min_speed_to_force = 30,
+    -- Past the last Space, a swipe from a Space with windows adds a new one.
+    workspace_swipe_create_new = true,
+    workspace_swipe_forever = false,
+    workspace_swipe_direction_lock = false,
+    workspace_swipe_use_r = false,
+  },
+})
+
+-- Keyboard: Super+Ctrl+Left / Right step one Space without wrapping around.
+local function step_space(step)
+  return function()
+    local monitor = hl.get_active_monitor()
+    local workspace = hl.get_active_workspace()
+    if not (monitor and workspace) or workspace.special or workspace.id < 1 then
+      return
+    end
+    local base = o.workspaces.workspace_id(monitor, 0)
+    local slot = workspace.id - base
+    local target = slot + step
+    if target < 1 or target > 10 or (target > SPACES and workspace.windows == 0) then
+      return
+    end
+    hl.dispatch(hl.dsp.focus({ workspace = tostring(base + target) }))
+  end
+end
+o.rebind("SUPER + CTRL + RIGHT", "Next Space", step_space(1))
+o.rebind("SUPER + CTRL + LEFT", "Previous Space", step_space(-1))
+
+------------------------------------------------------------------------------
+-- Show Desktop
+------------------------------------------------------------------------------
+-- Spread thumb and three fingers (or Super+F3) to move this Space's windows
+-- aside; pinch or Super+F3 again brings them back where they were.
+local DESKTOP = "special:everest-desktop"
+local FROM = "everest-desktop-from-"
+
+local function set_aside()
+  local out = {}
+  for _, window in ipairs(hl.get_windows()) do
+    for _, tag in ipairs(window.tags or {}) do
+      local clean = tag:gsub("%*$", "")
+      -- A plain prefix test: "-" is a pattern operator in Lua.
+      local id = clean:sub(1, #FROM) == FROM and clean:sub(#FROM + 1):match("^%d+$")
+      if id then
+        table.insert(out, { window = window, workspace = id, tag = clean })
+        break
+      end
+    end
+  end
+  return out
+end
+
+local function desktop_shown()
+  return #set_aside() > 0
+end
+
+local function show_desktop()
+  local workspace = hl.get_active_workspace()
+  if not workspace or workspace.special or workspace.id < 1 then
+    return
+  end
+  for _, window in ipairs(hl.get_workspace_windows(tostring(workspace.id))) do
+    hl.dispatch(hl.dsp.window.tag({ tag = "+" .. FROM .. workspace.id, window = window }))
+    hl.dispatch(hl.dsp.window.move({ workspace = DESKTOP, follow = false, window = window }))
+  end
+end
+
+local function restore_desktop()
+  for _, entry in ipairs(set_aside()) do
+    hl.dispatch(hl.dsp.window.move({ workspace = entry.workspace, follow = false, window = entry.window }))
+    hl.dispatch(hl.dsp.window.tag({ tag = "-" .. entry.tag, window = entry.window }))
+  end
+end
+
+local function toggle_desktop()
+  if desktop_shown() then
+    restore_desktop()
+  else
+    show_desktop()
+  end
+end
+o.rebind("SUPER + F3", "Show Desktop", toggle_desktop)
+-- Exposed for hyprctl eval checks, like everest_actions below.
+_G.everest_spaces = { show_desktop = toggle_desktop, step = step_space, shown = desktop_shown }
+
+------------------------------------------------------------------------------
+-- Trackpad, as on a Mac
+------------------------------------------------------------------------------
+--   three or four fingers left / right   move between Spaces
+--   three fingers up / down              Mission Control open / close (F3 too);
+--                                        the app switcher if Hymission is absent
+--   four-finger pinch in                 Launchpad (the Dock's app grid), or
+--                                        bring windows back after Show Desktop
+--   thumb and three fingers spread       Show Desktop
+-- Tap to click, two-finger click/tap for right click and two-finger scrolling
+-- are Hyprland/Omarchy defaults; Chromium's two-finger back/forward swipe is
+-- enabled by Omarchy's chromium-flags.conf (TouchpadOverscrollHistoryNavigation).
 if overview then
   overview.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
+  overview.gesture({ fingers = 4, direction = "horizontal", action = "workspace" })
   overview.gesture({ fingers = 3, direction = "vertical", action = "toggle", args = "onlycurrentworkspace" })
   o.rebind("F3", "Mission Control", function() overview.toggle("onlycurrentworkspace") end)
 else
   hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
+  hl.gesture({ fingers = 4, direction = "horizontal", action = "workspace" })
   hl.gesture({ fingers = 3, direction = "up", action = function()
     hl.exec_cmd("omarchy-shell everest.app-switcher next")
   end })
 end
 hl.gesture({ fingers = 4, direction = "pinchin", action = function()
-  hl.exec_cmd("omarchy-shell omarchy.dock apps")
+  if desktop_shown() then
+    restore_desktop()
+  else
+    hl.exec_cmd("omarchy-shell omarchy.dock apps")
+  end
 end })
+hl.gesture({ fingers = 4, direction = "pinchout", action = toggle_desktop })
 
 -- macOS-style titlebar: traffic lights on the left (added by everest-early),
 -- proportional centered title, grey lights on inactive windows.
@@ -302,5 +434,3 @@ o.bind("SUPER + ALT + O", "Pop window out (float & pin)", "omarchy-hyprland-wind
 o.bind("SUPER + CTRL + ALT + S", "Toggle scratchpad", hl.dsp.workspace.toggle_special("scratchpad"))
 o.bind("SUPER + ALT + grave", "Toggle Quake console", hl.dsp.workspace.toggle_special("qconsole"))
 o.bind("SUPER + ALT + comma", "Dismiss, invoke, or focus last notification", { ipc = "notifications.act" })
-o.rebind("SUPER + CTRL + RIGHT", "Next Space", hl.dsp.focus({ workspace = "m+1" }))
-o.rebind("SUPER + CTRL + LEFT", "Previous Space", hl.dsp.focus({ workspace = "m-1" }))

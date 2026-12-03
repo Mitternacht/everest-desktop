@@ -24,10 +24,27 @@ Each apply backs up `~/.config/hypr`, the saved workspace layouts and the GTK bu
 
 | Gesture | Action |
 | --- | --- |
-| Three fingers left / right | Move between Spaces |
+| Three or four fingers left / right | Move between Spaces, one per swipe, stopping at the first and last |
 | Three fingers up / down | Open / close Mission Control (F3 too). Without Hymission, swipe up opens the app switcher instead |
-| Four-finger pinch in | Launchpad: the Dock's grid of every app |
-| Tap / two-finger click | Click / right click (Omarchy defaults) |
+| Four-finger pinch in | Launchpad: the Dock's grid of every app; after Show Desktop, brings the windows back |
+| Thumb and three fingers spread | Show Desktop (Super+F3 too); spread or pinch again to bring the windows back |
+| Two fingers left / right in Chromium | Back / forward (Omarchy's `TouchpadOverscrollHistoryNavigation` flag) |
+| Two-finger pinch | Zoom, in apps that support it |
+| Tap / two-finger tap or click | Click / right click (Omarchy defaults) |
+
+### Spaces
+
+Hyprland deletes a workspace as soon as it is empty and will not swipe past an empty last workspace or before the first, so with every window on one workspace a swipe used to work only once per direction. The layer keeps five Spaces on every monitor (inside that monitor's Omarchy block of ten, so an external monitor gets 11-15), so swipes always have somewhere to go. Swiping right from a last Space that has windows adds a new one, as Mission Control's + does. Change `SPACES` in `everest.lua` for more or fewer.
+
+### Verifying gestures without a trackpad
+
+`dev/macos/gesture-probe` builds a tiny test plugin that feeds begin/update/end swipe events into Hyprland's real trackpad gesture manager. Load it only for a test and unload it afterwards; it is not part of the layer:
+
+```bash
+dev/macos/gesture-probe/build.sh /tmp/probe.so && hyprctl plugin load /tmp/probe.so
+hyprctl eval 'hl.plugin.macos_probe.begin(3)'; hyprctl eval 'hl.plugin.macos_probe.update(-400, 0)'; hyprctl eval 'hl.plugin.macos_probe.finish(false)'
+hyprctl plugin unload /tmp/probe.so
+```
 
 ## Mission Control
 
@@ -62,7 +79,8 @@ Delete that file to turn it back on. After a Hyprland update the version check s
 | Super+\` | Next window of the same application |
 | Super+M | Minimize to the Dock |
 | Super+Ctrl+F / Super+Alt+F | Full screen / zoom |
-| Super+Ctrl+Left / Right | Previous / next Space |
+| Super+Ctrl+Left / Right | Previous / next Space (no wrap-around) |
+| F3 / Super+F3 | Mission Control / Show Desktop |
 | Super+Space | Omarchy launcher |
 
 Displaced Omarchy actions: close window Super+Alt+W, float toggle Super+Alt+T, pop out Super+Alt+O, scratchpad Super+Ctrl+Alt+S, Quake console Super+Alt+\`, notification action Super+Alt+comma, layout cycle Super+Alt+L.
@@ -80,7 +98,7 @@ Drive it without a keyboard: `omarchy-shell everest.app-switcher next|previous|c
 ## Known limits
 
 - Holding Super and releasing it to switch has not been exercised with a physical keyboard here; IPC next/previous/commit/cancel, minimized restore and grouping were tested live.
-- Gestures were configured and their actions tested, but not swiped on the physical trackpad.
+- Swipes were verified through Hyprland's gesture manager with the probe (three and four fingers, both directions, repeatedly, and right after config reloads) but not on the physical trackpad. Pinch gestures cannot be injected by the probe; their actions were tested directly.
 - Mission Control was loaded into the live session, opened and closed repeatedly (window geometry unchanged afterwards), but selecting a window by click and the swipe were not exercised with physical input.
 - A zoomed window covers the Dock instead of stopping above it.
 - Theme is still the active Omarchy theme (tokyo-night), not Everest.
