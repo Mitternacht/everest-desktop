@@ -763,5 +763,19 @@
   "dock.background": "Background",
   "dock.backgroundAuto": "Auto",
   "dock.backgroundClear": "Clear",
-  "dock.backgroundGlassy": "Glassy"
+  "dock.backgroundGlassy": "Glassy",
+  "windowMenu.bottom": "Bottom",
+  "windowMenu.bottomLeft": "Bottom Left",
+  "windowMenu.bottomRight": "Bottom Right",
+  "windowMenu.center": "Center",
+  "windowMenu.fill": "Fill",
+  "windowMenu.fillArrange": "Fill & Arrange",
+  "windowMenu.fullScreen": "Enter Full Screen",
+  "windowMenu.left": "Left",
+  "windowMenu.moveResize": "Move & Resize",
+  "windowMenu.restore": "Return to Previous Size",
+  "windowMenu.right": "Right",
+  "windowMenu.top": "Top",
+  "windowMenu.topLeft": "Top Left",
+  "windowMenu.topRight": "Top Right"
 }

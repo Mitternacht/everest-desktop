@@ -8,8 +8,8 @@ This opt-in desktop combines familiar Command-style window and application behav
 | --- | --- |
 | Hyprland | `0.57.2-1.3`, upstream `11cbc6c577b84ffb1edf4df3fc5b6128c3ae6947` plus explicit gesture cancellation, bounded native layer material geometry, Everest's clear and regular glass types with a physical glass rim, and an Aquamarine 0.15 build guard |
 | Hyprutils | `0.14.3-1.1`, matching native analytic spring implementation |
-| Hymission | `0.13.0-1.3`, source `8eec039db1b6f22a7ea569ec62e484daa5a44ae3`, ABI guard, explicit search, keyboard focus/release fixes, responsive exit and reduced-motion policy |
-| Titlebars | `0.7.4-1.3`, source `7e901cb8f3e9b5c04fac26ffc36a93f209307521`, opt-in client minimize capability and request routing |
+| Hymission | `0.13.0-1.4`, source `8eec039db1b6f22a7ea569ec62e484daa5a44ae3`, ABI guard, explicit search, keyboard focus/release fixes, responsive exit, reduced-motion policy and an App Exposé class filter |
+| Titlebars | `0.7.4-1.4`, source `7e901cb8f3e9b5c04fac26ffc36a93f209307521`, opt-in client minimize capability and request routing; screen-edge snap zones and preview, frame placement, button-menu events and the minimize flight |
 | Toolkit | `everest-gtk-theme 20261102-4` and original `everest-icons 20261102-4`, pinned recipes/checksums and license files |
 | Desktop | This fork's single Quickshell process, opt-in app switcher and Control Center, default `everest-dark` and paired `everest` themes |
 
@@ -19,13 +19,24 @@ The preserved `0.56.2-4.1` / Hymission `0.11.0` / titlebars `0.2.2` stack remain
 
 ## Behavior and design
 
-Super acts as Command (see [Keyboard](#keyboard)): Super+Tab switches applications, Shift+Super+Tab reverses, release commits, and Super+M minimizes. The switcher groups applications, freezes MRU order during a chord, and restores minimized or cross-workspace windows through existing Dock policy. Control+Super+F toggles fullscreen; Alt+Super+F and titlebar double-click toggle maximize. A zoomed window stays zoomed when another window or dialog opens over it. Compositor traffic lights close, minimize and enter fullscreen. Files owns its GTK headerbar, including its native maximize action, with duplicate compositor controls suppressed; Control+Super+F remains the common fullscreen shortcut. Chromium's separate preview profile selects native controls.
+Super acts as Command (see [Keyboard](#keyboard)): Super+Tab switches applications, Shift+Super+Tab reverses, release commits, and Super+M minimizes. The switcher groups applications, freezes MRU order during a chord, and restores minimized or cross-workspace windows through existing Dock policy. Control+Super+F toggles full screen, which takes the window to a Space of its own (see [Window management](#window-management)); Alt+Super+F and titlebar double-click toggle maximize. A zoomed window stays zoomed when another window or dialog opens over it. Compositor traffic lights close, minimize and enter fullscreen. Files owns its GTK headerbar, including its native maximize action, with duplicate compositor controls suppressed; Control+Super+F remains the common fullscreen shortcut. Chromium's separate preview profile selects native controls.
 
 Spaces float by default. The profile seeds `workspace-layouts/default.lua` with floating only when no default was saved, so a default picked under Appearance > Workspace Layout stays the one the compositor, Dock and minimize helper share. Corners, gaps and Animations Off chosen under Appearance win over the profile's look; with animations off, blur, shadows, acrylic and the overview backdrop blur stay off. Dialogs, transient and fixed-size windows that Hyprland floats itself open at their own size instead of the floating Space's 1100x760 cascade.
 
-Three-finger horizontal gestures track Spaces directly, including reversal and cancellation. Three-finger vertical gestures and F3 control Mission Control. Press `/` inside overview to search below the Spaces strip. The Dock retains pin/reorder, launch, restore, fullscreen and auto-hide behavior. Control Center reuses real audio/display/network/Bluetooth/power services and reports unavailable hardware honestly.
+Three-finger horizontal gestures track Spaces directly, including reversal and cancellation. Three-finger vertical gestures and F3 control Mission Control; Alt+F3 shows App Exposé. Press `/` inside overview to search below the Spaces strip. The Dock retains pin/reorder, launch, restore, fullscreen and auto-hide behavior. Control Center reuses real audio/display/network/Bluetooth/power services and reports unavailable hardware honestly.
 
-`profile-shell.json` defines shared bar/Dock/plugin defaults. [Design](design/README.md) records metrics, toolkit integration and visual acceptance. [Motion](motion/README.md) records timing, spring behavior, interruption limits, reduced motion and presentation measurement. Acrylic diffusion protects content legibility; it is not Apple's proprietary renderer. Minimize parks windows on the native minimized workspace; no Dock-anchored flight or Genie effect is implemented.
+`profile-shell.json` defines shared bar/Dock/plugin defaults. [Design](design/README.md) records metrics, toolkit integration and visual acceptance. [Motion](motion/README.md) records timing, spring behavior, interruption limits, reduced motion and presentation measurement. Acrylic diffusion protects content legibility; it is not Apple's proprietary renderer. Minimize parks windows on the native minimized workspace while a snapshot of the window scales down into its app's Dock icon; there is no Genie warp.
+
+## Window management
+
+`default/hypr/macos-windows.lua` decides where windows go; the titlebars build's `window-management.patch` supplies the compositor half (see [its README](packages/titlebars-0.57/README.md#window-management)). Everything reacts to compositor, socket2 or shell events; nothing polls.
+
+- **Halves, quarters and Fill.** Super+Ctrl+Alt with an arrow tiles the focused floating window to that half, with U, I, J and K to the top-left, top-right, bottom-left and bottom-right quarters, Return to Fill and Backspace back to the size it had before it was first tiled. Frames include the titlebar, keep the profile's gaps as margins, stay clear of the bar and of a Dock that stays out, and animate on the window move curve.
+- **Screen edges.** Dragging a floating window against the left or right edge shows a frosted preview of that half, the top edge of Fill, and the corners (along any edge) of the quarters; releasing tiles it there. The bottom edge belongs to the Dock, so only its corners count. A tiled window dragged by its titlebar takes back its previous size under the pointer first, as on a Mac.
+- **Green traffic light.** Resting the pointer on it for a moment opens a menu (`shell/plugins/window-menu`) with Move & Resize (halves and quarters), Fill & Arrange (Fill, Center), Enter Full Screen and Return to Previous Size. A click on the button itself still enters full screen.
+- **Full screen as a Space.** A window entering full screen, by Control+Super+F, the green button, the menu or the application itself, moves to a new Space just right of its own and the view slides to it. When the next Space is taken, it and those after it up to the first free slot of the monitor's ten move one along. Mission Control and swipes treat the new Space like any other. Leaving full screen brings the window back to its Space and frame, with anything opened over it; the Space closes and the Spaces moved along for it move back. With the monitor's ten slots full the window goes full screen in place. The record lives in window tags, so a config reload keeps it; a per-Space layout set under Appearance follows the slot number, not the moved Space.
+- **App Exposé.** Alt+F3, a variant of F3, shows every window of the focused application on all Spaces, through Hymission's `activeapp` filter (`app-filter.patch`). Other applications' windows stay out of view.
+- **Minimize into the Dock.** `omarchy-hyprland-window-minimize` asks for the flight just before parking the window. The Dock publishes where its icons rest whenever that changes (`EVEREST_WINDOW_MANAGEMENT=1`, set by the profile); without a published icon the window flies to the middle of the Dock's edge. The Genie warp would need a subdivided mesh pass of its own in the plugin, so only Scale is implemented.
 
 ## Keyboard
 
@@ -50,8 +61,12 @@ Three-finger horizontal gestures track Spaces directly, including reversal and c
 | Super+Alt+W | Close the window, for applications without Ctrl+W | same | (none) |
 | Super+Tab / Super+Shift+Tab | Application switcher, release commits | same | Next / previous Space |
 | Super+M | Minimize to the Dock | same | (same) |
-| Super+Ctrl+F / Super+Alt+F | Fullscreen / zoom | same | Tiled fullscreen / full width |
+| Super+Ctrl+F / Super+Alt+F | Full screen as its own Space / zoom | same | Tiled fullscreen / full width |
+| Super+Ctrl+Alt+Left, Right, Up, Down | Tile to the left, right, top or bottom half | same | (none) |
+| Super+Ctrl+Alt+U, I, J, K | Tile to the top-left, top-right, bottom-left or bottom-right quarter | same | (none) |
+| Super+Ctrl+Alt+Return / Super+Ctrl+Alt+Backspace | Fill / return to the size before tiling | same | (none) |
 | F3, three-finger swipe up | Mission Control | same | (none) |
+| Alt+F3 | App Exposé: the focused application's windows | same | (none) |
 
 Terminals read Control+letter as a control character (^S stops output, ^Z suspends the job), so Command chords without a terminal action do nothing there rather than reach the shell. The displaced actions move only while `omarchy_default_bindings` is on. Super+1-0 still switch Spaces and Super+Space keeps the Omarchy menu. Super+H (hide) is not mapped yet. Super+G, K, I, J, minus/equal and the Super+Shift app launchers (which hold Command+Shift+N, S and T) keep their Omarchy meaning.
 

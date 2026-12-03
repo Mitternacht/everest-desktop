@@ -191,6 +191,48 @@ PanelWindow {
     return Qt.point(x, y)
   }
 
+  // The macOS desktop flies a minimized window into its app's icon and keeps
+  // tiled windows clear of a dock that stays out (default/hypr/
+  // macos-windows.lua). It is told where the icons rest, out of their tuck,
+  // whenever that changes: the slots run straight from the dock's inset, so
+  // their places follow from the slot count and sizes without reading items.
+  readonly property bool publishesLayout: Quickshell.env("EVEREST_WINDOW_MANAGEMENT") === "1"
+  readonly property string layoutDispatch: publishesLayout && screen ? layoutLiteral() : ""
+  onLayoutDispatchChanged: if (layoutDispatch) Qt.callLater(window.publishLayout)
+
+  function publishLayout() {
+    if (window.layoutDispatch) Hyprland.dispatch(window.layoutDispatch)
+  }
+
+  function layoutLiteral() {
+    var at = window.origin()
+    var restX = window.position === "left" ? window.gap
+      : window.position === "right" ? window.width - body.width - window.gap
+      : Math.round((window.width - body.width) / 2)
+    var restY = window.position === "top" ? window.gap
+      : window.position === "bottom" ? window.height - body.height - window.gap
+      : Math.round((window.height - body.height) / 2)
+    var x0 = screen.x + at.x + restX + window.surfaceInset + window.iconInset
+    var y0 = screen.y + at.y + restY + window.surfaceInset + window.iconInset
+    var icons = []
+    var model = window.dock ? window.dock.itemModel : null
+    var count = model ? appRepeater.count : 0
+    for (var i = 0; i < count && model && i < model.count; i++) {
+      var item = window.dock.itemFor(model.get(i).key)
+      var along = ((window.showApps ? 1 : 0) + i) * window.slotSize
+      var rect = "{ x = " + Math.round(x0 + (window.vertical ? 0 : along)) + ", y = " + Math.round(y0 + (window.vertical ? along : 0))
+        + ", w = " + window.iconSize + ", h = " + window.iconSize + " }"
+      var windows = item ? item.windows : []
+      for (var j = 0; j < windows.length; j++) {
+        var address = String(windows[j].address || "").toLowerCase()
+        if (address.indexOf("0x") !== 0) address = "0x" + address
+        if (/^0x[0-9a-f]+$/.test(address)) icons.push("[\"" + address + "\"] = " + rect)
+      }
+    }
+    var band = !window.shown || window.autohide ? 0 : window.gap + window.slotSize + window.surfaceInset * 2
+    return "everest_windows.dock(" + JSON.stringify(screen.name) + ", " + JSON.stringify(window.position) + ", " + band + ", { " + icons.join(", ") + " })"
+  }
+
   // An app from the app grid lands where the pointer is, once it is over the
   // dock or close to it on the inward side.
   function moveExternalDrag(screenX, screenY) {
