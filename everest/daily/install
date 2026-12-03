@@ -22,22 +22,22 @@ state=${XDG_STATE_HOME:-$HOME/.local/state}
 layouts=$state/omarchy/workspace-layouts
 backups=$state/everest-daily/backups
 omarchy_config=${XDG_CONFIG_HOME:-$HOME/.config}/omarchy
-plugin_id=everest.app-switcher
-plugin_dir=$omarchy_config/plugins/$plugin_id
+plugin_ids=(everest.app-switcher everest.spotlight)
+plugins_dir=$omarchy_config/plugins
 loader=$hypr/hyprland.lua
 early_line='require("hypr.everest-early")'
 late_line='require("hypr.everest")'
 
-# Add or remove the switcher in shell.json's plugins list, keeping the rest.
+# Add or remove the Everest plugins in shell.json's plugins list, keeping the rest.
 set_plugin() {
-  python3 - "$omarchy_config/shell.json" "$plugin_id" "$1" <<'PY'
+  python3 - "$omarchy_config/shell.json" "$1" "${plugin_ids[@]}" <<'PY'
 import json, sys
 from pathlib import Path
-path, plugin, mode = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+path, mode, ids = Path(sys.argv[1]), sys.argv[2], sys.argv[3:]
 config = json.loads(path.read_text()) if path.exists() else {}
-plugins = [p for p in config.get('plugins', []) if not (isinstance(p, dict) and p.get('id') == plugin)]
+plugins = [p for p in config.get('plugins', []) if not (isinstance(p, dict) and p.get('id') in ids)]
 if mode == 'on':
-    plugins.append({'id': plugin})
+    plugins.extend({'id': plugin} for plugin in ids)
 config['plugins'] = plugins
 path.write_text(json.dumps(config, indent=2, ensure_ascii=False) + '\n')
 PY
@@ -79,7 +79,9 @@ p.write_text(text.rstrip('\n') + '\n')
 PY
   rm -f "$hypr/everest.lua" "$hypr/everest-early.lua" "$hypr/everest-switcher.lua" "$hypr/everest-keys.lua"
   set_plugin off
-  rm -rf "$plugin_dir"
+  for plugin in "${plugin_ids[@]}"; do
+    rm -rf "${plugins_dir:?}/$plugin"
+  done
   # Back to Omarchy's own default (tiling); per-workspace choices stay.
   rm -f "$layouts/default.lua"
   gsettings set org.gnome.desktop.wm.preferences button-layout 'appmenu:close' 2>/dev/null || true
@@ -105,8 +107,10 @@ apply() {
   if [[ -f $omarchy_config/shell.json ]]; then
     cp -a "$omarchy_config/shell.json" "$backups/$stamp/shell.json"
   fi
-  mkdir -p "$plugin_dir"
-  cp -a "$here/shell-plugins/$plugin_id/." "$plugin_dir/"
+  for plugin in "${plugin_ids[@]}"; do
+    mkdir -p "$plugins_dir/$plugin"
+    cp -a "$here/shell-plugins/$plugin/." "$plugins_dir/$plugin/"
+  done
   set_plugin on
 
   python3 - "$loader" "$early_line" "$late_line" <<'PY'

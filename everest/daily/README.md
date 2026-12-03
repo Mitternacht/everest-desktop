@@ -95,7 +95,8 @@ Super chords belong to the app unless the desktop owns them, as on a Mac. App ch
 | Ctrl+1…0 / Ctrl+Shift+1…0 | Go to Space N / move the window to Space N |
 | Super+Ctrl+Left / Right | Previous / next Space (no wrap-around) |
 | F3 / Super+F3 | Mission Control / Show Desktop |
-| Super+Space | Omarchy launcher |
+| Super+Space | Spotlight: apps, open windows, calculator, every Omarchy setting, files, web |
+| Super+Alt+Space | Omarchy menu (also on the bar's logo) |
 
 ### Apps and text
 
@@ -139,6 +140,16 @@ Browser back and forward: two-finger swipe, or the mouse side buttons. Alt+Left 
 ## How the traffic lights work
 
 `everest-early.lua` loads before Omarchy's defaults and wraps the titlebar plugin's `add_button`. Omarchy's floating-workspace code then adds its three square buttons as usual; the wrapper swaps them for the three traffic lights in macOS order. `everest.lua` loads last and sets the titlebar style, look and keys. The chord functions are exposed as `everest_actions` so they can be exercised with `hyprctl eval` (synthetic `wtype` chords do not reach Hyprland binds reliably: its keymap remaps them).
+
+## Spotlight
+
+`everest.spotlight` is a personal shell plugin (in `shell-plugins/`, installed and listed in `shell.json` by `install`). Super+Space opens a search card; results come as you type:
+
+- **Top Hit**, then **Applications** (name, generic name, keywords), **Windows** (open and minimized, by title or app), **Settings & Actions** (every entry of the Omarchy menu, with its place in the menu: "Theme — Appearance"; On/Off pairs like Nightlight appear once as a toggle; Remove and Install entries rank below everyday settings), **Files** (folders and files from the `localsearch` index, after a short pause in typing) and **Web** (DuckDuckGo).
+- A **Calculator** row for arithmetic: `+ - * / % ^`, parentheses, `sqrt sin cos tan ln log abs round`, `pi`, `e`; `,` or `.` as the decimal point. Return copies the result.
+- Up/Down or Tab move, Return opens, Ctrl+Return shows a file in Files (Super+Return stays the terminal), Escape or a click outside closes.
+
+Test it without a keyboard: `omarchy-shell everest.spotlight search "theme"`, `... state`, `... move 1`, `... activate`. The matching and parsing logic is in `SpotlightModel.js`, which `node` can load directly.
 
 ## How the switcher works
 

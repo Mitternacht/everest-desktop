@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "everest.spotlight",
+  "name": "Spotlight",
+  "version": "0.1.0",
+  "author": "Everest Desktop",
+  "license": "MIT",
+  "description": "macOS-style search on Command+Space: apps, open windows, files, a calculator, every Omarchy setting and a web search",
+  "kinds": ["service"],
+  "keepLoaded": true,
+  "entryPoints": { "service": "Service.qml" }
+}

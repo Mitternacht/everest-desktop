@@ -449,6 +449,13 @@ else
   o.rebind("SUPER + SHIFT + TAB", "Switch window backwards", switch_window(false))
 end
 
+-- Command+Space: Spotlight when its shell plugin is installed. The Omarchy
+-- menu moves to Super+Alt+Space (and stays on the bar's logo).
+if exists(home .. "/.config/omarchy/plugins/everest.spotlight/manifest.json") then
+  o.rebind("SUPER + SPACE", "Spotlight", hl.dsp.global("everest.spotlight:toggle"))
+  o.rebind("SUPER + ALT + SPACE", "Omarchy menu", { menu = "root" })
+end
+
 -- Full screen and zoom, as on a Mac.
 o.rebind("SUPER + CTRL + F", "Toggle full screen", hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" }))
 o.rebind("SUPER + ALT + F", "Toggle zoom (maximize)", hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" }))
@@ -705,6 +712,7 @@ for name, namespace in pairs({
   menu = "^omarchy-menu$",
   panels = "^omarchy-keyboard-card-.+$",
   apps = "^omarchy-dock-apps$",
+  spotlight = "^everest-spotlight$",
 }) do
   hl.layer_rule({ name = "everest-" .. name .. "-material", match = { namespace = namespace }, blur = true, ignore_alpha = 0.2 })
 end
