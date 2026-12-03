@@ -259,12 +259,58 @@ def start(args):
                     "shell_log": str(run / "shell.log")}, indent=2))
 
 
+def nested_processes(runtime, compositor):
+  """Processes started inside the nested session, which share its runtime directory."""
+  marker = f"XDG_RUNTIME_DIR={runtime}".encode()
+  found = []
+  for process in Path("/proc").iterdir():
+    if not process.name.isdigit() or int(process.name) == compositor:
+      continue
+    try:
+      if marker in (process / "environ").read_bytes().split(b"\0"):
+        found.append(int(process.name))
+    except OSError:
+      pass
+  return found
+
+
+def wait_gone(pids, attempts=60):
+  for _ in range(attempts):
+    alive = []
+    for pid in pids:
+      try:
+        os.kill(pid, 0)
+        alive.append(pid)
+      except ProcessLookupError:
+        pass
+    if not alive:
+      return []
+    pids = alive
+    time.sleep(0.05)
+  return pids
+
+
 def stop(args):
   run = Path(args.run).resolve()
   path = run / "state.json"
   if not path.is_file():
     return
   state = json.loads(path.read_text())
+  runtime = Path(state["runtime"])
+  # Clients first, the compositor last. A portal helper or app that loses its
+  # compositor first segfaults, and every crash reaches the daily desktop as a
+  # crash notification.
+  clients = nested_processes(runtime, state["pid"])
+  for pid in clients:
+    try:
+      os.kill(pid, signal.SIGTERM)
+    except ProcessLookupError:
+      pass
+  for pid in wait_gone(clients):
+    try:
+      os.kill(pid, signal.SIGKILL)
+    except ProcessLookupError:
+      pass
   try:
     os.killpg(state["pid"], signal.SIGTERM)
   except (ProcessLookupError, PermissionError):
@@ -272,21 +318,13 @@ def stop(args):
       os.kill(state["pid"], signal.SIGTERM)
     except ProcessLookupError:
       pass
-  for _ in range(60):
+  wait_gone([state["pid"]])
+  # Anything the compositor started while it was going down.
+  for pid in nested_processes(runtime, state["pid"]):
     try:
-      os.kill(state["pid"], 0)
+      os.kill(pid, signal.SIGTERM)
     except ProcessLookupError:
-      break
-    time.sleep(0.05)
-  runtime = Path(state["runtime"])
-  # Clients started inside the nested session share its runtime directory.
-  for process in Path("/proc").iterdir():
-    if process.name.isdigit():
-      try:
-        if f"XDG_RUNTIME_DIR={runtime}".encode() in (process / "environ").read_bytes().split(b"\0"):
-          os.kill(int(process.name), signal.SIGTERM)
-      except (OSError, ProcessLookupError):
-        pass
+      pass
   if runtime.name.startswith("evn.") and runtime.parent == Path("/tmp"):
     shutil.rmtree(runtime, ignore_errors=True)
   path.unlink()
@@ -307,7 +345,9 @@ def open_app(args):
   state = load_state(Path(args.run).resolve())
   # A private bus keeps single-instance applications from handing the window
   # to an instance already running on the daily desktop.
-  command = "dbus-run-session -- " + shlex.join(args.command)
+  # GTK_USE_PORTAL=0 and GDK_DEBUG=no-portals keep GTK from activating a
+  # second portal stack on that private bus.
+  command = "env GTK_USE_PORTAL=0 GDK_DEBUG=no-portals dbus-run-session -- " + shlex.join(args.command)
   sys.exit(subprocess.run(["hyprctl", "dispatch", f"hl.dsp.exec_cmd({json.dumps(command)})"], env=nested_env(state)).returncode)
 
 
