@@ -3,7 +3,7 @@
 # private prefix, for the daily user.
 set -euo pipefail
 source "@@SESSION@@/guard"
-if /usr/bin/uwsm check is-active -q; then
+if /usr/bin/uwsm check is-active >/dev/null 2>&1; then
   echo "This account already has a graphical session running. Log out of it before starting Everest." >&2
   exit 1
 fi
