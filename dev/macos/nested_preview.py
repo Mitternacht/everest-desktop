@@ -215,6 +215,10 @@ def start(args):
     "XDG_DATA_DIRS": f"{prefix}/usr/share:/usr/local/share:/usr/share",
     "OMARCHY_PATH": str(FORK),
     "OMARCHY_MACOS_PREFIX": str(prefix),
+    # An Everest session points this at its own live layout, which the preview
+    # would otherwise read and its commands write.
+    "OMARCHY_SHELL_CONFIG": str(home / ".config/omarchy/shell.json"),
+    "OMARCHY_STARTUP_BACKGROUND": "",
     "EVEREST_NESTED_STUBS": str(stubs),
     "PATH": f"{stubs}:{prefix}/session/bin:{FORK}/bin:/usr/local/bin:/usr/bin",
     "GSETTINGS_BACKEND": "keyfile",
