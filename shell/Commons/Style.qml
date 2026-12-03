@@ -375,8 +375,11 @@ QtObject {
   // for Style.duration(ms), which is then 0, so nothing is drawn in between.
   property bool reduceMotion: false
 
+  // Below 1 while Low Power Mode shortens animations, as it does Hyprland's.
+  property real motionScale: 1
+
   function duration(ms) {
-    return reduceMotion ? 0 : ms
+    return reduceMotion ? 0 : Math.round(ms * motionScale)
   }
 
   // A strong ease-out, for anything appearing or moving in answer to the
@@ -387,6 +390,8 @@ QtObject {
   property bool fontResolvePending: false
 
   function refresh() {
+    // Reread on every config reload: the toggle comes and goes with one.
+    lowPowerToggle.reload()
     if (hyprctlProc.running) {
       refreshPending = true
       return
@@ -578,6 +583,13 @@ QtObject {
     interval: 200
     repeat: false
     onTriggered: root.refresh()
+  }
+
+  property FileView lowPowerToggle: FileView {
+    path: Quickshell.env("HOME") + "/.local/state/omarchy/toggles/hypr/low-power.lua"
+    printErrors: false
+    onLoaded: root.motionScale = 0.6
+    onLoadFailed: root.motionScale = 1
   }
 
   // `omarchy toggle window-gaps` creates/removes this flag file. Hyprland

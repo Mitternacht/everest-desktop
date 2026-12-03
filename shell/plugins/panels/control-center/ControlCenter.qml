@@ -154,6 +154,30 @@ Panel {
     onExited: root.refreshProfiles()
   }
 
+  property bool lowPower: false
+
+  function toggleLowPower() {
+    if (lowPowerWrite.running) return
+    lowPowerWrite.command = ["omarchy-toggle-low-power", lowPower ? "off" : "on"]
+    lowPowerWrite.running = true
+  }
+
+  Process {
+    id: lowPowerRead
+    command: ["omarchy-toggle-low-power", "status"]
+    stdout: StdioCollector {
+      onStreamFinished: root.lowPower = text.trim() === "on"
+    }
+  }
+
+  Process {
+    id: lowPowerWrite
+    onExited: {
+      lowPowerRead.running = true
+      root.refreshProfiles()
+    }
+  }
+
   Connections {
     target: UPower
     function onOnBatteryChanged() { if (root.opened) root.refreshProfiles() }
@@ -173,7 +197,7 @@ Panel {
     } else if (dx !== 0 && cursorIndex === 7 && profiles.length > 0) {
       profileIndex = Math.max(0, Math.min(profiles.length - 1, profileIndex + dx))
     } else {
-      cursorIndex = Math.max(0, Math.min(8, cursorIndex + (dy !== 0 ? dy : dx)))
+      cursorIndex = Math.max(0, Math.min(9, cursorIndex + (dy !== 0 ? dy : dx)))
     }
   }
 
@@ -190,7 +214,8 @@ Panel {
     else if (cursorIndex === 4 && notificationService) notificationService.setDoNotDisturb(!notificationService.doNotDisturb)
     else if (cursorIndex === 5 && outputAvailable) audioPanel.toggleOutputMute()
     else if (cursorIndex === 7 && profiles.length > 0) setProfile(profiles[profileIndex])
-    else if (cursorIndex === 8) showNotifications()
+    else if (cursorIndex === 8) toggleLowPower()
+    else if (cursorIndex === 9) showNotifications()
   }
 
   function showDetails(id) {
@@ -212,6 +237,7 @@ Panel {
     if (monitorPanel) monitorPanel.refresh()
     if (nightlightService) nightlightService.refresh()
     refreshProfiles()
+    if (!lowPowerWrite.running) lowPowerRead.running = true
   }
 
   implicitWidth: button.implicitWidth
@@ -478,14 +504,26 @@ Panel {
           }
         }
 
+        ControlTile {
+          width: parent.width
+          title: Commons.I18n.t("controlCenter.lowPower")
+          subtitle: Commons.I18n.t(root.lowPower ? "common.on" : "common.off")
+          tooltipText: Commons.I18n.t("controlCenter.lowPowerHint")
+          icon: "󰌪"
+          checked: root.lowPower
+          hasCursor: root.cursorActive && root.cursorIndex === 8
+          onPointed: root.pointAt(8)
+          onTriggered: root.toggleLowPower()
+        }
+
         Button {
           width: parent.width
           text: Commons.I18n.t("controlCenter.notificationHistory")
           iconText: "󰂚"
           radius: Style.space(18)
           enabled: !!root.notificationService
-          hasCursor: root.cursorActive && root.cursorIndex === 8
-          onHovered: function(hovered) { if (hovered) root.pointAt(8) }
+          hasCursor: root.cursorActive && root.cursorIndex === 9
+          onHovered: function(hovered) { if (hovered) root.pointAt(9) }
           onClicked: root.showNotifications()
         }
       }

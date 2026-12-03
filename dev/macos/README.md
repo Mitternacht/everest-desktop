@@ -25,6 +25,8 @@ Spaces float by default. The profile seeds `workspace-layouts/default.lua` with 
 
 Three-finger horizontal gestures track Spaces directly, including reversal and cancellation. Three-finger vertical gestures and F3 control Mission Control; Alt+F3 shows App Exposé. Press `/` inside overview to search below the Spaces strip. The Dock retains pin/reorder, launch, restore, fullscreen and auto-hide behavior. Control Center reuses real audio/display/network/Bluetooth/power services and reports unavailable hardware honestly.
 
+[Hot corners](../../shell/plugins/hot-corners/README.md) are off by default and chosen under Setup > Hot Corners. Control Center's Low Power Mode tile switches to power saver, 60 Hz on a faster built-in panel, no blur or shadows, and shorter animations, and puts the previous settings back when turned off.
+
 `profile-shell.json` defines shared bar/Dock/plugin defaults. [Design](design/README.md) records metrics, toolkit integration and visual acceptance. [Motion](motion/README.md) records timing, spring behavior, interruption limits, reduced motion and presentation measurement. Acrylic diffusion protects content legibility; it is not Apple's proprietary renderer. Minimize parks windows on the native minimized workspace while a snapshot of the window scales down into its app's Dock icon; there is no Genie warp.
 
 ## Window management

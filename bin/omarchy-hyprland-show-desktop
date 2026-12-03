@@ -1,0 +1,62 @@
+#!/bin/bash
+
+# omarchy:summary=Put a workspace's windows away to show the desktop, and bring them back
+# omarchy:args=[monitor-name]
+
+# While a workspace has windows, they are minimized, as to the dock, and marked.
+# With none left, the marked ones return, the one last used on top.
+
+monitor=${1:-}
+
+workspace=$(hyprctl monitors -j | jq -r --arg name "$monitor" \
+  'first(.[] | select(if $name == "" then .focused else .name == $name end) | .activeWorkspace.id) // empty')
+[[ $workspace =~ ^[0-9]+$ ]] || exit 1
+
+clients=$(hyprctl clients -j) || exit 1
+from="omarchy-minimized-from-$workspace"
+mark="omarchy-show-desktop"
+commands=()
+
+dispatch() {
+  commands+=("dispatch $1")
+}
+
+mapfile -t visible < <(jq -r --argjson workspace "$workspace" \
+  '.[] | select(.workspace.id == $workspace and .mapped and (.pinned | not)) | .address' <<<"$clients")
+
+if (( ${#visible[@]} > 0 )); then
+  for address in "${visible[@]}"; do
+    window="window = \"address:$address\""
+    while read -r tag; do
+      [[ $tag =~ ^omarchy-minimized-from-[0-9]+$ ]] || continue
+      dispatch "hl.dsp.window.tag({ tag = \"-$tag\", $window })"
+    done < <(jq -r --arg address "$address" '.[] | select(.address == $address) | (.tags // [])[]' <<<"$clients")
+    dispatch "hl.dsp.window.tag({ tag = \"+$from\", $window })"
+    dispatch "hl.dsp.window.tag({ tag = \"+$mark\", $window })"
+    dispatch "hl.dsp.window.move({ workspace = \"special:minimized\", follow = false, $window })"
+  done
+else
+  # Oldest first, so the window last used ends up on top and focused.
+  mapfile -t hidden < <(jq -r --arg from "$from" --arg mark "$mark" '
+    [.[] | select(.workspace.name == "special:minimized")
+      | select((.tags // []) | index($from) and index($mark))]
+    | sort_by(-.focusHistoryID) | .[].address' <<<"$clients")
+  (( ${#hidden[@]} > 0 )) || exit 0
+
+  for address in "${hidden[@]}"; do
+    window="window = \"address:$address\""
+    dispatch "hl.dsp.window.move({ workspace = \"$workspace\", follow = false, $window })"
+    dispatch "hl.dsp.window.tag({ tag = \"-$from\", $window })"
+    dispatch "hl.dsp.window.tag({ tag = \"-$mark\", $window })"
+  done
+  dispatch "hl.dsp.focus({ window = \"address:${hidden[-1]}\" })"
+  dispatch "hl.dsp.window.alter_zorder({ mode = \"top\", window = \"address:${hidden[-1]}\" })"
+fi
+
+# Focus would otherwise stay with a window that just left.
+if (( ${#visible[@]} > 0 )); then
+  dispatch "hl.dsp.focus({ workspace = \"$workspace\" })"
+fi
+
+batch=$(printf '%s;' "${commands[@]}")
+hyprctl --batch "$batch" >/dev/null

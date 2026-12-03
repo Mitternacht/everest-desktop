@@ -482,6 +482,55 @@ omarchy_dock visibility off >/dev/null
 omarchy_dock visibility first-app >/dev/null
 pass "turning the dock off brings minimized windows back"
 
+# Minimizing by hand takes a window out of what Show Desktop brings back.
+cat >"$mock_bin/hyprctl" <<STUB
+#!/bin/bash
+case "\$1" in
+  clients) printf '[{"address":"0xabc","workspace":{"id":3},"tags":["omarchy-show-desktop","omarchy-minimized-from-3"]}]\n' ;;
+  dispatch) printf '%s\n' "\$2" >>"$TMPDIR/hyprctl.log" ;;
+esac
+STUB
+: >"$TMPDIR/hyprctl.log"
+minimize 0xabc
+grep -qxF 'hl.dsp.window.tag({ tag = "-omarchy-show-desktop", window = "address:0xabc" })' "$TMPDIR/hyprctl.log" ||
+  fail "minimize drops the Show Desktop mark" "$(cat "$TMPDIR/hyprctl.log")"
+pass "minimizing by hand drops the Show Desktop mark"
+
+# Show Desktop puts a workspace's windows away and brings its own back.
+cat >"$mock_bin/hyprctl" <<'STUB'
+#!/bin/bash
+case "$1" in
+monitors) echo '[{"name":"eDP-1","focused":true,"activeWorkspace":{"id":2}}]' ;;
+clients) cat "$CLIENTS" ;;
+--batch) printf '%s\n' "$2" | tr ';' '\n' >"$BATCH" ;;
+esac
+STUB
+chmod +x "$mock_bin/hyprctl"
+export CLIENTS="$TMPDIR/clients" BATCH="$TMPDIR/batch"
+show_desktop() { PATH="$mock_bin:$ROOT/bin:$PATH" omarchy-hyprland-show-desktop; }
+
+# One window shows; another was minimized by hand and must stay put either way.
+cat >"$CLIENTS" <<'JSON'
+[{"address":"0xa","mapped":true,"pinned":false,"focusHistoryID":0,"workspace":{"id":2,"name":"2"},"tags":[]},
+ {"address":"0xf","mapped":true,"pinned":false,"focusHistoryID":1,"workspace":{"id":-98,"name":"special:minimized"},"tags":["omarchy-minimized-from-2"]}]
+JSON
+show_desktop
+grep -q 'special:minimized.*address:0xa' "$BATCH" || fail "show desktop puts the visible window away" "$(<"$BATCH")"
+if grep -q 'address:0xf' "$BATCH"; then
+  fail "show desktop leaves a minimized window alone" "$(<"$BATCH")"
+fi
+pass "show desktop puts away the workspace's windows"
+
+cat >"$CLIENTS" <<'JSON'
+[{"address":"0xa","mapped":true,"pinned":false,"focusHistoryID":0,"workspace":{"id":-98,"name":"special:minimized"},"tags":["omarchy-minimized-from-2","omarchy-show-desktop"]},
+ {"address":"0xb","mapped":true,"pinned":false,"focusHistoryID":2,"workspace":{"id":-98,"name":"special:minimized"},"tags":["omarchy-minimized-from-2","omarchy-show-desktop"]},
+ {"address":"0xf","mapped":true,"pinned":false,"focusHistoryID":1,"workspace":{"id":-98,"name":"special:minimized"},"tags":["omarchy-minimized-from-2"]}]
+JSON
+show_desktop
+moved=$(grep 'workspace = "2", follow' "$BATCH" | grep -o 'address:0x[a-f]' | tr '\n' ' ')
+[[ $moved == "address:0xb address:0xa " ]] || fail "show desktop brings back only its own windows, last used on top" "$(<"$BATCH")"
+pass "show desktop restores what it put away"
+
 require_quickshell "app grid context menu test"
 qml_fixture_scratch
 trap 'qml_fixture_cleanup; rm -rf "$TMPDIR"' EXIT
