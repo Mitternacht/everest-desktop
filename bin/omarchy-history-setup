@@ -1,0 +1,141 @@
+#!/bin/bash
+
+# omarchy:summary=Set up hourly and daily snapshots of the home folder
+# omarchy:args=[--yes]
+# omarchy:hidden=true
+# omarchy:requires-sudo=true
+
+set -euo pipefail
+
+# Everything privileged goes through sudo here, in a terminal. Reading the
+# history afterwards needs no privileges: Snapper grants this user read access
+# to /home/.snapshots.
+#
+# OMARCHY_HISTORY_HOME_MOUNT points at another mount, for tests.
+
+mount=${OMARCHY_HISTORY_HOME_MOUNT:-/home}
+settings=(
+  TIMELINE_CREATE=yes
+  TIMELINE_CLEANUP=yes
+  TIMELINE_LIMIT_HOURLY=24
+  TIMELINE_LIMIT_DAILY=7
+  TIMELINE_LIMIT_WEEKLY=4
+  TIMELINE_LIMIT_MONTHLY=0
+  TIMELINE_LIMIT_QUARTERLY=0
+  TIMELINE_LIMIT_YEARLY=0
+  # Omarchy also snapshots every Snapper config before an update.
+  NUMBER_CLEANUP=yes
+  NUMBER_LIMIT=5
+  NUMBER_LIMIT_IMPORTANT=5
+  SYNC_ACL=yes
+)
+
+assume_yes=0
+case "${1:-}" in
+"") ;;
+--yes | -y) assume_yes=1 ;;
+*)
+  echo "Usage: omarchy-history-setup [--yes]" >&2
+  exit 1
+  ;;
+esac
+
+# Snapper snapshots Btrfs subvolumes, and a subvolume's root is always inode 256.
+filesystem=$(stat -f -c %T "$mount" 2>/dev/null || echo missing)
+if [[ $filesystem != "btrfs" ]]; then
+  echo "Home folder history needs $mount to be a Btrfs subvolume, but its filesystem is $filesystem." >&2
+  echo "Nothing was changed." >&2
+  exit 1
+fi
+if [[ $(stat -c %i "$mount") != "256" ]]; then
+  echo "Home folder history needs $mount to be its own Btrfs subvolume, but it is an ordinary folder" >&2
+  echo "inside another one, so a snapshot cannot cover it on its own. Nothing was changed." >&2
+  exit 1
+fi
+
+if [[ ! -t 0 || ! -t 1 ]]; then
+  echo "Run omarchy-history-setup in a terminal: it uses sudo and asks before changing anything." >&2
+  exit 1
+fi
+if (( EUID == 0 )); then
+  echo "Run omarchy-history-setup as yourself, without sudo: it asks for your password when it needs it," >&2
+  echo "and gives your account, not root, access to the history." >&2
+  exit 1
+fi
+user=$(id -un)
+
+cat <<EXPLAIN
+This sets up Time Machine-style history of $mount. With sudo, it will:
+
+  - create a Snapper config for $mount (adding the $mount/.snapshots subvolume),
+    unless one exists already
+  - take a snapshot every hour, keeping 24 hourly, 7 daily and 4 weekly ones
+    (and the 5 most recent taken before updates)
+  - let $user read the snapshots in $mount/.snapshots
+  - enable snapper-timeline.timer and snapper-cleanup.timer
+  - take a first snapshot now
+
+Without sudo, it adds "Browse History…" to Files for $user.
+
+Snapshots cover every home folder under $mount. Space taken by files you change
+or delete is only freed once the snapshots holding them expire, up to four
+weeks later. They live on the same disk, so they are not a backup.
+
+EXPLAIN
+if (( ! assume_yes )); then
+  gum confirm "Set up home folder history?" || exit 1
+fi
+
+sudo -v
+
+# The config that already covers the mount, whatever it is called.
+configs=$(sudo snapper --csvout list-configs)
+config=$(awk -F, -v mount="$mount" 'NR > 1 && $2 == mount { print $1; exit }' <<<"$configs")
+created=0
+
+if [[ -z $config ]]; then
+  if awk -F, 'NR > 1 && $1 == "home" { found = 1 } END { exit !found }' <<<"$configs"; then
+    echo "A Snapper config called \"home\" already covers another folder. Nothing was changed." >&2
+    exit 1
+  fi
+  if sudo test -e "$mount/.snapshots"; then
+    echo "$mount/.snapshots already exists but no Snapper config uses it. Move it away, then run this again." >&2
+    exit 1
+  fi
+  config=home
+  echo "Creating the Snapper config for $mount"
+  sudo snapper -c "$config" create-config "$mount"
+  created=1
+else
+  echo "Snapper already has a config for $mount: $config"
+fi
+
+# Keep whoever was allowed before.
+allowed=$(sudo snapper --machine-readable csv -c "$config" get-config | awk -F, '$1 == "ALLOW_USERS" { sub(/^[^,]*,/, ""); gsub(/"/, ""); print }')
+if [[ " $allowed " != *" $user "* ]]; then
+  allowed="${allowed:+$allowed }$user"
+fi
+
+echo "Setting the snapshot schedule"
+sudo snapper -c "$config" set-config "${settings[@]}" "ALLOW_USERS=$allowed"
+sudo systemctl enable --now snapper-timeline.timer snapper-cleanup.timer
+
+# A new config has nothing to browse until the first hour passes.
+if (( created )) || ! sudo snapper --csvout -c "$config" list --columns number | awk 'NR > 1 && $1 > 0 { found = 1 } END { exit !found }'; then
+  sudo snapper -c "$config" create -c timeline -d "history set up"
+fi
+
+# Right-click "Browse History…" for Files (Folio) and Nautilus. Both only show
+# it once omarchy-history is on the PATH.
+data=${XDG_DATA_HOME:-$HOME/.local/share}
+if [[ -d $OMARCHY_PATH/default/folio/plugins/everest-history ]]; then
+  install -d -m 755 "$data/folio/plugins/everest-history"
+  install -m 644 "$OMARCHY_PATH/default/folio/plugins/everest-history/manifest.json" "$data/folio/plugins/everest-history/"
+  install -m 755 "$OMARCHY_PATH/default/folio/plugins/everest-history/browse" "$data/folio/plugins/everest-history/"
+fi
+install -d -m 755 "$data/nautilus-python/extensions"
+install -m 644 "$OMARCHY_PATH/default/nautilus-python/extensions/file-history.py" "$data/nautilus-python/extensions/"
+
+echo
+echo "Home folder history is on. Browse it with: omarchy history open"
+echo "Restart Files (nautilus -q, or F5 in Folio) to see \"Browse History…\"."

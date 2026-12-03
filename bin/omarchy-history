@@ -1,0 +1,560 @@
+#!/usr/bin/python3
+# omarchy:summary=Browse home folder snapshots and restore earlier versions of files
+# omarchy:subcommand=status [--json] — Show whether home folder history is set up
+# omarchy:subcommand=snapshots [path] [--json] — List home snapshots, marking where a path changed
+# omarchy:subcommand=versions <path> [--json] — List the versions of one file or folder
+# omarchy:subcommand=ls <folder> --snapshot <number> [--json] — List a folder as it was in a snapshot
+# omarchy:subcommand=preview <path> --snapshot <number> [--json] — Show what a path held in a snapshot
+# omarchy:subcommand=restore <path> --snapshot <number> [--json] — Copy a version back beside the original
+# omarchy:subcommand=open [path] — Browse a path's history in the shell
+# omarchy:examples=omarchy history versions ~/notes.txt | omarchy history restore ~/notes.txt --snapshot 12
+"""Time Machine-style history of the home folder, read from Snapper snapshots.
+
+`omarchy-history-setup` gives /home an hourly and daily Snapper timeline whose
+snapshots the user may read, so everything here runs without privileges. The
+snapshot tree is /home/.snapshots/<number>/{info.xml,snapshot/}.
+
+Nothing here ever writes over a live file: a restore is a new copy beside the
+original, named "name (restored DATE)".
+
+OMARCHY_HISTORY_HOME_MOUNT points all of it at another tree, for tests.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import hashlib
+import json
+import os
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import xml.etree.ElementTree as ElementTree
+
+PREVIEW_BYTES = 16 * 1024
+IMAGE_BYTES = 40 * 1024 * 1024
+IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg")
+COMPOUND_SUFFIXES = (".tar.gz", ".tar.bz2", ".tar.xz", ".tar.zst")
+NAME_BYTES = 255
+
+EXIT_CODES = {"not-configured": 3, "no-permission": 4}
+
+
+class HistoryError(Exception):
+  def __init__(self, code: str, message: str):
+    super().__init__(message)
+    self.code = code
+
+
+# ---------------------------------------------------------------------------
+# Snapshots and paths
+
+def home_mount() -> str:
+  return os.path.realpath(os.environ.get("OMARCHY_HISTORY_HOME_MOUNT") or "/home")
+
+
+def snapshot_time(directory: str) -> tuple[float, dict]:
+  """When a snapshot was taken and what Snapper says about it."""
+  details = {"type": "", "cleanup": "", "description": ""}
+  try:
+    root = ElementTree.parse(os.path.join(directory, "info.xml")).getroot()
+    for key in details:
+      details[key] = (root.findtext(key) or "").strip()
+    # Snapper writes UTC.
+    taken = dt.datetime.strptime((root.findtext("date") or "").strip(), "%Y-%m-%d %H:%M:%S")
+    return taken.replace(tzinfo=dt.timezone.utc).timestamp(), details
+  except (OSError, ElementTree.ParseError, ValueError):
+    return os.stat(directory).st_mtime, details
+
+
+def list_snapshots() -> list[dict]:
+  """Every readable snapshot, newest first."""
+  store = os.path.join(home_mount(), ".snapshots")
+  try:
+    names = os.listdir(store)
+  except FileNotFoundError:
+    raise HistoryError("not-configured", "Home folder history is not set up. Run omarchy-history-setup in a terminal.")
+  except PermissionError:
+    raise HistoryError("no-permission", f"You may not read {store}. Run omarchy-history-setup in a terminal to allow it.")
+
+  snapshots = []
+  for name in names:
+    if not name.isdigit() or int(name) == 0:
+      continue
+    directory = os.path.join(store, name)
+    tree = os.path.join(directory, "snapshot")
+    if not os.path.isdir(tree):
+      continue
+    taken, details = snapshot_time(directory)
+    snapshots.append({"number": int(name), "time": int(taken), "date": local_date(taken), "tree": tree, **details})
+  snapshots.sort(key=lambda snapshot: (snapshot["time"], snapshot["number"]), reverse=True)
+  return snapshots
+
+
+def find_snapshot(number: int) -> dict:
+  for snapshot in list_snapshots():
+    if snapshot["number"] == number:
+      return snapshot
+  raise HistoryError("no-snapshot", f"There is no snapshot {number}.")
+
+
+def local_date(timestamp: float) -> str:
+  return dt.datetime.fromtimestamp(timestamp).strftime("%Y-%m-%d %H:%M")
+
+
+def live_path(path: str) -> str:
+  """The live location of a path, which must lie inside the home mount.
+
+  Symlinked parents are resolved, the last component is not: the history of a
+  symlink is the link's own.
+  """
+  mount = home_mount()
+  absolute = os.path.abspath(os.path.expanduser(path))
+  if absolute != mount:
+    parent, name = os.path.split(absolute)
+    absolute = os.path.join(os.path.realpath(parent), name)
+  if os.path.commonpath([mount, absolute]) != mount:
+    raise HistoryError("outside-home", f"{printable(path)} is outside {mount}, which is all that history covers.")
+  store = os.path.join(mount, ".snapshots")
+  if os.path.commonpath([store, absolute]) == store:
+    raise HistoryError("outside-home", "That is the snapshot store itself.")
+  return absolute
+
+
+def snapshot_path(snapshot: dict, live: str) -> str | None:
+  """Where a live path sits inside a snapshot, or None when it was not there.
+
+  A symlink on the way is not followed: its absolute target would lead out of
+  the snapshot and into today's files.
+  """
+  relative = os.path.relpath(live, home_mount())
+  current = snapshot["tree"]
+  if relative == ".":
+    return current
+  parts = relative.split(os.sep)
+  for index, part in enumerate(parts):
+    current = os.path.join(current, part)
+    try:
+      mode = os.lstat(current).st_mode
+    except OSError:
+      return None
+    if index < len(parts) - 1 and not stat.S_ISDIR(mode):
+      return None
+  return current
+
+
+# ---------------------------------------------------------------------------
+# Describing what is on disk
+
+def kind_of(mode: int) -> str:
+  if stat.S_ISDIR(mode):
+    return "folder"
+  if stat.S_ISREG(mode):
+    return "file"
+  if stat.S_ISLNK(mode):
+    return "symlink"
+  return "other"
+
+
+def fingerprint(path: str, info: os.stat_result) -> str:
+  """What makes two copies of a path the same version.
+
+  Files go by size and modification time. A folder goes by what it directly
+  holds, so a change deeper down shows once it reaches a folder's own entry.
+  """
+  kind = kind_of(info.st_mode)
+  if kind == "symlink":
+    return f"symlink:{os.readlink(path)}"
+  if kind != "folder":
+    return f"{kind}:{info.st_size}:{info.st_mtime_ns}"
+  digest = hashlib.sha256()
+  try:
+    with os.scandir(path) as children:
+      entries = sorted(children, key=lambda entry: entry.name)
+    for entry in entries:
+      if entry.name == ".snapshots":
+        continue
+      try:
+        child = entry.stat(follow_symlinks=False)
+      except OSError:
+        continue
+      child_kind = kind_of(child.st_mode)
+      # A subfolder's size is filesystem bookkeeping, not content.
+      size = 0 if child_kind == "folder" else child.st_size
+      digest.update(f"{entry.name}\0{child_kind}\0{size}\0{child.st_mtime_ns}\0".encode("utf-8", "surrogateescape"))
+  except OSError:
+    return f"unreadable:{info.st_mtime_ns}"
+  return f"folder:{digest.hexdigest()}"
+
+
+def describe(path: str | None) -> dict | None:
+  if path is None:
+    return None
+  try:
+    info = os.lstat(path)
+  except OSError:
+    return None
+  return {
+    "kind": kind_of(info.st_mode),
+    "size": info.st_size,
+    "modified": int(info.st_mtime),
+    "fingerprint": fingerprint(path, info),
+  }
+
+
+def public(snapshot: dict) -> dict:
+  return {key: value for key, value in snapshot.items() if key != "tree"}
+
+
+def timeline(path: str | None) -> list[dict]:
+  """Snapshots newest first, each marked with how a path stood in it."""
+  snapshots = list_snapshots()
+  if path is None:
+    return [public(snapshot) for snapshot in snapshots]
+  live = live_path(path)
+  rows = []
+  previous = None
+  for snapshot in reversed(snapshots):
+    found = describe(snapshot_path(snapshot, live))
+    print_of = found["fingerprint"] if found else None
+    rows.append({**public(snapshot), "exists": found is not None, "changed": print_of != previous and (bool(rows) or found is not None)})
+    previous = print_of
+  rows.reverse()
+  return rows
+
+
+def is_folder(live: str) -> bool:
+  """Whether a path is a folder today or, once gone, was one when last seen."""
+  if os.path.lexists(live):
+    return os.path.isdir(live) and not os.path.islink(live)
+  for snapshot in list_snapshots():
+    found = describe(snapshot_path(snapshot, live))
+    if found:
+      return found["kind"] == "folder"
+  return False
+
+
+def versions(path: str) -> list[dict]:
+  """The distinct versions of a path, newest first.
+
+  Consecutive snapshots holding the same thing are one version, reported under
+  the newest of them. A stretch where the path was missing ends a version, so
+  a file deleted and brought back counts twice.
+  """
+  live = live_path(path)
+  now = describe(live)
+  found_versions: list[dict] = []
+  open_version = None
+  for snapshot in reversed(list_snapshots()):
+    found = describe(snapshot_path(snapshot, live))
+    if found is None:
+      open_version = None
+      continue
+    if open_version and open_version["fingerprint"] == found["fingerprint"]:
+      open_version.update(snapshot=snapshot["number"], time=snapshot["time"], date=snapshot["date"])
+      open_version["snapshots"].insert(0, snapshot["number"])
+      continue
+    open_version = {
+      "snapshot": snapshot["number"], "time": snapshot["time"], "date": snapshot["date"],
+      "since": snapshot["date"], "sinceTime": snapshot["time"], "snapshots": [snapshot["number"]],
+      "kind": found["kind"], "size": found["size"], "modified": found["modified"],
+      "fingerprint": found["fingerprint"], "current": bool(now) and now["fingerprint"] == found["fingerprint"],
+    }
+    found_versions.append(open_version)
+  found_versions.reverse()
+  for version in found_versions:
+    del version["fingerprint"]
+  return found_versions
+
+
+def list_folder(path: str, number: int) -> list[dict]:
+  live = live_path(path)
+  source = snapshot_path(find_snapshot(number), live)
+  if source is None or not os.path.isdir(source) or os.path.islink(source):
+    raise HistoryError("not-found", f"{printable(live)} was not a folder in snapshot {number}.")
+  entries = []
+  try:
+    names = os.listdir(source)
+  except PermissionError:
+    raise HistoryError("no-permission", f"You may not read {printable(live)} in snapshot {number}.")
+  for name in names:
+    if name == ".snapshots" and live == home_mount():
+      continue
+    then = describe(os.path.join(source, name))
+    if then is None:
+      continue
+    now = describe(os.path.join(live, name))
+    state = "deleted" if now is None else "same" if now["fingerprint"] == then["fingerprint"] else "changed"
+    del then["fingerprint"]
+    entries.append({"name": name, "path": os.path.join(live, name), "hidden": name.startswith("."), "state": state, **then})
+  entries.sort(key=lambda entry: (entry["kind"] != "folder", entry["name"].casefold(), entry["name"]))
+  return entries
+
+
+def preview(path: str, number: int) -> dict:
+  live = live_path(path)
+  source = snapshot_path(find_snapshot(number), live)
+  found = describe(source)
+  if source is None or found is None:
+    raise HistoryError("not-found", f"{printable(live)} was not in snapshot {number}.")
+  del found["fingerprint"]
+  result = {**found, "source": source, "preview": "binary", "text": "", "truncated": False}
+  try:
+    if found["kind"] == "symlink":
+      result.update(preview="link", text=os.readlink(source))
+    elif found["kind"] == "folder":
+      result.update(preview="folder", count=len(os.listdir(source)))
+    elif found["kind"] == "file":
+      if source.lower().endswith(IMAGE_SUFFIXES) and found["size"] <= IMAGE_BYTES:
+        result["preview"] = "image"
+      else:
+        with open(source, "rb") as handle:
+          data = handle.read(PREVIEW_BYTES + 1)
+        truncated = len(data) > PREVIEW_BYTES
+        data = data[:PREVIEW_BYTES]
+        if b"\0" not in data:
+          try:
+            # A cut through a multi-byte character is not a binary file.
+            text = data.decode("utf-8", "ignore" if truncated else "strict")
+            result.update(preview="text", text=text, truncated=truncated)
+          except UnicodeDecodeError:
+            pass
+  except PermissionError:
+    raise HistoryError("no-permission", f"You may not read {printable(live)} in snapshot {number}.")
+  return result
+
+
+# ---------------------------------------------------------------------------
+# Restoring
+
+def split_name(name: str, folder: bool) -> tuple[str, str]:
+  if folder:
+    return name, ""
+  for suffix in COMPOUND_SUFFIXES:
+    if name.lower().endswith(suffix) and len(name) > len(suffix):
+      return name[:-len(suffix)], name[-len(suffix):]
+  return os.path.splitext(name)
+
+
+def restored_name(name: str, folder: bool, taken: float, attempt: int = 1) -> str:
+  """"report (restored 2026-12-03 14.00).txt", numbered from the second try."""
+  stem, suffix = split_name(name, folder)
+  date = dt.datetime.fromtimestamp(taken).strftime("%Y-%m-%d %H.%M")
+  tag = f" (restored {date}{f' {attempt}' if attempt > 1 else ''})"
+  room = NAME_BYTES - len((tag + suffix).encode("utf-8", "surrogateescape"))
+  while stem and len(stem.encode("utf-8", "surrogateescape")) > room:
+    stem = stem[:-1]
+  return stem + tag + suffix
+
+
+def copy_tree(source: str, destination: str) -> None:
+  result = subprocess.run(["cp", "-a", "--reflink=auto", "--", source, destination], capture_output=True, text=True, check=False)
+  if result.returncode != 0:
+    raise HistoryError("copy-failed", "Could not copy: " + (result.stderr.strip().splitlines() or ["unknown error"])[0])
+
+
+def discard(path: str) -> None:
+  """Remove a partial copy this run made, read-only folders in it included."""
+  if os.path.isdir(path) and not os.path.islink(path):
+    for current, _, _ in os.walk(path):
+      try:
+        os.chmod(current, os.stat(current).st_mode | stat.S_IWUSR)
+      except OSError:
+        pass
+    shutil.rmtree(path, ignore_errors=True)
+  elif os.path.lexists(path):
+    os.unlink(path)
+
+
+def place(source: str, folder: str, name: str, kind: str, taken: float) -> str:
+  """Copy source into folder under the first free "restored" name.
+
+  Every name is claimed by an operation that fails when it already exists
+  (mkdir, symlink, link), so nothing is ever replaced.
+  """
+  staging = None
+  try:
+    if kind == "file":
+      staging = tempfile.mkdtemp(prefix=".restoring-", dir=folder)
+      staged = os.path.join(staging, "file")
+      copy_tree(source, staged)
+    for attempt in range(1, 1000):
+      destination = os.path.join(folder, restored_name(name, kind == "folder", taken, attempt))
+      try:
+        if kind == "file":
+          os.link(staged, destination)
+        elif kind == "symlink":
+          os.symlink(os.readlink(source), destination)
+        else:
+          os.mkdir(destination, 0o700)
+      except FileExistsError:
+        continue
+      if kind == "folder":
+        try:
+          copy_tree(os.path.join(source, "."), destination)
+        except BaseException:
+          discard(destination)
+          raise
+      return destination
+    raise HistoryError("copy-failed", "Too many restored copies of this already exist.")
+  finally:
+    if staging:
+      discard(staging)
+
+
+def restore(path: str, number: int) -> dict:
+  live = live_path(path)
+  if live == home_mount():
+    raise HistoryError("outside-home", "Restore something inside the home folder, not the whole of it.")
+  snapshot = find_snapshot(number)
+  source = snapshot_path(snapshot, live)
+  found = describe(source)
+  if source is None or found is None:
+    raise HistoryError("not-found", f"{printable(live)} was not in snapshot {number}.")
+  if found["kind"] == "other":
+    raise HistoryError("copy-failed", "Only files, folders and links can be restored.")
+  parent, name = os.path.split(live)
+  try:
+    # The folder it lived in may be gone too.
+    os.makedirs(parent, exist_ok=True)
+    destination = place(source, parent, name, found["kind"], snapshot["time"])
+  except PermissionError:
+    raise HistoryError("no-permission", f"You may not write to {printable(parent)} or read this version.")
+  except OSError as error:
+    raise HistoryError("copy-failed", f"Could not restore: {error.strerror or error}")
+  return {"original": live, "restored": destination, "snapshot": number, "kind": found["kind"]}
+
+
+# ---------------------------------------------------------------------------
+# Output
+
+def printable(text: str) -> str:
+  """A file name safe to print: control characters cannot reach the terminal."""
+  return "".join(char if char.isprintable() else repr(char)[1:-1] for char in text)
+
+
+def size_text(size: int) -> str:
+  value = float(size)
+  for unit in ("B", "KB", "MB", "GB"):
+    if value < 1024:
+      return f"{value:.0f} {unit}" if unit == "B" else f"{value:.1f} {unit}"
+    value /= 1024
+  return f"{value:.1f} TB"
+
+
+def run_status(args) -> tuple[dict, list[str]]:
+  data = {"mount": home_mount(), "ready": True, "error": "", "snapshots": 0}
+  try:
+    data["snapshots"] = len(list_snapshots())
+    lines = [f"Home folder history is set up: {data['snapshots']} snapshot(s) of {data['mount']}."]
+  except HistoryError as error:
+    data.update(ready=False, error=error.code)
+    lines = [str(error)]
+  return data, lines
+
+
+def run_snapshots(args) -> tuple[dict, list[str]]:
+  rows = timeline(args.path)
+  lines = []
+  for row in rows:
+    note = "" if args.path is None else "missing" if not row["exists"] else "changed" if row["changed"] else ""
+    lines.append(f"{row['number']:>6}  {row['date']}  {row['cleanup'] or row['type']:<10}{note}".rstrip())
+  live = live_path(args.path) if args.path else home_mount()
+  return {"path": live, "mount": home_mount(), "folder": is_folder(live), "snapshots": rows}, lines or ["No snapshots yet."]
+
+
+def run_versions(args) -> tuple[dict, list[str]]:
+  live = live_path(args.path)
+  found = versions(args.path)
+  lines = []
+  for version in found:
+    count = len(version["snapshots"])
+    held = f"{count} snapshots since {version['since']}" if count > 1 else "1 snapshot"
+    current = "  (same as now)" if version["current"] else ""
+    size = "folder" if version["kind"] == "folder" else size_text(version["size"])
+    lines.append(f"{version['snapshot']:>6}  {version['date']}  {size:>10}  {held}{current}")
+  return {"path": live, "exists": os.path.lexists(live), "versions": found}, lines or [f"No snapshot holds {printable(live)}."]
+
+
+def run_ls(args) -> tuple[dict, list[str]]:
+  entries = list_folder(args.path, args.snapshot)
+  lines = []
+  for entry in entries:
+    name = printable(entry["name"]) + ("/" if entry["kind"] == "folder" else "")
+    note = "" if entry["state"] == "same" else f"  [{entry['state']}]"
+    lines.append(name + note)
+  return {"path": live_path(args.path), "snapshot": args.snapshot, "entries": entries}, lines
+
+
+def run_preview(args) -> tuple[dict, list[str]]:
+  result = preview(args.path, args.snapshot)
+  if result["preview"] == "text":
+    lines = ["".join(char if char.isprintable() or char in "\n\t" else "�" for char in result["text"]).rstrip("\n")]
+  elif result["preview"] == "link":
+    lines = [f"Link to {printable(result['text'])}"]
+  else:
+    lines = [printable(result["source"])]
+  return {"path": live_path(args.path), "snapshot": args.snapshot, **result}, lines
+
+
+def run_restore(args) -> tuple[dict, list[str]]:
+  result = restore(args.path, args.snapshot)
+  return result, [f"Restored as {printable(result['restored'])}"]
+
+
+def run_open(args) -> int:
+  payload = json.dumps({"path": os.path.abspath(os.path.expanduser(args.path or "~"))})
+  return subprocess.run(["omarchy-shell", "shell", "summon", "everest.file-history", payload], check=False).returncode
+
+
+def parser() -> argparse.ArgumentParser:
+  main_parser = argparse.ArgumentParser(prog="omarchy-history", description="Browse home folder snapshots and restore earlier versions.")
+  commands = main_parser.add_subparsers(dest="command", required=True, metavar="command")
+
+  def add(name, handler, help_text, path=None, snapshot=False):
+    command = commands.add_parser(name, help=help_text, description=help_text)
+    if path == "required":
+      command.add_argument("path")
+    elif path == "optional":
+      command.add_argument("path", nargs="?")
+    if snapshot:
+      command.add_argument("--snapshot", "-s", type=int, required=True, help="snapshot number")
+    if name != "open":
+      command.add_argument("--json", action="store_true", help="print JSON")
+    command.set_defaults(handler=handler)
+
+  add("status", run_status, "Show whether home folder history is set up")
+  add("snapshots", run_snapshots, "List home snapshots, marking where a path changed", path="optional")
+  add("versions", run_versions, "List the versions of one file or folder", path="required")
+  add("ls", run_ls, "List a folder as it was in a snapshot", path="required", snapshot=True)
+  add("preview", run_preview, "Show what a path held in a snapshot", path="required", snapshot=True)
+  add("restore", run_restore, "Copy a version back beside the original", path="required", snapshot=True)
+  add("open", run_open, "Browse a path's history in the shell", path="optional")
+  return main_parser
+
+
+def main() -> int:
+  args = parser().parse_args()
+  if args.command == "open":
+    return run_open(args)
+  try:
+    data, lines = args.handler(args)
+  except HistoryError as error:
+    if args.json:
+      print(json.dumps({"command": args.command, "path": getattr(args, "path", None), "snapshot": getattr(args, "snapshot", None),
+                        "error": error.code, "message": str(error)}))
+    else:
+      print(error, file=sys.stderr)
+    return EXIT_CODES.get(error.code, 1)
+  if args.json:
+    print(json.dumps({"command": args.command, **data}))
+  else:
+    print("\n".join(lines))
+  return 0
+
+
+if __name__ == "__main__":
+  sys.exit(main())
