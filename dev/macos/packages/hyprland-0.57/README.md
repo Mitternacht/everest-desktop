@@ -6,8 +6,8 @@ Everest's own compositor build: upstream Hyprland 0.57.2 with Everest's patches,
 | --- | --- | --- |
 | `../hyprutils-0.14.3` | `hyprutils 0.14.3-1.1` | Official v0.14.3 archive, Arch recipe `afc476d71ed82e773e06a57b035e428b41bc33f2` |
 | `.` | `hyprland` and `hyprpm 0.57.2-1.3` | Official release commit `11cbc6c577b84ffb1edf4df3fc5b6128c3ae6947`, Arch recipe `6b41d46e4a54182c9c13b26082ae728c16b9ca61` |
-| `../hymission-0.57` | `omarchy-hymission 0.13.0-1.3` | `8eec039db1b6f22a7ea569ec62e484daa5a44ae3`, the commit behind `v0.13.0-v0.57.2` |
-| `../titlebars-0.57` | `omarchy-hyprland-titlebars 0.7.4-1.3` | `7e901cb8f3e9b5c04fac26ffc36a93f209307521`, v0.7.4 |
+| `../hymission-0.57` | `omarchy-hymission 0.13.0-1.4` | `8eec039db1b6f22a7ea569ec62e484daa5a44ae3`, the commit behind `v0.13.0-v0.57.2` |
+| `../titlebars-0.57` | `omarchy-hyprland-titlebars 0.7.4-1.4` | `7e901cb8f3e9b5c04fac26ffc36a93f209307521`, v0.7.4 |
 
 The workspace patch routes a backend-cancelled native workspace gesture to the existing `CUnifiedWorkspaceSwipeGesture::cancel()`. A separate material patch accepts opt-in layer-local card geometry through the existing dispatch socket and replaces only the native blur shape. Both preserve existing class layouts and hook signatures; the release source is marked dirty. Hyprland 0.57.1 started calling Aquamarine 0.16's `setMaxBpc` while still declaring 0.15 as its minimum; `aquamarine-0.15-compat.patch` skips that one call when built against Omarchy's Aquamarine 0.15, so the build keeps matching the host's Aquamarine. Drop the patch once Omarchy ships Aquamarine 0.16. The original 0.56 cancellation patch must not be applied to this source. Builds default to two jobs; the core and utility recipes accept `MACOS_BUILD_JOBS`.
 

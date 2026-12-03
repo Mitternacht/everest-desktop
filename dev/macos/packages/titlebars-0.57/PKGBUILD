@@ -1,7 +1,7 @@
 # Native Omarchy titlebars v0.7.4 for the Everest Hyprland 0.57.2 stack.
 pkgname=omarchy-hyprland-titlebars
 pkgver=0.7.4
-pkgrel=1.3
+pkgrel=1.4
 pkgdesc="Titlebars for Omarchy's experimental floating desktop"
 arch=('x86_64' 'aarch64')
 url='https://github.com/omacom/omarchy-hyprland-titlebars'
@@ -12,12 +12,14 @@ _hyprland_commit=11cbc6c577b84ffb1edf4df3fc5b6128c3ae6947
 depends=('glibc' 'libgcc' 'libstdc++' 'hyprlang' 'hyprutils' "hyprland=$_hyprland_pkgver")
 makedepends=('cmake' 'pkgconf')
 options=('!lto' '!debug')
-source=("$pkgname-$_commit.tar.gz::$url/archive/$_commit.tar.gz" 'client-minimize.patch')
+source=("$pkgname-$_commit.tar.gz::$url/archive/$_commit.tar.gz" 'client-minimize.patch' 'window-management.patch')
 sha256sums=('01d9f2800bcf37adc095f799b828b4bbbd1624a320a89adc2cc8deb296b08dd2'
-            'b0156565f40af9944141669af1ddb0be414e6bb419aac3566299ad8edb7e772a')
+            'b0156565f40af9944141669af1ddb0be414e6bb419aac3566299ad8edb7e772a'
+            'bceae44becaf6ba7adb9e4c094d41ca6c8b2ea80e6580a27c18d7f6be4bb62db')
 
 prepare() {
   patch -d "$pkgname-$_commit" -Np1 -i "$srcdir/client-minimize.patch"
+  patch -d "$pkgname-$_commit" -Np1 -i "$srcdir/window-management.patch"
 }
 
 # The installed compositor package, or the one dev/macos/build-native staged
