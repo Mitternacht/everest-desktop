@@ -10,12 +10,7 @@ dofile(os.getenv("OMARCHY_PATH") .. "/default/hypr/bootstrap.lua")
 -- Skip first-run provisioning, update notifications and account integrations.
 -- Only the desktop components needed for this hardware preview start here.
 package.preload["default.hypr.autostart"] = function()
-  require("default.hypr.startup-cursor")
   hl.on("hyprland.start", function()
-    if omarchy_startup_cursor_pending then
-      hl.env("XCURSOR_PATH", omarchy_startup_cursor.path)
-      hl.env("XCURSOR_THEME", omarchy_startup_cursor.xcursor)
-    end
     hl.exec_cmd("uwsm finalize")
     hl.exec_cmd("dbus-update-activation-environment --systemd --all")
     hl.exec_cmd(os.getenv("OMARCHY_MACOS_PREFIX") .. "/session/activate-toolkit")

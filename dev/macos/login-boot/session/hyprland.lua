@@ -28,12 +28,7 @@ local personal_failures = {}
 -- Replaces Omarchy's autostart: no provisioning, migrations or update checks
 -- run from the private source tree against the daily user's files.
 package.preload["default.hypr.autostart"] = function()
-  require("default.hypr.startup-cursor")
   hl.on("hyprland.start", function()
-    if omarchy_startup_cursor_pending then
-      hl.env("XCURSOR_PATH", omarchy_startup_cursor.path)
-      hl.env("XCURSOR_THEME", omarchy_startup_cursor.xcursor)
-    end
     hl.exec_cmd("uwsm finalize " .. session_variables)
     hl.exec_cmd("omarchy-launch-shell")
     hl.exec_cmd("omarchy-powerprofiles-init")

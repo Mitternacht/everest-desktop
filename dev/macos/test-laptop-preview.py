@@ -52,6 +52,17 @@ class PreviewFiles(unittest.TestCase):
     with contextlib.redirect_stdout(self.output):
       seed.seed(self.home, self.prefix, **options)
 
+  def test_session_configs_only_load_modules_the_source_has(self):
+    # Upstream deleted default/hypr/startup-cursor.lua; both session configs
+    # still loaded it and could not start. Every module they require must exist.
+    import re
+    hypr = HERE.parents[1] / "default/hypr"
+    for config in (HERE / "laptop-preview/hyprland.lua", HERE / "login-boot/session/hyprland.lua"):
+      for module in re.findall(r'require\("default\.hypr\.([^"]+)"\)', config.read_text()):
+        path = module.replace(".", "/")
+        self.assertTrue((hypr / f"{path}.lua").is_file() or (hypr / path / "init.lua").is_file(),
+                        f"{config.name} requires default.hypr.{module}, which the source no longer has")
+
   def test_seed_merge_and_restore_preserve_existing_files(self):
     stage.write(self.home / "unrelated", "untouched\n")
     self.run_seed()
