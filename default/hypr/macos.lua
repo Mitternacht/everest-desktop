@@ -19,6 +19,8 @@ local effects_enabled = hl.get_config("animations.enabled") ~= false
 -- Adwaita Sans is the Inter-derived UI face Omarchy already installs.
 hl.env("OMARCHY_UI_FONT", "Adwaita Sans")
 hl.env("OMARCHY_MENU_FONT", "Adwaita Sans")
+-- The Dock publishes where its icons rest for default.hypr.macos-windows.
+hl.env("EVEREST_WINDOW_MANAGEMENT", "1")
 if (os.getenv("OMARCHY_MACOS_PREFIX") or "") ~= "" then
   -- The compositor's launcher has already resolved its private native stack.
   -- Ordinary applications keep the system library search path.
@@ -187,5 +189,7 @@ else
     hl.notification.create({ text = M.overview_reason, timeout = 5000, icon = 0 })
   end)
 end
+
+require("default.hypr.macos-windows").setup({ overview = M.overview_available and hymission or nil })
 
 return M
