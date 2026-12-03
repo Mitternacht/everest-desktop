@@ -21,7 +21,8 @@ remember_minimized_from() {
   local address=$1 workspace=$2 clients tag
   if clients=$(hyprctl clients -j); then
     while read -r tag; do
-      [[ $tag =~ ^omarchy-minimized-from-[0-9]+$ && $tag != "omarchy-minimized-from-$workspace" ]] || continue
+      # A window minimized by hand is no longer one Show Desktop brings back.
+      [[ $tag == "omarchy-show-desktop" || ($tag =~ ^omarchy-minimized-from-[0-9]+$ && $tag != "omarchy-minimized-from-$workspace") ]] || continue
       hyprctl dispatch "hl.dsp.window.tag({ tag = \"-$tag\", window = \"address:$address\" })" >/dev/null
     done < <(jq -r --arg address "$address" '.[] | select(.address == $address) | (.tags // [])[]' <<<"$clients")
   fi

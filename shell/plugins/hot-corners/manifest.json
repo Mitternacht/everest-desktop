@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "everest.hot-corners",
+  "name": "Hot corners",
+  "version": "0.1.0",
+  "author": "Everest Desktop",
+  "description": "Runs a chosen action when the pointer rests in a screen corner",
+  "kinds": ["service"],
+  "entryPoints": { "service": "Service.qml" }
+}

@@ -646,6 +646,93 @@
   "setup.plugin.remove": {
     "label": "Remove Plugin"
   },
+  "setup.hot-corners": {
+    "label": "Hot Corners"
+  },
+  "setup.hot-corners.top-left": {
+    "label": "Top Left Corner"
+  },
+  "setup.hot-corners.top-left.off": {
+    "label": "No Action"
+  },
+  "setup.hot-corners.top-left.mission-control": {
+    "label": "Mission Control"
+  },
+  "setup.hot-corners.top-left.show-desktop": {
+    "label": "Show Desktop"
+  },
+  "setup.hot-corners.top-left.notification-center": {
+    "label": "Notification Center"
+  },
+  "setup.hot-corners.top-left.lock": {
+    "label": "Lock Screen"
+  },
+  "setup.hot-corners.top-left.screensaver": {
+    "label": "Start Screen Saver"
+  },
+  "setup.hot-corners.top-right": {
+    "label": "Top Right Corner"
+  },
+  "setup.hot-corners.top-right.off": {
+    "label": "No Action"
+  },
+  "setup.hot-corners.top-right.mission-control": {
+    "label": "Mission Control"
+  },
+  "setup.hot-corners.top-right.show-desktop": {
+    "label": "Show Desktop"
+  },
+  "setup.hot-corners.top-right.notification-center": {
+    "label": "Notification Center"
+  },
+  "setup.hot-corners.top-right.lock": {
+    "label": "Lock Screen"
+  },
+  "setup.hot-corners.top-right.screensaver": {
+    "label": "Start Screen Saver"
+  },
+  "setup.hot-corners.bottom-left": {
+    "label": "Bottom Left Corner"
+  },
+  "setup.hot-corners.bottom-left.off": {
+    "label": "No Action"
+  },
+  "setup.hot-corners.bottom-left.mission-control": {
+    "label": "Mission Control"
+  },
+  "setup.hot-corners.bottom-left.show-desktop": {
+    "label": "Show Desktop"
+  },
+  "setup.hot-corners.bottom-left.notification-center": {
+    "label": "Notification Center"
+  },
+  "setup.hot-corners.bottom-left.lock": {
+    "label": "Lock Screen"
+  },
+  "setup.hot-corners.bottom-left.screensaver": {
+    "label": "Start Screen Saver"
+  },
+  "setup.hot-corners.bottom-right": {
+    "label": "Bottom Right Corner"
+  },
+  "setup.hot-corners.bottom-right.off": {
+    "label": "No Action"
+  },
+  "setup.hot-corners.bottom-right.mission-control": {
+    "label": "Mission Control"
+  },
+  "setup.hot-corners.bottom-right.show-desktop": {
+    "label": "Show Desktop"
+  },
+  "setup.hot-corners.bottom-right.notification-center": {
+    "label": "Notification Center"
+  },
+  "setup.hot-corners.bottom-right.lock": {
+    "label": "Lock Screen"
+  },
+  "setup.hot-corners.bottom-right.screensaver": {
+    "label": "Start Screen Saver"
+  },
   "setup.security": {
     "label": "Security"
   },
