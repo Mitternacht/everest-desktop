@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # omarchy:summary=Show or set key repeat, pointer speed, natural scrolling and tap to click
-# omarchy:args=[get | set <setting> <value> | reset <setting>]
+# omarchy:args=[get | set <setting> <value> | reset <setting>...]
 # omarchy:examples=omarchy hyprland input | omarchy hyprland input set repeat-rate 30 | omarchy hyprland input reset tap-to-click
 
 # Settings are kept as one Hyprland toggle file, which loads after
@@ -17,7 +17,7 @@ usage() {
   cat <<USAGE
 Usage: omarchy-hyprland-input [get]
        omarchy-hyprland-input set <setting> <value>
-       omarchy-hyprland-input reset <setting>
+       omarchy-hyprland-input reset <setting>...
 
 Settings:
   repeat-rate      Key repeats per second, 1-100
@@ -129,9 +129,14 @@ set)
   hyprctl eval "$line" >/dev/null
   ;;
 reset)
-  (( $# == 2 )) || fail "reset takes a setting"
-  option_for "$2" >/dev/null
-  save "$2"
+  (( $# >= 2 )) || fail "reset takes one or more settings"
+  # All checked before any is dropped.
+  for setting in "${@:2}"; do
+    option_for "$setting" >/dev/null
+  done
+  for setting in "${@:2}"; do
+    save "$setting"
+  done
   omarchy-restart-hyprctl
   ;;
 -h | --help)
