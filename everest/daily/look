@@ -44,7 +44,34 @@ install_themes() {
   for theme in everest everest-dark; do
     rm -rf "${themes_dest:?}/$theme"
     cp -a "$repo/themes/$theme" "$themes_dest/$theme"
+    stock_shell_surfaces "$themes_dest/$theme/shell.toml"
   done
+}
+
+# The Everest themes are tuned for the full Everest shell, whose glass
+# material blurs and tints what is behind a 30%-opaque popup. The stock shell
+# has no such material, so popups, menus, notifications and the launcher get
+# an opacity that stays readable over any window (the compositor still blurs
+# behind them; see everest.lua).
+stock_shell_surfaces() {
+  python3 - "$1" <<'PY'
+import re, sys
+from pathlib import Path
+path = Path(sys.argv[1])
+if not path.exists():
+    sys.exit(0)
+alphas = {'popups': '0.84', 'notifications': '0.86', 'launcher': '0.86', 'menu': '0.86', 'tooltip': '0.92'}
+section = None
+out = []
+for line in path.read_text().splitlines(keepends=True):
+    header = re.match(r'^\[([^\]]+)\]', line)
+    if header:
+        section = header.group(1)
+    elif section in alphas and re.match(r'^background-alpha\s*=', line):
+        line = 'background-alpha = ' + alphas[section] + '\n'
+    out.append(line)
+path.write_text(''.join(out))
+PY
 }
 
 apply() {

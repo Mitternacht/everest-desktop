@@ -22,23 +22,49 @@ state=${XDG_STATE_HOME:-$HOME/.local/state}
 layouts=$state/omarchy/workspace-layouts
 backups=$state/everest-daily/backups
 omarchy_config=${XDG_CONFIG_HOME:-$HOME/.config}/omarchy
-plugin_ids=(everest.app-switcher everest.spotlight)
+plugin_ids=(everest.app-switcher everest.spotlight everest.app-menu)
 plugins_dir=$omarchy_config/plugins
 loader=$hypr/hyprland.lua
 early_line='require("hypr.everest-early")'
 late_line='require("hypr.everest")'
 
-# Add or remove the Everest plugins in shell.json's plugins list, keeping the rest.
+# Add or remove the Everest plugins in shell.json, keeping everything else.
+# Services go in the plugins list; the app menu goes in the bar after the
+# Omarchy logo, and the Space numbers move to the start of the right side.
 set_plugin() {
   python3 - "$omarchy_config/shell.json" "$1" "${plugin_ids[@]}" <<'PY'
 import json, sys
 from pathlib import Path
 path, mode, ids = Path(sys.argv[1]), sys.argv[2], sys.argv[3:]
+widget = 'everest.app-menu'
+services = [i for i in ids if i != widget]
 config = json.loads(path.read_text()) if path.exists() else {}
 plugins = [p for p in config.get('plugins', []) if not (isinstance(p, dict) and p.get('id') in ids)]
 if mode == 'on':
-    plugins.extend({'id': plugin} for plugin in ids)
+    plugins.extend({'id': plugin} for plugin in services)
 config['plugins'] = plugins
+layout = config.get('bar', {}).get('layout')
+if isinstance(layout, dict):
+    def entries(section):
+        value = layout.get(section)
+        return value if isinstance(value, list) else []
+    def ids_of(section):
+        return [e.get('id') if isinstance(e, dict) else e for e in entries(section)]
+    for section in list(layout):
+        if isinstance(layout[section], list):
+            layout[section] = [e for e in layout[section] if (e.get('id') if isinstance(e, dict) else e) != widget]
+    left, right = entries('left'), entries('right')
+    workspaces = next((e for e in left + right if (e.get('id') if isinstance(e, dict) else e) == 'omarchy.workspaces'), None)
+    left = [e for e in left if e is not workspaces]
+    right = [e for e in right if e is not workspaces]
+    anchor = next((i for i, e in enumerate(left) if (e.get('id') if isinstance(e, dict) else e) == 'omarchy.menu'), -1)
+    if mode == 'on':
+        left.insert(anchor + 1, {'id': widget})
+        if workspaces is not None:
+            right.insert(0, workspaces)
+    elif workspaces is not None:
+        left.insert(anchor + 1, workspaces)
+    layout['left'], layout['right'] = left, right
 path.write_text(json.dumps(config, indent=2, ensure_ascii=False) + '\n')
 PY
 }

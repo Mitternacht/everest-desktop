@@ -29,6 +29,7 @@ Icons come from the `everest-icons` package recipe (`dev/macos/design/packages/e
 - Click to focus and natural scrolling.
 - Rounded corners, hairline borders, soft shadows, and frosted blur behind see-through surfaces (switcher, OSD, notifications, menu, panels, app grid).
 - Apps reopen where and as large as they were: an app's first window gets the frame its last window had (saved per app in `~/.local/state/everest-daily/frames.tsv` when the last window closes, when focus leaves a window, and at logout); further windows of the same app cascade. Only windows Omarchy's floating open rule placed are remembered, so modal dialogs and apps with float rules of their own keep their own sizes. Delete a line from that file to forget an app's frame.
+- Bar popups (clock, audio, network, the app menu) are frosted: the Everest theme's popups are made 84–86 % opaque for the stock shell by `look`, and the compositor blurs behind them (`blur.popups` plus `blur_popups` on the bar's layer).
 - Everest motion: windows land in about 170 ms and leave in about 110 ms with a strong ease-out and a slight scale; Spaces settle in about 260 ms after a swipe. Omarchy's reduced-motion toggle still turns animations off.
 - A Command+Tab application switcher: the personal shell plugin `everest.app-switcher` (in `shell-plugins/`, installed to `~/.config/omarchy/plugins/` and listed in `shell.json`).
 
@@ -140,6 +141,12 @@ Browser back and forward: two-finger swipe, or the mouse side buttons. Alt+Left 
 ## How the traffic lights work
 
 `everest-early.lua` loads before Omarchy's defaults and wraps the titlebar plugin's `add_button`. Omarchy's floating-workspace code then adds its three square buttons as usual; the wrapper swaps them for the three traffic lights in macOS order. `everest.lua` loads last and sets the titlebar style, look and keys. The chord functions are exposed as `everest_actions` so they can be exercised with `hyprctl eval` (synthetic `wtype` chords do not reach Hyprland binds reliably: its keymap remaps them).
+
+## App menu in the top bar
+
+`everest.app-menu` is a personal bar widget placed right after the Omarchy logo; the Space numbers move to the start of the bar's right side (`install` does both in `shell.json`, `install --revert` puts them back). It shows the active app's name in bold, as on a Mac. Clicking it opens the app menu: Hide *App* (⌘H), Hide Others (⌥⌘H), New Window, Close Window, Minimize, Zoom, Enter Full Screen, Move to Space 1–5, Search Actions… (Spotlight) and Quit *App* (⌘Q), each with its shortcut. Real global app menus (File, Edit...) are not possible here: GTK 4 no longer exports menus, Chromium and Electron only do so on X11, and Hyprland has no app-menu protocol.
+
+Test it without a pointer: `omarchy-shell everest.app-menu toggle`, `... state`, `... choose "Minimize"` (or `"Space 2"`, `"Hide"`, `"Quit"`).
 
 ## Spotlight
 

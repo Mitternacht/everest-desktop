@@ -58,7 +58,10 @@ hl.config({
       contrast = 1.0,
       brightness = 0.8,
       vibrancy = 0.2,
-      popups = false,
+      -- Bar popups (clock, audio, the app menu...) are popup surfaces of the
+      -- bar's layer: blur behind them too, only where they are drawn.
+      popups = true,
+      popups_ignorealpha = 0.2,
     },
   },
   misc = {
@@ -412,6 +415,7 @@ _G.everest_keys = { send = send, is_terminal = is_terminal }
 
 _G.everest_actions = {
   quit = quit_application,
+  new_window = command("CTRL", "N", function() new_terminal() end),
   command = command,
   switch = switch_window,
   cycle = cycle_application_windows,
@@ -704,8 +708,10 @@ hl.animation({ leaf = "workspacesIn", enabled = true, speed = 2.1, bezier = "eve
 hl.animation({ leaf = "workspacesOut", enabled = true, speed = 2.1, bezier = "everest-settle", style = "slide" })
 
 -- Frosted glass behind the shell's see-through surfaces. ignore_alpha keeps
--- the blur to the visible card, not the whole layer. The bar stays flat.
-hl.layer_rule({ name = "everest-quiet-bar", match = { namespace = "^omarchy-bar$" }, blur = false })
+-- the blur to the visible card, not the whole layer. The bar's layer covers
+-- the screen because its popups (clock, audio, app menu...) are drawn on it;
+-- the bar strip itself is clear in the Everest theme, so only popups blur.
+hl.layer_rule({ name = "everest-quiet-bar", match = { namespace = "^omarchy-bar$" }, blur = true, blur_popups = true, ignore_alpha = 0.2 })
 for name, namespace in pairs({
   osd = "^omarchy-osd$",
   notifications = "^omarchy-notifications$",

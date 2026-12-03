@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "everest.app-menu",
+  "name": "App menu",
+  "version": "0.1.0",
+  "author": "Everest Desktop",
+  "license": "MIT",
+  "description": "The active application's name in the top bar, with a Mac-style menu: hide, windows, Spaces and quit",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "App menu",
+    "description": "Active application name with hide, window, Space and quit actions",
+    "category": "Windows",
+    "defaultSection": "left",
+    "allowMultiple": false
+  }
+}
