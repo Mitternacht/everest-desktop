@@ -17,7 +17,7 @@
         { "id": "omarchy.audio" },
         { "id": "omarchy.power" },
         { "id": "everest.control-center" },
-        { "id": "omarchy.clock", "format": "ddd d MMM  HH:mm", "formatAlt": "dddd, d MMMM yyyy" }
+        { "id": "everest.notification-center", "format": "ddd d MMM  HH:mm", "formatAlt": "dddd, d MMMM yyyy" }
       ]
     }
   },

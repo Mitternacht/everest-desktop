@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "everest.notification-center",
+  "name": "Notification Center",
+  "version": "0.1.0",
+  "author": "Everest Desktop",
+  "description": "Menu-bar clock that opens notifications grouped by app with a Today column",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "NotificationCenter.qml" },
+  "barWidget": {
+    "displayName": "Notification Center",
+    "description": "Menu-bar clock that opens notifications grouped by app with a Today column",
+    "category": "Time",
+    "allowMultiple": false
+  }
+}

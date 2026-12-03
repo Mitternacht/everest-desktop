@@ -28,6 +28,14 @@ hl.layer_rule({
 })
 
 hl.layer_rule({
+  name = "everest-notification-center-material",
+  match = { namespace = "^everest-notification-center$" },
+  blur = true,
+  ignore_alpha = 0.2,
+  no_anim = true,
+})
+
+hl.layer_rule({
   name = "everest-command-material",
   match = { namespace = "^omarchy-menu$" },
   blur = true,
