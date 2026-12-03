@@ -165,8 +165,9 @@ Item {
   component SectionLabel: Text {
     width: parent ? parent.width : implicitWidth
     textFormat: Text.PlainText
-    color: Util.alpha(Commons.Color.menu.text, 0.6)
+    color: Util.alpha(Commons.Color.menu.text, 0.78)
     font.family: Style.font.menuFamily
+    font.weight: Font.DemiBold
     font.pixelSize: Style.font.caption
     font.letterSpacing: Style.tracking(Style.font.caption)
     elide: Text.ElideRight
