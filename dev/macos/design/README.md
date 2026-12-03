@@ -1,5 +1,7 @@
 # Everest Nocturne
 
+The look direction agreed on 2026-12-03 is Tahoe, recorded with its phased plan in [LOOK-DIRECTION.md](LOOK-DIRECTION.md). Where the two disagree, LOOK-DIRECTION.md wins; the Nocturne notes below describe the current build.
+
 Nocturne is Everest's dark alpine instrument language: graphite glass, glacial light, restrained copper alpenglow, original faceted artwork, and a cinematic mountain landscape. The preferred starting theme is `everest-dark`; `everest` remains its daylight companion. Familiar macOS interaction stays useful—Super as Command, traffic-light controls, Dock, app switching, overview, search, and contextual controls—while the desktop has its own visual identity.
 
 ## Visual research and critique
