@@ -798,6 +798,21 @@ assert(bar.col.text == "rgb(ddeeff)", "titlebar text does not follow the theme f
 fi
 pass "titlebars load when a workspace floats and follow the theme"
 
+# The macOS profile applies the modes again after seeding its floating default.
+# A second apply in the same load must not append a second row of buttons.
+if ! run_lua '
+omarchy_macos_desktop = true
+window("0x1", 1)
+require("default.hypr.workspace-layouts")
+require("default.hypr.workspace-modes").apply()
+local s = state()
+assert(s.plugin_loads == 1, "the titlebar plugin was loaded twice in one config load")
+assert(#s.buttons == 3, "the macOS profile drew " .. #s.buttons .. " traffic lights instead of 3")
+' TITLEBARS_INSTALLED=1 TITLEBARS_LOADED=1; then
+  fail "applying the modes twice in one load keeps one row of traffic lights"
+fi
+pass "applying the modes twice in one load keeps one row of traffic lights"
+
 # The macOS profile routes a client's own minimize button to the Dock only on
 # a titlebars build that has the option; any other build would report it as an
 # unknown config key on every load.

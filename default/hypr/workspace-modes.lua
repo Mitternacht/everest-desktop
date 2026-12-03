@@ -500,10 +500,16 @@ local function titlebars_installed()
   return true
 end
 
+-- The plugin appends every add_button call to the list it cleared before this
+-- load, and each load runs in a fresh Lua state. The macOS profile applies the
+-- modes a second time after seeding its floating default, so set up once.
+local titlebars_set_up = false
+
 local function titlebars()
-  if not titlebars_installed() then
+  if titlebars_set_up or not titlebars_installed() then
     return
   end
+  titlebars_set_up = true
 
   hl.plugin.load(TITLEBARS)
 
