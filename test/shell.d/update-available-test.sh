@@ -90,6 +90,8 @@ esac
 SH
 chmod +x "$stub_bin/git"
 
+mkdir -p "$test_tmp/run"
+
 # Most cases describe a system that has been through omarchy update once.
 mkdir -p "$test_tmp/home/.local/state/omarchy/done"
 touch "$test_tmp/home/.local/state/omarchy/done/first-update"
@@ -97,6 +99,7 @@ touch "$test_tmp/home/.local/state/omarchy/done/first-update"
 run_checker() {
   OMARCHY_PATH="${TEST_OMARCHY_PATH:-/usr/share/omarchy}" \
     HOME="${TEST_HOME:-$test_tmp/home}" \
+    XDG_STATE_HOME="$test_tmp/state" XDG_CACHE_HOME="$test_tmp/cache" XDG_RUNTIME_DIR="$test_tmp/run" \
     TEST_GIT_LOG="$git_log" \
     PATH="$stub_bin:$ROOT/bin:$PATH" \
     "$ROOT/bin/omarchy-update-available"
@@ -228,3 +231,23 @@ fi
 [[ $status -eq 0 ]] || fail "update checker reports package updates before the first omarchy update"
 grep -q '^linux ' "$stdout" || fail "update checker counts any package before the first omarchy update" "$(cat "$stdout")"
 pass "update checker counts any package update before the first omarchy update"
+
+# The indicator and the Software Update window can check at the same moment, and
+# checkupdates fails if its database is already locked.
+cat >"$stub_bin/checkupdates" <<'SH'
+#!/bin/bash
+mkdir "$XDG_RUNTIME_DIR/db.lck" 2>/dev/null || exit 1
+sleep 0.3
+rmdir "$XDG_RUNTIME_DIR/db.lck"
+exit 2
+SH
+concurrent() {
+  XDG_RUNTIME_DIR="$test_tmp/run" PATH="$stub_bin:$ROOT/bin:$PATH" "$ROOT/bin/omarchy-update-checkupdates"
+}
+concurrent & first=$!
+concurrent & second=$!
+first_status=0 second_status=0
+wait "$first" || first_status=$?
+wait "$second" || second_status=$?
+(( first_status == 2 && second_status == 2 )) || fail "simultaneous update checks take turns" "$first_status $second_status"
+pass "simultaneous update checks take turns"

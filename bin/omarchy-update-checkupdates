@@ -1,0 +1,10 @@
+#!/bin/bash
+
+# omarchy:summary=List pending repository updates, one check at a time
+# omarchy:hidden=true
+
+# checkupdates keeps one private database per user and fails on its pacman lock
+# when two run at once, as the menu-bar indicator and the Software Update window
+# would. -o keeps anything checkupdates leaves behind from holding the lock, and
+# the inner timeout keeps a hung check from holding it for good.
+exec flock -o -w 90 "${XDG_RUNTIME_DIR:-/tmp}/omarchy-checkupdates-$UID.lock" timeout 60 checkupdates --nocolor

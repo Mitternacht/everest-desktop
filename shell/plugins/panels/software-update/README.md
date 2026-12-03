@@ -4,9 +4,9 @@
 
 It only reads:
 
-- the verdict from `omarchy-update-available`, the same check that lights the indicator, and the full pending list from `checkupdates`;
-- the last full system upgrade from `/var/log/pacman.log`;
-- restore points from `omarchy-snapshot recorded`, which never asks for a password. On systemd-boot the boot entries are readable by anyone. Limine's snapshot list takes root, so `omarchy-snapshot create` and `omarchy-snapshot list` keep a copy in `~/.local/state/omarchy/snapshots.csv`.
+- the verdict from `omarchy-update-available`, the same check that lights the indicator, and the full pending list from `checkupdates`, both through `omarchy-update-checkupdates` so only one check runs at a time;
+- the last full system upgrade whose transaction completed, from `/var/log/pacman.log`;
+- restore points from `omarchy-snapshot recorded`, which never asks for a password. On systemd-boot the boot entries are readable by anyone. Limine's snapshot list takes root, so `omarchy-snapshot create` and `omarchy-snapshot list` keep a copy in `~/.local/state/omarchy/snapshots.csv`. Without Limine or systemd-boot the restore points and recovery steps are hidden.
 
 Update Now and List in Terminal… open a terminal running `omarchy-update` and `omarchy-snapshot list`, where `sudo` can ask for the password. The window never runs `sudo` and never changes Snapper's configuration.
 

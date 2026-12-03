@@ -30,10 +30,10 @@ fi
 # Until the first omarchy update, any package counts: a machine installed from
 # older media needs one even when Omarchy's own package is current.
 if ! omarchy-done check first-update; then
-  mapfile -t pending < <(checkupdates --nocolor 2>/dev/null || true)
+  mapfile -t pending < <(omarchy-update-checkupdates 2>/dev/null || true)
   updates+=("${pending[@]}")
 elif [[ -n $package ]]; then
-  update=$(checkupdates --nocolor 2>/dev/null | awk -v package="$package" '$1 == package { print; exit }' || true)
+  update=$(omarchy-update-checkupdates 2>/dev/null | awk -v package="$package" '$1 == package { print; exit }' || true)
   [[ -z $update ]] || updates+=("$update")
 fi
 

@@ -38,10 +38,17 @@ snapshot_entries() {
 # Listing Limine's snapshots takes root, so whenever this command already has it,
 # keep a copy the user can read, for the Software Update window.
 record_snapshots() {
-  local list
+  local list temp
+  [[ $backend == limine ]] || return 0
   list=$(sudo snapper --iso --csvout -c root list --columns number,date,description) || return 1
-  mkdir -p "${RECORD%/*}"
-  printf '%s\n' "$list" >"$RECORD"
+  # Anything without snapper's header isn't a listing, and must not replace one.
+  [[ ${list%%$'\n'*} == "number,date,description" ]] || return 1
+  mkdir -p "${RECORD%/*}" || return 1
+  temp=$(mktemp "$RECORD.XXXXXX") || return 1
+  if ! { printf '%s\n' "$list" >"$temp" && mv -f "$temp" "$RECORD"; }; then
+    rm -f "$temp"
+    return 1
+  fi
 }
 
 confirm_reboot() {
@@ -91,7 +98,7 @@ create)
     fi
   fi
 
-  [[ $backend == systemd-boot || -z $root_number ]] || record_snapshots || true
+  [[ -z $root_number ]] || record_snapshots || true
 
   echo "$(omarchy-i18n snapshot.bootSelectable)"
   ;;
@@ -109,10 +116,12 @@ recorded)
   echo "$backend"
   if [[ $backend == systemd-boot ]]; then
     snapshot_entries | awk -F'\t' '{ print $1 "\t" $3 }'
-  elif [[ -f $RECORD ]]; then
-    cat "$RECORD"
-  else
-    echo norecord
+  elif [[ $backend == limine ]]; then
+    if [[ -f $RECORD ]]; then
+      cat "$RECORD"
+    else
+      echo norecord
+    fi
   fi
   ;;
 boot)

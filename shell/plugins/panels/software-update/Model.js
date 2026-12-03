@@ -75,36 +75,23 @@ function parseLogTime(stamp) {
   return isNaN(time) ? 0 : time
 }
 
-// The last full system upgrade in pacman.log that got through, in
-// milliseconds, or 0. One with nothing to install starts no transaction and
-// still counts; one whose transaction failed or was interrupted doesn't.
+// When the last full system upgrade in pacman.log completed, in milliseconds,
+// or 0. Only a completed transaction counts: an upgrade a hook blocked starts
+// none, and a failed or interrupted one doesn't complete. The next pacman run
+// ends an upgrade's turn, so its transaction isn't taken for the upgrade's.
 function lastUpgrade(text) {
   var last = 0
-  var candidate = null
-
-  function settle() {
-    if (candidate && !candidate.started) last = candidate.time
-    candidate = null
-  }
-
+  var upgrading = false
   lines(text).forEach(function(line) {
-    var match = /^\[([^\]]+)\] \[(?:PACMAN|ALPM)\] (starting full system upgrade|transaction (?:started|completed|failed|interrupted))$/.exec(line)
+    var match = /^\[([^\]]+)\] \[(?:PACMAN|ALPM)\] (starting full system upgrade$|Running '|transaction (?:completed|failed|interrupted)$)/.exec(line)
     if (!match) return
-    var event = match[2]
-    if (event === "starting full system upgrade") {
-      settle()
-      var time = parseLogTime(match[1])
-      if (time) candidate = { time: time, started: false }
-    } else if (!candidate) {
+    if (match[2] === "starting full system upgrade") {
+      upgrading = true
       return
-    } else if (event === "transaction started") {
-      candidate.started = true
-    } else {
-      if (event === "transaction completed") last = candidate.time
-      candidate = null
     }
+    if (upgrading && match[2] === "transaction completed") last = parseLogTime(match[1]) || last
+    upgrading = false
   })
-  settle()
   return last
 }
 
@@ -174,9 +161,14 @@ function parseSnapshots(text) {
   var all = String(text || "").split("\n")
   var backend = (all.shift() || "").trim()
   var body = all.join("\n")
-  if (body.trim() === "norecord") return { backend: backend, recorded: false, entries: [] }
+  // Only these two put snapshots in a boot menu. Anything else has none to
+  // list and no steps to recover with.
+  var bootable = backend === "limine" || backend === "systemd-boot"
+  if (!bootable) return { backend: backend, bootable: false, recorded: true, entries: [] }
+  if (body.trim() === "norecord") return { backend: backend, bootable: true, recorded: false, entries: [] }
   return {
     backend: backend,
+    bootable: true,
     recorded: true,
     entries: backend === "systemd-boot" ? parseBootEntries(body) : parseSnapperCsv(body)
   }

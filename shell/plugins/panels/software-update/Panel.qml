@@ -27,11 +27,15 @@ Item {
   property bool checked: false
   property var result: ({ available: false, packagesFailed: false, packages: [], omarchy: null })
   property double lastUpdated: 0
-  property var snapshots: ({ backend: "", recorded: true, entries: [] })
+  property var snapshots: ({ backend: "", bootable: false, recorded: true, entries: [] })
   property bool packagesExpanded: false
 
   readonly property bool opticalMaterial: !Style.reduceMotion && !!shell && !!shell.shellConfig && !!shell.shellConfig.materials && shell.shellConfig.materials.layerGeometry === true
   readonly property bool online: Networking.connectivity === NetworkConnectivity.Full
+  // Connectivity means something only where NetworkManager checks it.
+  readonly property bool offline: Networking.backend === NetworkBackendType.NetworkManager
+    && Networking.canCheckConnectivity && Networking.connectivityCheckEnabled
+    && Networking.connectivity !== NetworkConnectivity.Unknown && !online
   readonly property string verdict: Model.verdict({
     checking: checking || !checked,
     available: result.available,
@@ -91,13 +95,14 @@ Item {
   }
 
   function formatTime(time) {
-    return Qt.locale(I18n.formatLocale).toString(new Date(time), "dddd d MMMM yyyy, HH:mm")
+    return Qt.locale(I18n.formatLocale).toString(new Date(time), I18n.t("softwareUpdate.dateFormat"))
   }
 
   function headline() {
     if (verdict === "checking") return I18n.t("softwareUpdate.checking")
     if (verdict === "available") return I18n.t("softwareUpdate.available")
     if (verdict === "unknown") return I18n.t("softwareUpdate.unknown")
+    if (verdict === "packages") return I18n.t("softwareUpdate.waiting")
     return I18n.t("softwareUpdate.current")
   }
 
@@ -105,7 +110,7 @@ Item {
     if (verdict === "checking") return ""
     if (verdict === "unknown") return I18n.t("softwareUpdate.unknownDetail")
     var omarchy = result.omarchy
-    if (omarchy && omarchy.commits > 0) return I18n.tn("softwareUpdate.commits", omarchy.commits).replace("%1", omarchy.commits)
+    if (omarchy && omarchy.commits > 0) return I18n.tn("softwareUpdate.commits", omarchy.commits).arg(I18n.formatNumber(omarchy.commits))
     if (omarchy) return I18n.t("softwareUpdate.release").replace("%1", omarchy.from).replace("%2", omarchy.to)
     if (verdict === "packages") return I18n.t("softwareUpdate.packagesDetail")
     return ""
@@ -120,8 +125,8 @@ Item {
     // checkupdates syncs a private copy of the databases without root. Its list
     // is everything an update installs; omarchy-update-available is the verdict
     // the menu-bar indicator shows.
-    command: ["bash", "-c", "packages=$(timeout 60 checkupdates --nocolor 2>/dev/null); synced=$?\n"
-      + "reported=$(timeout 90 omarchy-update-available 2>/dev/null); available=$?\n"
+    command: ["bash", "-c", "packages=$(omarchy-update-checkupdates 2>/dev/null); synced=$?\n"
+      + "reported=$(timeout 200 omarchy-update-available 2>/dev/null); available=$?\n"
       + "printf '%s %s\\n%s\\n--\\n%s\\n' \"$synced\" \"$available\" \"$packages\" \"$reported\""]
     stdout: StdioCollector {
       waitForEnd: true
@@ -142,7 +147,7 @@ Item {
 
   Process {
     id: historyProc
-    command: ["grep", "-E", "\\] \\[(PACMAN|ALPM)\\] (starting full system upgrade|transaction (started|completed|failed|interrupted))$", "/var/log/pacman.log"]
+    command: ["grep", "-E", "\\] \\[(PACMAN|ALPM)\\] (starting full system upgrade$|Running '|transaction (completed|failed|interrupted)$)", "/var/log/pacman.log"]
     stdout: StdioCollector {
       waitForEnd: true
       onStreamFinished: root.lastUpdated = Model.lastUpgrade(text)
@@ -356,7 +361,7 @@ Item {
 
               Label {
                 width: parent.width
-                visible: !root.online
+                visible: root.offline
                 text: I18n.t("softwareUpdate.offline")
                 color: Commons.Color.urgent
                 font.pixelSize: Style.font.bodySmall
@@ -406,7 +411,7 @@ Item {
                   id: packageHeading
                   anchors.left: parent.left
                   anchors.right: chevron.left
-                  text: I18n.tn("softwareUpdate.packages", root.result.packages.length).replace("%1", root.result.packages.length)
+                  text: I18n.tn("softwareUpdate.packages", root.result.packages.length).arg(I18n.formatNumber(root.result.packages.length))
                   font.weight: Font.DemiBold
                   font.underline: parent.activeFocus
                 }
@@ -460,7 +465,7 @@ Item {
                     font.pixelSize: Style.font.bodySmall
                     opacity: 0.65
                     text: packageRow.modelData.commits > 0
-                      ? I18n.tn("softwareUpdate.commits", packageRow.modelData.commits).replace("%1", packageRow.modelData.commits)
+                      ? I18n.tn("softwareUpdate.commits", packageRow.modelData.commits).arg(I18n.formatNumber(packageRow.modelData.commits))
                       : packageRow.modelData.from + " → " + packageRow.modelData.to
                   }
                 }
@@ -468,7 +473,7 @@ Item {
             }
 
             Module {
-              visible: root.snapshots.backend !== ""
+              visible: root.snapshots.bootable
 
               Label {
                 width: parent.width
@@ -526,7 +531,7 @@ Item {
             }
 
             Module {
-              visible: root.snapshots.backend !== ""
+              visible: root.snapshots.bootable
 
               Label {
                 width: parent.width

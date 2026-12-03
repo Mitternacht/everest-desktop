@@ -685,6 +685,7 @@
     "other": "%1 new commits in your Omarchy checkout"
   },
   "softwareUpdate.current": "Your software is up to date",
+  "softwareUpdate.dateFormat": "dddd d MMMM yyyy, HH:mm",
   "softwareUpdate.hide": "Hide",
   "softwareUpdate.lastUpdated": "Last updated %1",
   "softwareUpdate.listSnapshots": "List in Terminal…",
@@ -694,7 +695,7 @@
     "one": "%1 package waiting",
     "other": "%1 packages waiting"
   },
-  "softwareUpdate.packagesDetail": "Omarchy itself is current. Package updates are waiting.",
+  "softwareUpdate.packagesDetail": "Omarchy itself is current. These are other package updates.",
   "softwareUpdate.recoveryLimine": "1. Restart, and press any key as soon as Limine starts so its boot menu shows.\n2. Open the snapshots and choose the one dated just before the update.\n3. Once signed in, click the snapshot notification, or run omarchy snapshot restore, to keep it.\n\nA restore brings back the system, not your home folder.",
   "softwareUpdate.recoverySystemd": "1. Restart, and hold Space as the machine starts so the boot menu shows. System > Snapshots in the menu does the same.\n2. Choose the snapshot dated just before the update.\n3. To keep it, click the snapshot notification, or run omarchy snapshot restore. Otherwise changes are discarded at the next restart.\n\nA restore brings back the system, not your home folder.",
   "softwareUpdate.recoveryTitle": "If an update goes wrong",
@@ -709,6 +710,7 @@
   "softwareUpdate.unknown": "Couldn't check for updates",
   "softwareUpdate.unknownDetail": "The package databases could not be reached. Check your connection and try again.",
   "softwareUpdate.updateNow": "Update Now",
+  "softwareUpdate.waiting": "Updates are waiting",
   "speedtest.download": "DOWNLOAD",
   "speedtest.failed": "Speed test failed",
   "speedtest.measureAgain": "Measure again",

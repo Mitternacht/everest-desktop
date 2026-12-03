@@ -18,9 +18,10 @@ BarWidget {
     else updateProc.running = true
   }
 
-  function clear() {
-    updateAvailable = false
-    // The Software Update window, if it is up, rereads what the update changed.
+  function clear() { updateAvailable = false }
+
+  // The Software Update window, if it is up, rereads what an update changed.
+  function tellWindow() {
     var shell = root.bar ? root.bar.shell : null
     if (shell && typeof shell.callIfLoaded === "function") shell.callIfLoaded("everest.software-update", "updated", "")
   }
@@ -52,6 +53,7 @@ BarWidget {
 
     function clear(): void {
       root.broadcast("clear")
+      root.tellWindow()
     }
   }
 
