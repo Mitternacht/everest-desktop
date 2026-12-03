@@ -1,0 +1,80 @@
+#!/bin/bash
+# Everest look on a stock Omarchy desktop: the Everest icon theme and the
+# Everest (light) and Everest Dark themes, applied with Omarchy's own theme
+# switcher. No root: icons go to ~/.local/share/icons, themes to
+# ~/.config/omarchy/themes.
+#
+#   everest/daily/look            install and switch to Everest Dark
+#   everest/daily/look light      install and switch to Everest (light)
+#   everest/daily/look --revert   switch back to the theme in use before, and
+#                                 remove the Everest icons and themes
+set -euo pipefail
+
+here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+repo=$(cd -- "$here/../.." && pwd)
+icons_recipe=$repo/dev/macos/design/packages/everest-icons
+icons_dest=${XDG_DATA_HOME:-$HOME/.local/share}/icons/Everest
+themes_dest=${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/themes
+state=${XDG_STATE_HOME:-$HOME/.local/state}
+previous_file=$state/everest-daily/previous-theme
+current_name_file=$HOME/.local/state/omarchy/current/theme.name
+
+install_icons() {
+  local stage
+  stage=$(mktemp -d)
+  # Run the package recipe's own install step against a staging root, so the
+  # icon set and its aliases are exactly what the Arch package would ship.
+  (
+    pkgdir=$stage
+    srcdir=$icons_recipe
+    pkgname=everest-icons
+    # shellcheck source=/dev/null
+    source "$icons_recipe/PKGBUILD"
+    package
+  ) >/dev/null
+  rm -rf "$icons_dest"
+  mkdir -p "$(dirname "$icons_dest")"
+  cp -a "$stage/usr/share/icons/Everest" "$icons_dest"
+  rm -rf "$stage"
+}
+
+install_themes() {
+  mkdir -p "$themes_dest"
+  local theme
+  for theme in everest everest-dark; do
+    rm -rf "${themes_dest:?}/$theme"
+    cp -a "$repo/themes/$theme" "$themes_dest/$theme"
+  done
+}
+
+apply() {
+  local theme=$1 current
+  install_icons
+  install_themes
+  mkdir -p "$(dirname "$previous_file")"
+  current=$(cat "$current_name_file" 2>/dev/null || true)
+  if [[ -n $current && $current != everest* && ! -f $previous_file ]]; then
+    printf '%s\n' "$current" >"$previous_file"
+  fi
+  omarchy-theme-set "$theme"
+  echo "Everest look applied ($theme). Previous theme: $(cat "$previous_file" 2>/dev/null || echo unknown)."
+}
+
+revert() {
+  local previous
+  previous=$(cat "$previous_file" 2>/dev/null || echo tokyo-night)
+  omarchy-theme-set "$previous"
+  rm -rf "$icons_dest" "${themes_dest:?}/everest" "${themes_dest:?}/everest-dark"
+  rm -f "$previous_file"
+  echo "Back to $previous; Everest icons and themes removed."
+}
+
+case ${1:-dark} in
+  --revert) revert ;;
+  light) apply everest ;;
+  dark) apply everest-dark ;;
+  *)
+    echo "Usage: everest/daily/look [dark|light|--revert]" >&2
+    exit 1
+    ;;
+esac

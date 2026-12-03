@@ -11,13 +11,24 @@ everest/daily/install --revert
 
 Each apply backs up `~/.config/hypr`, the saved workspace layouts and the GTK button layout to `~/.local/state/everest-daily/backups/<time>/`.
 
+The Everest look (Everest Dark or Everest light theme, the Everest icon set and the Alpenglow wallpaper) is a separate step, because it recolors every app through Omarchy's theme switcher:
+
+```bash
+everest/daily/look           # Everest Dark
+everest/daily/look light     # Everest (light)
+everest/daily/look --revert  # back to the previous theme (remembered on first use)
+```
+
+Icons come from the `everest-icons` package recipe (`dev/macos/design/packages/everest-icons`), installed to `~/.local/share/icons/Everest`; themes are copied to `~/.config/omarchy/themes/`. The stock shell reads the theme's colours and bar settings but not the `[glass]` tokens, which need the full Everest shell. After switching icon themes, `omarchy-restart-shell` refreshes the Dock's icons.
+
 ## What changes
 
 - Every workspace floats by default (Omarchy's own Appearance > Workspace Layout setting), which also shows the Omarchy Dock.
 - Titlebars get traffic lights on the left (close, minimize, zoom), grey when inactive, and a centered proportional title. The green light, a titlebar double-click and Super+Alt+F zoom the window to fill the space between the top bar and the Dock (not over it); zooming again returns it to its earlier frame.
 - GTK apps and Chromium drop their own window buttons (`button-layout` is `appmenu:`), so the traffic lights are the only controls.
 - Click to focus and natural scrolling.
-- Rounded corners, hairline borders, soft shadows, and frosted blur behind see-through surfaces.
+- Rounded corners, hairline borders, soft shadows, and frosted blur behind see-through surfaces (switcher, OSD, notifications, menu, panels, app grid).
+- Everest motion: windows land in about 170 ms and leave in about 110 ms with a strong ease-out and a slight scale; Spaces settle in about 260 ms after a swipe. Omarchy's reduced-motion toggle still turns animations off.
 - A Command+Tab application switcher: the personal shell plugin `everest.app-switcher` (in `shell-plugins/`, installed to `~/.config/omarchy/plugins/` and listed in `shell.json`).
 
 ## Trackpad
@@ -142,4 +153,4 @@ Drive it without a keyboard: `omarchy-shell everest.app-switcher next|previous|c
 - The Dock's height for zoom is a measured constant (`DOCK_BAND = 54` in `everest.lua`) for the Dock's default icon size; change it if the Dock is resized. An auto-hiding Dock is read from `shell.json` and gets the full height.
 - Clicking a hidden app in the Dock brings back one window per click (the first-party Dock restores like minimize); Command+Tab restores all of them.
 - Hide Others stays on the current Space, because the Dock restores windows to the Space in front of you.
-- Theme is still the active Omarchy theme (tokyo-night), not Everest.
+- The stock Dock has no background of its own (a glass Dock arrives with Omarchy 4.6 or the full Everest shell), and the `[glass]` theme tokens are ignored by the stock shell.

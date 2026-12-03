@@ -643,6 +643,45 @@ _G.everest_actions.zoom = zoom
 _G.everest_actions.hide = hide_application
 _G.everest_actions.hide_others = hide_others
 
+------------------------------------------------------------------------------
+-- Motion and materials (from the Everest branch's macos-motion.lua and
+-- macos-shell.lua; works on Hyprland 0.56)
+------------------------------------------------------------------------------
+-- Windows land in about 170 ms and leave in about 110 ms with a strong
+-- ease-out and a slight scale; Spaces settle in about 260 ms after a swipe.
+-- animations.enabled stays with Omarchy's reduced-motion toggle.
+hl.curve("everest-arrive", { type = "bezier", points = { { 0.23, 1 }, { 0.32, 1 } } })
+hl.curve("everest-settle", { type = "bezier", points = { { 0.22, 1 }, { 0.36, 1 } } })
+hl.animation({ leaf = "windows", enabled = true, speed = 1.7, bezier = "everest-arrive" })
+hl.animation({ leaf = "windowsIn", enabled = true, speed = 1.7, bezier = "everest-arrive", style = "popin 95%" })
+hl.animation({ leaf = "windowsOut", enabled = true, speed = 1.1, bezier = "everest-arrive", style = "popin 97%" })
+hl.animation({ leaf = "windowsMove", enabled = true, speed = 1.8, bezier = "everest-settle" })
+hl.animation({ leaf = "fadeIn", enabled = true, speed = 1.4, bezier = "everest-arrive" })
+hl.animation({ leaf = "fadeOut", enabled = true, speed = 1.0, bezier = "everest-arrive" })
+hl.animation({ leaf = "fadeSwitch", enabled = false })
+hl.animation({ leaf = "fadeDim", enabled = true, speed = 1.0, bezier = "everest-arrive" })
+hl.animation({ leaf = "border", enabled = true, speed = 1.0, bezier = "everest-arrive" })
+hl.animation({ leaf = "layersIn", enabled = true, speed = 1.4, bezier = "everest-arrive", style = "fade" })
+hl.animation({ leaf = "layersOut", enabled = true, speed = 1.0, bezier = "everest-arrive", style = "fade" })
+hl.animation({ leaf = "fadeLayersIn", enabled = true, speed = 1.4, bezier = "everest-arrive" })
+hl.animation({ leaf = "fadeLayersOut", enabled = true, speed = 1.0, bezier = "everest-arrive" })
+hl.animation({ leaf = "workspaces", enabled = true, speed = 2.1, bezier = "everest-settle", style = "slide" })
+hl.animation({ leaf = "workspacesIn", enabled = true, speed = 2.1, bezier = "everest-settle", style = "slide" })
+hl.animation({ leaf = "workspacesOut", enabled = true, speed = 2.1, bezier = "everest-settle", style = "slide" })
+
+-- Frosted glass behind the shell's see-through surfaces. ignore_alpha keeps
+-- the blur to the visible card, not the whole layer. The bar stays flat.
+hl.layer_rule({ name = "everest-quiet-bar", match = { namespace = "^omarchy-bar$" }, blur = false })
+for name, namespace in pairs({
+  osd = "^omarchy-osd$",
+  notifications = "^omarchy-notifications$",
+  menu = "^omarchy-menu$",
+  panels = "^omarchy-keyboard-card-.+$",
+  apps = "^omarchy-dock-apps$",
+}) do
+  hl.layer_rule({ name = "everest-" .. name .. "-material", match = { namespace = namespace }, blur = true, ignore_alpha = 0.2 })
+end
+
 -- The rest of the Command key, Mac text editing, and where the displaced
 -- Omarchy shortcuts went.
 require("hypr.everest-keys")
