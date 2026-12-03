@@ -35,6 +35,7 @@
 
   // System
   "system.about": {"icon":"","label":"About","aliases":["about"],"action":"omarchy-launch-about"},
+  "system.history": {"icon":"󰋚","label":"File History","action":"omarchy-history open"},
   "system.screensaver": {"icon":"󱄄","label":"Screensaver","action":"omarchy-launch-screensaver force"},
   "system.lock": {"icon":"","label":"Lock","action":"omarchy-system-lock"},
   "system.suspend": {"icon":"󰒲","label":"Suspend","when":"! omarchy-toggle-enabled suspend-off && ! omarchy-sleep-disabled","action":"systemctl suspend"},
