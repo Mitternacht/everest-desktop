@@ -89,6 +89,11 @@ rm "$tree/etc/systemd/system/graphical.target.wants/$cleanup"
 login --from-sddm
 assert_login "a disabled one-boot cleanup does not suppress permanent autologin" alice alice
 
+printf '[Autologin]\nUser=\nSession=\n' >"$tree/etc/sddm.conf.d/zz-no-autologin.conf"
+login --from-sddm
+assert_login "a later SDDM file that clears autologin keeps greetd asking for the password" alice ""
+rm "$tree/etc/sddm.conf.d/zz-no-autologin.conf"
+
 rm "$tree/etc/sddm.conf.d/autologin.conf"
 printf '[Last]\nSession=omarchy.desktop\nUser=alice\n' >"$tree/var/lib/sddm/state.conf"
 login --from-sddm
