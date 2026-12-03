@@ -39,6 +39,9 @@
   "system.about": {
     "label": "About"
   },
+  "system.history": {
+    "label": "File History"
+  },
   "system.screensaver": {
     "label": "Screensaver"
   },

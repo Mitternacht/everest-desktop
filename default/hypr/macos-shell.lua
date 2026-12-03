@@ -77,5 +77,13 @@ hl.layer_rule({
   no_anim = true,
 })
 
+hl.layer_rule({
+  name = "everest-file-history-material",
+  match = { namespace = "^everest-file-history$" },
+  blur = true,
+  ignore_alpha = 0.35,
+  no_anim = true,
+})
+
 dofile(os.getenv("OMARCHY_PATH") .. "/shell/plugins/app-switcher/bindings.lua")
 o.rebind("SUPER + M", "Minimize window to the dock", "omarchy-hyprland-window-minimize")
