@@ -23,6 +23,7 @@ uniform float acrylicLuminanceScale;
 uniform float acrylicDim;
 uniform float acrylicIor;
 uniform float acrylicLensNorm;
+uniform int acrylicLiquid;
 uniform float noise;
 uniform float brightness;
 
@@ -296,10 +297,120 @@ vec4 applyAcrylic(vec4 blurred) {
     return mix(blurred, acrylic, shape);
 }
 
+// ---------------------------------------------------------------------------
+// Everest liquid glass (acrylicLiquid = 1). The provider hands this pass a
+// reduced-resolution backdrop instead of a full one: `sharpTex` holds level 1
+// (half resolution, lightly softened, the clear layer) in its top-left half and
+// `tex` holds level 2 (quarter resolution, frosted) in its top-left quarter.
+// One pass draws the whole material: a rounded-box SDF and its gradient; a
+// convex bezel that pulls the backdrop inward like thick glass (quarter-circle
+// displacement); frost, tint and dimming; a thin two-sided specular rim; and a
+// Fresnel glow inside the bezel. Interior pixels read two texels, bezel pixels
+// four. Settings: refraction = shift at the edge in pixels, bulb = bezel width,
+// clarity = clear share, aberration = rim colour split, tint and dim as before.
+const vec2  LIQUID_LIGHT = vec2(-0.6, 0.8);   // toward the light, gl_FragCoord space
+const float LIQUID_RIM = 0.55;                // specular line strength
+const float LIQUID_RIM_DEPTH = 1.0;           // its distance inside the edge, px
+const float LIQUID_RIM_WIDTH = 1.15;          // its half width, px
+const float LIQUID_GLOW = 0.06;               // bezel fresnel glow
+
+float liquidSDF(vec2 p, vec2 h, float r, float power, out vec2 grad) {
+    vec2 q = abs(p) - h + r;
+    vec2 m = max(q, 0.0);
+    if (m.x > 0.0 && m.y > 0.0) {
+        vec2 n = m / max(r, 0.0001);
+        float len = r * pow(pow(n.x, power) + pow(n.y, power), 1.0 / power);
+        grad = normalize(pow(n, vec2(power - 1.0))) * sign(p);
+        return len - r;
+    }
+    grad = q.x > q.y ? vec2(sign(p.x), 0.0) : vec2(0.0, sign(p.y));
+    return max(q.x, q.y) - r;
+}
+
+vec3 liquidFetch(sampler2D t, vec2 uv, float scale) {
+    vec2 halfTexel = 0.5 / vec2(textureSize(t, 0));
+    vec4 c = texture(t, clamp(uv * scale, halfTexel, vec2(scale) - halfTexel));
+    return c.rgb / max(c.a, 0.001);
+}
+
+vec4 applyLiquid() {
+    vec2 halfSize = acrylicExtent.zw * 0.5;
+    vec2 p = gl_FragCoord.xy - acrylicExtent.xy - halfSize;
+    float power = clamp(acrylicRoundingPower, 1.0, 10.0);
+    float minHalf = min(halfSize.x, halfSize.y);
+    float r = clamp(acrylicRadius, 0.0, minHalf);
+    float effect = clamp(acrylicStrength, 0.0, 1.0);
+
+    vec2 edgeNormal;
+    float d = liquidSDF(p, halfSize, r, power, edgeNormal);
+    float aa = max(fwidth(d), 0.5);
+    float shape = clamp(0.5 - d / aa, 0.0, 1.0);
+
+    vec2 dx = dFdx(v_texcoord);
+    vec2 dy = dFdy(v_texcoord);
+
+    // The bezel is at most two thirds of the half short side; its normal comes
+    // from a corner at least as round as the bezel, so it never creases.
+    float bezel = min(max(acrylicBulb, 1.0), minHalf * 0.66);
+    vec2 n = edgeNormal;
+    if (bezel > r) {
+        float unused = liquidSDF(p, halfSize, min(bezel, minHalf), power, n);
+    }
+    float inside = max(-d, 0.0);
+    float s = clamp(1.0 - inside / bezel, 0.0, 1.0);          // 1 at the edge
+    float circle = 1.0 - sqrt(max(1.0 - s * s, 0.0));
+    vec2 shiftPx = -n * circle * max(acrylicRefraction, 0.0) * effect;
+    vec2 uv = v_texcoord + shiftPx.x * dx + shiftPx.y * dy;
+
+    vec3 clear = liquidFetch(sharpTex, uv, 0.5);
+    vec3 frosted = liquidFetch(tex, uv, 0.25);
+    float dispersion = clamp(acrylicAberration, 0.0, 0.25) * 4.0;
+    if (s > 0.0 && dispersion > 0.001) {
+        vec2 spread = (shiftPx.x * dx + shiftPx.y * dy) * dispersion;
+        clear.r = liquidFetch(sharpTex, uv + spread, 0.5).r;
+        clear.b = liquidFetch(sharpTex, uv - spread, 0.5).b;
+    }
+
+    float frost = 1.0 - clamp(acrylicClarity, 0.0, 1.0);
+    vec3 encoded = mix(clear, frosted, frost) * max(brightness, 1.0);
+    vec3 lin = toLinearRGB(encoded, acrylicTransferFunction);
+    vec3 frostedLin = toLinearRGB(frosted, acrylicTransferFunction);
+    float scale = max(acrylicLuminanceScale, 0.001);
+    float lum = clamp(dot(frostedLin, vec3(0.2126, 0.7152, 0.0722)) / scale, 0.0, 1.0);
+
+    // Tint by absorption, then dim toward the tint over bright backdrops.
+    float transmission = exp(-acrylicTint.a * effect);
+    lin = lin * transmission + acrylicTint.rgb * (1.0 - transmission);
+    float dim = clamp(acrylicDim, 0.0, 1.0) * effect * smoothstep(0.12, 0.85, lum);
+    lin = mix(lin, acrylicTint.rgb, dim);
+
+    // Light: a specular line just inside the edge, bright where the edge faces
+    // the light, fainter on the opposite edge, a little all round; and Fresnel
+    // brightening across the steep bezel.
+    float facing = dot(n, LIQUID_LIGHT);
+    float lit = facing > 0.0 ? facing * facing : 0.0;
+    float far = facing < 0.0 ? facing * facing : 0.0;
+    float lineOffset = (inside - LIQUID_RIM_DEPTH) / LIQUID_RIM_WIDTH;
+    float line = exp(-lineOffset * lineOffset);
+    float spec = LIQUID_RIM * line * (0.1 + 1.0 * lit + 0.75 * far);
+    float fres = LIQUID_GLOW * s * s * s * (0.55 + 0.45 * abs(facing));
+    lin += vec3(scale) * (spec + fres) * effect * (1.0 - 0.45 * lum);
+
+    vec4 glass = fromLinear(vec4(max(lin, vec3(0.0)), 1.0), acrylicTransferFunction);
+    // Outside the card the surface's own alpha clips the blur; show the clear layer.
+    vec4 outside = vec4(liquidFetch(sharpTex, v_texcoord, 0.5), 1.0);
+    return mix(outside, glass, shape);
+}
+
 void main() {
-    vec4 color = texture(tex, v_texcoord);
-    if (acrylicEnabled != 0)
-        color = applyAcrylic(color);
+    vec4 color;
+    if (acrylicLiquid != 0)
+        color = acrylicEnabled != 0 ? applyLiquid() : vec4(liquidFetch(tex, v_texcoord, 0.25), 1.0);
+    else {
+        color = texture(tex, v_texcoord);
+        if (acrylicEnabled != 0)
+            color = applyAcrylic(color);
+    }
 
     fragColor = blurFinish(color, v_texcoord, noise, brightness
 #if USE_CM

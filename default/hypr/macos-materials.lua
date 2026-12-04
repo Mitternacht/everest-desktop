@@ -102,6 +102,28 @@ hl.config({
   },
 })
 
+-- Everest liquid glass (research prototype on everest/liquid-glass): the same
+-- cards drawn from a reduced-resolution backdrop with one lens pass each. In
+-- this mode refraction is the inward shift at the edge in pixels, bulb the
+-- bezel width, clarity the share of the clear (half-resolution) layer and
+-- aberration the rim colour split. Off unless EVEREST_GLASS_LIQUID=1.
+if os.getenv("EVEREST_GLASS_LIQUID") == "1" then
+  hl.config({
+    decoration = {
+      blur = {
+        -- Five levels: the frosted layer comes up from 1/32 resolution, so regular
+        -- glass stays frosted over text; the extra levels cost almost nothing.
+        passes = 5,
+        acrylic = {
+          liquid = true,
+          refraction = 14, bulb = 22, clarity = 0, aberration = 0.02,
+          clear = { refraction = 22, bulb = 28, clarity = 0.6, aberration = 0.025 },
+        },
+      },
+    },
+  })
+end
+
 -- Over this material the Dock draws only a 5-10% frost, below the profile's
 -- 0.2 blur cutoff, which left its glass clear. Here the shell registers the
 -- Dock's card shape and blur stays inside it, so a lower cutoff is safe.
