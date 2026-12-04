@@ -166,3 +166,12 @@ EVEREST_GLASS_LIQUID=1 dev/macos/look-capture nested OUT --scale 1.6 --mode 2560
 - Secondary: MacRumors on macOS 26.1 (Clear/Tinted); Six Colors on Reduce Transparency (November 2025).
 - Code: github.com/Kyant0/AndroidLiquidGlass; github.com/whynotmake-it/flutter_liquid_glass; github.com/hyprnux/hyprglass; github.com/hyprwm/Hyprland (v0.57.2); github.com/shuding/liquid-glass; github.com/rdev/liquid-glass-react; kube.io/blog/liquid-glass-css-svg; github.com/taj-ny/kwin-effects-forceblur; github.com/aunetx/blur-my-shell; KDE KWin blur.
 - Techniques: M. Bjørge, "Bandwidth-Efficient Rendering", SIGGRAPH 2015; iquilezles.org (2D distance functions, smooth minimum); C. Schlick, 1994.
+
+## Pick up here
+
+State on 2026-12-04, waiting for the go on phases 0 and 1:
+
+- Fork branch `everest/liquid-glass` (this file, the prototype patch, the bench, the opt-in shader path and `liquid-glass/results/` with the raw measurements).
+- Hyprland dev tree worktree `work/src/hyprland-0.57.2-liquid-glass`, branch `liquid-glass`, commit "Everest liquid glass prototype" (local only; the same change is `liquid-glass/everest-liquid-glass-prototype.patch`). It has a Ninja build in `build/`, so `cmake --build build --target Hyprland` is incremental (source `work/native/toolchain/env` and put `work/native/sysroot/usr/lib/pkgconfig` on `PKG_CONFIG_PATH` first).
+- Preview packages: `work/native-liquid-glass/packages` holds the 1.3 package repacked with the prototype binary (preview use only, never install it) plus the matching hyprutils, plugins, GTK theme and icons.
+- Screenshots and the page's images: `work/look-review/liquid-glass/` (compare sheets, close-ups, morph animation, the page source).

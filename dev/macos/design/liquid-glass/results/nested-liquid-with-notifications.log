@@ -1,0 +1,64 @@
+call damage 2560x454+0+986 rects 1 shape 2560x454+0+986
+call damage 1016x1440+1544+0 rects 1 shape 1016x1440+1544+0
+call damage 768x133+897+1290 rects 1 shape 763x128+899+1293
+call damage 1016x1440+1544+0 rects 1 shape 1016x1440+1544+0
+pipeline liquid all: calls/s 1.7 ms/call 1.3572 gpu-ms/s 2.363 Mpx/call 1.0476 | cards: calls/s 1.7 ms/call 1.3572 gpu-ms/s 2.363 Mpx/call 1.0476
+call damage 768x133+897+1290 rects 1 shape 763x128+899+1293
+call damage 1016x1440+1544+0 rects 1 shape 1016x1440+1544+0
+call damage 768x133+897+1290 rects 1 shape 763x128+899+1293
+call damage 1016x1440+1544+0 rects 1 shape 1016x1440+1544+0
+call damage 768x133+897+1290 rects 1 shape 763x128+899+1293
+call damage 1016x1440+1544+0 rects 1 shape 1016x1440+1544+0
+call damage 768x133+897+1290 rects 1 shape 763x128+899+1293
+call damage 1016x1440+1544+0 rects 1 shape 1016x1440+1544+0
+call damage 768x133+897+1290 rects 1 shape 763x128+899+1293
+call damage 1016x1440+1544+0 rects 1 shape 1016x1440+1544+0
+call damage 1016x208+1544+0 rects 1 shape 1016x1440+1544+0
+call damage 768x133+897+1290 rects 1 shape 763x128+899+1293
+call damage 1016x1440+1544+0 rects 1 shape 1016x1440+1544+0
+call damage 768x133+897+1290 rects 1 shape 763x128+899+1293
+call damage 1016x1440+1544+0 rects 1 shape 1016x1440+1544+0
+call damage 768x133+897+1290 rects 1 shape 763x128+899+1293
+call damage 1016x1440+1544+0 rects 1 shape 1016x1440+1544+0
+call damage 768x133+897+1290 rects 1 shape 763x128+899+1293
+call damage 1016x1440+1544+0 rects 1 shape 1016x1440+1544+0
+call damage 768x133+897+1290 rects 1 shape 763x128+899+1293
+call damage 1016x1440+1544+0 rects 1 shape 1016x1440+1544+0
+call damage 768x133+897+1290 rects 1 shape 763x128+899+1293
+call damage 1016x1440+1544+0 rects 1 shape 1016x1440+1544+0
+call damage 768x133+897+1290 rects 1 shape 763x128+899+1293
+call damage 1016x1440+1544+0 rects 2 shape 1016x1440+1544+0
+call damage 768x133+897+1290 rects 1 shape 763x128+899+1293
+call damage 1016x1440+1544+0 rects 2 shape 1016x1440+1544+0
+call damage 768x133+897+1290 rects 1 shape 763x128+899+1293
+call damage 1016x1440+1544+0 rects 2 shape 1016x1440+1544+0
+call damage 768x133+897+1290 rects 1 shape 763x128+899+1293
+call damage 1016x1440+1544+0 rects 2 shape 1016x1440+1544+0
+call damage 768x133+897+1290 rects 1 shape 763x128+899+1293
+call damage 1016x1440+1544+0 rects 2 shape 1016x1440+1544+0
+call damage 768x133+897+1290 rects 1 shape 763x128+899+1293
+call damage 1016x1440+1544+0 rects 2 shape 1016x1440+1544+0
+call damage 768x133+897+1290 rects 1 shape 763x128+899+1293
+pipeline liquid all: calls/s 26.4 ms/call 0.7546 gpu-ms/s 19.890 Mpx/call 0.5715 | cards: calls/s 26.4 ms/call 0.7546 gpu-ms/s 19.890 Mpx/call 0.5715
+pipeline liquid all: calls/s 0.5 ms/call 1.2381 gpu-ms/s 0.569 Mpx/call 0.7826 | cards: calls/s 0.5 ms/call 1.2381 gpu-ms/s 0.569 Mpx/call 0.7826
+phase idle
+pipeline liquid all: calls/s 0.6 ms/call 1.9129 gpu-ms/s 1.086 Mpx/call 0.7826 | cards: calls/s 0.6 ms/call 1.9129 gpu-ms/s 1.086 Mpx/call 0.7826
+pipeline liquid all: calls/s 121.5 ms/call 0.7145 gpu-ms/s 86.842 Mpx/call 0.7808 | cards: calls/s 121.5 ms/call 0.7145 gpu-ms/s 86.842 Mpx/call 0.7808
+phase dock
+pipeline liquid all: calls/s 120.0 ms/call 1.0732 gpu-ms/s 128.772 Mpx/call 0.7806 | cards: calls/s 120.0 ms/call 1.0732 gpu-ms/s 128.772 Mpx/call 0.7806
+pipeline liquid all: calls/s 120.0 ms/call 1.0634 gpu-ms/s 127.602 Mpx/call 0.7806 | cards: calls/s 120.0 ms/call 1.0634 gpu-ms/s 127.602 Mpx/call 0.7806
+pipeline liquid all: calls/s 120.0 ms/call 1.1450 gpu-ms/s 137.400 Mpx/call 0.7806 | cards: calls/s 120.0 ms/call 1.1450 gpu-ms/s 137.400 Mpx/call 0.7806
+pipeline liquid all: calls/s 120.0 ms/call 0.9954 gpu-ms/s 119.442 Mpx/call 0.7806 | cards: calls/s 120.0 ms/call 0.9954 gpu-ms/s 119.442 Mpx/call 0.7806
+pipeline liquid all: calls/s 150.3 ms/call 1.0789 gpu-ms/s 162.125 Mpx/call 0.7436 | cards: calls/s 150.3 ms/call 1.0789 gpu-ms/s 162.125 Mpx/call 0.7436
+phase dock+cc
+pipeline liquid all: calls/s 180.0 ms/call 1.0441 gpu-ms/s 187.922 Mpx/call 0.7193 | cards: calls/s 180.0 ms/call 1.0441 gpu-ms/s 187.922 Mpx/call 0.7193
+pipeline liquid all: calls/s 180.0 ms/call 1.1114 gpu-ms/s 200.075 Mpx/call 0.7193 | cards: calls/s 180.0 ms/call 1.1114 gpu-ms/s 200.075 Mpx/call 0.7193
+pipeline liquid all: calls/s 180.0 ms/call 1.0366 gpu-ms/s 186.587 Mpx/call 0.7193 | cards: calls/s 180.0 ms/call 1.0366 gpu-ms/s 186.587 Mpx/call 0.7193
+pipeline liquid all: calls/s 180.0 ms/call 0.8511 gpu-ms/s 153.195 Mpx/call 0.7193 | cards: calls/s 180.0 ms/call 0.8511 gpu-ms/s 153.195 Mpx/call 0.7193
+pipeline liquid all: calls/s 208.0 ms/call 0.8693 gpu-ms/s 180.822 Mpx/call 0.7535 | cards: calls/s 208.0 ms/call 0.8693 gpu-ms/s 180.822 Mpx/call 0.7535
+phase dock+cc+menu
+pipeline liquid all: calls/s 240.0 ms/call 0.8578 gpu-ms/s 205.877 Mpx/call 0.7824 | cards: calls/s 240.0 ms/call 0.8578 gpu-ms/s 205.877 Mpx/call 0.7824
+pipeline liquid all: calls/s 240.0 ms/call 0.8815 gpu-ms/s 211.590 Mpx/call 0.7821 | cards: calls/s 240.0 ms/call 0.8815 gpu-ms/s 211.590 Mpx/call 0.7821
+pipeline liquid all: calls/s 240.0 ms/call 0.8447 gpu-ms/s 202.724 Mpx/call 0.7821 | cards: calls/s 240.0 ms/call 0.8447 gpu-ms/s 202.724 Mpx/call 0.7821
+pipeline liquid all: calls/s 240.0 ms/call 0.6394 gpu-ms/s 153.457 Mpx/call 0.7821 | cards: calls/s 240.0 ms/call 0.6394 gpu-ms/s 153.457 Mpx/call 0.7821
+pipeline liquid all: calls/s 238.2 ms/call 0.7704 gpu-ms/s 183.504 Mpx/call 0.7817 | cards: calls/s 238.2 ms/call 0.7704 gpu-ms/s 183.504 Mpx/call 0.7817

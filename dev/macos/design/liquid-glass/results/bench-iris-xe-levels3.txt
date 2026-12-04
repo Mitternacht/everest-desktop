@@ -1,0 +1,11 @@
+pipeline (2560x1440)                                 median      p10      p90
+ref: one full-screen pass                             0.237    0.236    0.265 ms
+current  dock                                         0.265    0.263    0.298 ms
+liquid   dock (own pyramid)                           0.055    0.055    0.066 ms
+liquid   dock (backdrop cached)                       0.022    0.022    0.024 ms
+current  dock+cc+menu+banner                          1.451    1.438    1.707 ms
+liquid   dock+cc+menu+banner, pyramid each            0.277    0.276    0.302 ms
+liquid   dock+cc+menu+banner, shared pyramid          0.213    0.212    0.238 ms
+liquid   dock+cc+menu+banner, backdrop cached         0.133    0.132    0.147 ms
+current  bar strip                                    0.328    0.326    0.360 ms
+liquid   bar strip (own pyramid)                      0.066    0.065    0.081 ms
