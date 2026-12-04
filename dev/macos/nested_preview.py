@@ -240,6 +240,8 @@ def start(args):
     "EVEREST_NESTED_MODE": args.mode,
     "EVEREST_NESTED_SCALE": args.scale,
   }
+  # Glass research switches (EVEREST_GLASS_LIQUID, EVEREST_GLASS_TIMING) reach the nested compositor.
+  environment.update({name: value for name, value in os.environ.items() if name.startswith("EVEREST_GLASS_")})
   if args.private_bus:
     start_bus(runtime, environment)
   (prefix / "session/bin").mkdir(parents=True, exist_ok=True)
