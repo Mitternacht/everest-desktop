@@ -144,6 +144,115 @@ run omarchy-theme-set-glass "$theme_dir"
 diff -r "$tmpdir/theme-before" "$theme_dir" || fail "leaving glassy restores the terminal files"
 pass "leaving glassy restores the terminal files byte for byte"
 
+# Where the macOS desktop draws its liquid glass, window-glassy.lua marks the
+# session, and terminals there draw their own background see-through over it.
+# The theme is marked as written for it, and the glass going away writes the
+# plain glassy files again.
+slab_marker="$tmpdir/hypr/test/everest-window-slab"
+mkdir -p "${slab_marker%/*}"
+run omarchy-hyprland-window-transparency glassy
+run omarchy-theme-set-glass "$theme_dir"
+cp -r "$theme_dir" "$tmpdir/theme-glassy"
+: >"$slab_marker"
+run omarchy-theme-set-glass "$theme_dir"
+run omarchy-theme-set-glass "$theme_dir"
+grep -qx 'opacity = 0.55' "$theme_dir/alacritty.toml" || fail "slab alacritty draws a see-through background"
+grep -qx 'alpha=0.55' "$theme_dir/foot.ini" || fail "slab foot draws a see-through background"
+grep -qx 'blur=yes' "$theme_dir/foot.ini" || fail "slab foot asks for blur"
+(( $(grep -c '^\[colors-dark\]' "$theme_dir/foot.ini") == 1 )) || fail "slab foot joins the section the theme already has"
+grep -qx 'background_opacity 0.55' "$theme_dir/kitty.conf" || fail "slab kitty draws a see-through background"
+grep -qx 'background-opacity = 0.55' "$theme_dir/ghostty.conf" || fail "slab ghostty draws a see-through background"
+grep -qx "gtk-custom-css = $ROOT/default/gtk/glass.css" "$theme_dir/ghostty.conf" || fail "slab ghostty loads the GTK backdrop blur"
+[[ $(tail -n 2 "$theme_dir/btop.theme" | head -n 1) == 'theme[main_bg]=""' ]] || fail "slab btop leaves the background to the terminal"
+for file in alacritty.toml foot.ini kitty.conf ghostty.conf btop.theme; do
+  (( $(grep -c 'omarchy-glass begin' "$theme_dir/$file") == 1 )) || fail "slab $file gets the glass once"
+done
+[[ -e $theme_dir/.everest-window-slab ]] || fail "a theme written for the slab is marked"
+if command -v foot >/dev/null; then
+  foot --check-config -c "$theme_dir/foot.ini" || fail "slab foot config is valid"
+fi
+rm "$slab_marker"
+run omarchy-theme-set-glass "$theme_dir"
+diff -r "$tmpdir/theme-glassy" "$theme_dir" || fail "without the slab, terminals are plain glassy again"
+: >"$slab_marker"
+run omarchy-theme-set-glass "$theme_dir"
+run omarchy-hyprland-window-transparency transparent
+run omarchy-theme-set-glass "$theme_dir"
+diff -r "$tmpdir/theme-before" "$theme_dir" || fail "leaving glassy restores the slab terminal files"
+rm "$slab_marker"
+pass "slab terminals draw their own background see-through, and go back to plain glassy without it"
+
+# window-glassy.lua follows whether the slab is drawn once the config has
+# loaded: it turns the terminal rules on and marks the session for
+# omarchy-theme-set-glass, and asks for the terminal files to be written again
+# whenever the theme was written for the other case, a session without the
+# glass included. Prints the enabled terminal rules, the session marker and the
+# rewrites asked for.
+follow_glassy() {
+  local macos="$1" liquid="$2"
+  HOME="$home_dir" XDG_RUNTIME_DIR="$tmpdir" XDG_STATE_HOME="$state_home" OMARCHY_PATH="$ROOT" \
+    MACOS="$macos" LIQUID="$liquid" lua - <<'LUA'
+package.path = os.getenv("OMARCHY_PATH") .. "/?.lua;" .. package.path
+_G.omarchy_macos_desktop = os.getenv("MACOS") == "1"
+local handlers, rules, spawned = {}, {}, 0
+local config = {
+  ["decoration.blur.acrylic.liquid"] = os.getenv("LIQUID") == "1" or nil,
+  ["decoration.blur.enabled"] = true,
+  ["animations.enabled"] = true,
+}
+hl = setmetatable({
+  on = function(event, handler) handlers[event] = handler end,
+  get_config = function(key) return config[key] end,
+  exec_cmd = function(command) spawned = spawned + (command:find("omarchy-theme-set-glass", 1, true) and 1 or 0) end,
+  window_rule = function(rule)
+    rule.set_enabled = function(self, enabled) self.enabled = enabled end
+    rules[#rules + 1] = rule
+    return rule
+  end,
+  plugin = { hyprbars = {} },
+}, { __index = function() return function() end end })
+require("default.hypr.helpers")
+handlers = {}
+dofile(os.getenv("OMARCHY_PATH") .. "/default/hypr/toggles/window-glassy.lua")
+handlers["hyprland.start"]()
+handlers["config.reloaded"]()
+-- Rules for foot's windows; never WezTerm's, which has no theme file to make
+-- see-through and would keep a solid body under a glass bar.
+local enabled = 0
+for _, rule in ipairs(rules) do
+  local class = rule.match.class or ""
+  if rule.enabled ~= false and class:find("|foot|", 1, true) and not class:lower():find("wez", 1, true) then
+    enabled = enabled + 1
+  end
+end
+local marker = io.open(os.getenv("XDG_RUNTIME_DIR") .. "/hypr/test/everest-window-slab", "r")
+if marker then
+  marker:close()
+end
+print(string.format("rules=%d marked=%s rewrites=%d", enabled, tostring(marker ~= nil), spawned))
+LUA
+}
+
+if command -v lua >/dev/null; then
+  live_theme="$home_dir/.local/state/omarchy/current/theme"
+  mkdir -p "$live_theme"
+  printf 'background = "#101113"\n' >"$live_theme/colors.toml"
+  [[ $(follow_glassy 0 0) == "rules=0 marked=false rewrites=0" ]] || fail "a plain glassy session is left as it is"
+  [[ $(follow_glassy 1 1) == "rules=2 marked=true rewrites=1" ]] || fail "liquid glass turns the slab on and has the terminals written for it"
+  : >"$live_theme/.everest-window-slab"
+  [[ $(follow_glassy 1 1) == "rules=2 marked=true rewrites=0" ]] || fail "terminals already written for the slab are left alone"
+  printf "background = '#101113'\n" >"$live_theme/colors.toml"
+  [[ $(follow_glassy 1 1) == "rules=2 marked=true rewrites=0" ]] || fail "a single-quoted theme background still gives the titlebar its glass"
+  mkdir -p "$toggles_dir"
+  printf 'return\n' >"$toggles_dir/low-power.lua"
+  [[ $(follow_glassy 1 1) == "rules=0 marked=false rewrites=1" ]] || fail "Low Power Mode turns the slab off and has the terminals written plain"
+  rm "$toggles_dir/low-power.lua"
+  [[ $(follow_glassy 1 0) == "rules=0 marked=false rewrites=1" ]] || fail "a core without liquid glass has no slab"
+  [[ $(follow_glassy 0 0) == "rules=0 marked=false rewrites=1" ]] || fail "a plain session writes the slab's terminal files plain again"
+  rm -rf "$home_dir/.local/state/omarchy/current"
+  pass "glassy follows whether the slab is drawn, and a session without it rewrites the terminals"
+fi
+
 # Symlinked gtk.css and theme files stay linked through glassy on and off.
 dot_dir="$tmpdir/dotfiles"
 mkdir -p "$dot_dir"

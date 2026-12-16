@@ -9,11 +9,32 @@
 # blur down unless its config asks for it, and GTK asks only under a CSS
 # backdrop-filter. Those lines go in each theme file between markers, so
 # leaving glassy takes them out again.
+#
+# Where the macOS desktop draws its liquid glass, a window's glass is one slab
+# with its titlebar, and terminals stay whole over it (window-glassy.lua): they
+# draw their own background see-through instead, so their text stays opaque.
+# window-glassy.lua marks the session while that glass is drawn, and the theme
+# is marked when its terminal files were written for it, so the session can
+# write them again when that changes (Low Power Mode, animations, a session
+# without the glass).
 
 THEME_DIR="${1:-$HOME/.local/state/omarchy/current/theme}"
 TOGGLES_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/toggles/hypr"
 GLASSY=false
 [[ -f $TOGGLES_DIR/window-glassy.lua ]] && GLASSY=true
+SLAB=false
+if [[ $GLASSY == "true" && -n $HYPRLAND_INSTANCE_SIGNATURE && -f ${XDG_RUNTIME_DIR:-}/hypr/$HYPRLAND_INSTANCE_SIGNATURE/everest-window-slab ]]; then
+  SLAB=true
+fi
+SLAB_MARKER="$THEME_DIR/.everest-window-slab"
+# Measured over the window's glass with the Everest themes, at the glyph pixel
+# with the least favourable glass behind it, over a black, dark, white and
+# colourful page: text keeps 10.3:1 (dark) and 8.2:1 (light), and the dark
+# theme's muted text 4.8:1, each above what the same terminal faded to 0.75
+# keeps. At 0.5 the dark theme's muted text fell to the 4.5:1 line; 0.55 still
+# lets 45% of the glass show through. window-glassy.lua draws the titlebar
+# with the same alpha.
+TERMINAL_OPACITY=0.55
 status=0
 
 # A literal for a sed address, whose delimiter is /.
@@ -89,7 +110,25 @@ glass() {
   append_block "$file" "#" "" "${section:+$section$'\n'}$lines"
 }
 
-if [[ $GLASSY == "true" ]]; then
+if [[ $SLAB == "true" ]]; then
+  # Alacritty's own blur works only on macOS and KDE; Hyprland blurs it anyway.
+  glass alacritty.toml '[window]' \
+    '^[[:space:]]*opacity[[:space:]]*=' "opacity = $TERMINAL_OPACITY" || status=1
+  glass foot.ini '[colors-dark]' \
+    '^[[:space:]]*alpha[[:space:]]*=' "alpha=$TERMINAL_OPACITY" \
+    '^[[:space:]]*blur[[:space:]]*=' 'blur=yes' || status=1
+  glass kitty.conf '' \
+    '^[[:space:]]*background_opacity[[:space:]]' "background_opacity $TERMINAL_OPACITY" || status=1
+  # Ghostty asks for the blur through the GTK backdrop-filter, as below.
+  glass ghostty.conf '' \
+    '^[[:space:]]*background-opacity[[:space:]]*=' "background-opacity = $TERMINAL_OPACITY" \
+    '' "gtk-custom-css = $OMARCHY_PATH/default/gtk/glass.css" || status=1
+  # btop paints its own background over the terminal's. An empty main_bg uses
+  # the terminal background; the last theme value wins, so removing the block
+  # restores the theme's colour without changing btop's user config.
+  glass btop.theme '' \
+    '^[[:space:]]*theme\[main_bg\][[:space:]]*=[[:space:]]*""' 'theme[main_bg]=""' || status=1
+elif [[ $GLASSY == "true" ]]; then
   glass foot.ini '[colors-dark]' \
     '^[[:space:]]*blur[[:space:]]*=' 'blur=yes' || status=1
   # GTK only asks Hyprland for blur under a CSS backdrop-filter, which Ghostty
@@ -116,6 +155,14 @@ else
       remove_block "$matched" "#" "" || status=1
     done < <(grep -lF "# omarchy-glass begin" "${candidates[@]}" 2>/dev/null || true)
   fi
+fi
+
+# A file that could not be written leaves the theme unmarked, so the session
+# tries again on its next reload.
+if [[ $SLAB == "true" && -d $THEME_DIR ]] && (( status == 0 )); then
+  : >"$SLAB_MARKER" || status=1
+elif [[ -e $SLAB_MARKER ]]; then
+  rm -f "$SLAB_MARKER" || status=1
 fi
 
 # Other GTK apps, such as Nautilus, read the user's gtk.css at launch, so the
