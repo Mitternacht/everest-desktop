@@ -137,7 +137,7 @@ PanelWindow {
         : Math.round(Math.max(popup.gap, Math.min(popup.height - height - popup.gap, across - height / 2)))
       radius: stack ? Style.space(18) : Style.cornerRadius
       padding: stack ? Style.space(12) : Style.spacing.sm
-      color: !stack ? Commons.Color.popups.background
+      color: !stack ? Style.surfaceFill(Commons.Color.popups.background, popup.opticalMaterial)
         : Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), popup.opticalMaterial ? 0.24 : popup.materialConfigured ? 0.94 : 0.9)
       borderSpec: popup.opticalMaterial ? Border.none()
         : stack ? Border.flat(Util.alpha(Commons.Color.foreground, 0.1), 1)

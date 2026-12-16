@@ -21,7 +21,10 @@ Item {
   property rect button: Qt.rect(0, 0, 0, 0)
   property bool overButton: false
   property bool shown: false
-  readonly property bool opticalMaterial: !Style.reduceMotion && !!shell && !!shell.shellConfig && !!shell.shellConfig.materials && shell.shellConfig.materials.layerGeometry === true
+  // The near-clear card stands on glass the compositor draws behind it. With
+  // blur off (Low Power Mode) nothing is drawn there, and the card keeps its
+  // solid fill.
+  readonly property bool opticalMaterial: Style.glassDrawn && !!shell && !!shell.shellConfig && !!shell.shellConfig.materials && shell.shellConfig.materials.layerGeometry === true
 
   readonly property var targetScreen: {
     var screens = Quickshell.screens

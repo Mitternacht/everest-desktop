@@ -27,7 +27,10 @@ PanelWindow {
   readonly property bool vertical: dock ? dock.vertical : false
   readonly property bool glass: !!dock && dock.glass
   readonly property bool materialConfigured: !!dock && !!dock.shell && !!dock.shell.shellConfig && !!dock.shell.shellConfig.materials && dock.shell.shellConfig.materials.layerGeometry === true
-  readonly property bool opticalMaterial: !Style.reduceMotion && materialConfigured
+  // The near-clear shelf stands on glass the compositor draws behind it.
+  // With blur off (Low Power Mode) nothing is drawn there, and the shelf
+  // keeps its solid fill.
+  readonly property bool opticalMaterial: Style.glassDrawn && materialConfigured
   readonly property var appearanceConfig: dock && dock.dockConfig ? dock.dockConfig : ({})
   readonly property int surfaceInset: glass ? Math.max(0, Number(appearanceConfig.padding ?? Style.space(6))) : 0
   readonly property int surfaceRadius: Math.max(Style.cornerRadius, Number(appearanceConfig.radius ?? Style.space(22)))

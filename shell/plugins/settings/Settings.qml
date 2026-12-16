@@ -106,7 +106,8 @@ Item {
       id: window
       title: Commons.I18n.t("settings.title")
       // The sidebar is translucent, so the compositor blurs what is behind the
-      // window; the pane side paints its own opaque background.
+      // window; the pane side paints its own opaque background. With blur off
+      // (Low Power Mode) the sidebar is nearly solid too.
       color: "transparent"
       implicitWidth: 960
       implicitHeight: 680
@@ -135,7 +136,7 @@ Item {
           anchors.bottom: parent.bottom
           anchors.left: parent.left
           width: Style.space(236)
-          color: Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), Commons.Color.pickAlpha("glass.panel-alpha", 0.78))
+          color: Style.surfaceFill(Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), Commons.Color.pickAlpha("glass.panel-alpha", 0.78)), Style.glassDrawn)
 
           Sidebar {
             id: sidebar

@@ -13,7 +13,10 @@ Item {
   property var shell: null
   property bool opened: false
   property var session: null
-  readonly property bool opticalMaterial: !Style.reduceMotion && !!shell && !!shell.shellConfig && !!shell.shellConfig.materials && shell.shellConfig.materials.layerGeometry === true
+  // The near-clear card stands on glass the compositor draws behind it. With
+  // blur off (Low Power Mode) nothing is drawn there, and the card keeps its
+  // solid fill.
+  readonly property bool opticalMaterial: Style.glassDrawn && !!shell && !!shell.shellConfig && !!shell.shellConfig.materials && shell.shellConfig.materials.layerGeometry === true
   readonly property var appLibrary: shell ? shell.appLibrary : null
   // App Exposé on Down needs the macOS profile's window management.
   readonly property bool windowManagement: Quickshell.env("EVEREST_WINDOW_MANAGEMENT") === "1"

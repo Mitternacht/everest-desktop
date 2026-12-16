@@ -24,7 +24,11 @@ Panel {
 
   readonly property bool vertical: bar ? bar.vertical : false
   readonly property var shellHost: bar ? bar.shell : null
-  readonly property bool opticalMaterial: !Style.reduceMotion && !!shellHost && !!shellHost.shellConfig && !!shellHost.shellConfig.materials && shellHost.shellConfig.materials.layerGeometry === true
+  // The near-clear card stands on glass the compositor draws behind it. With
+  // blur off (Low Power Mode) nothing is drawn there, so the card keeps its
+  // solid fill. On the glass, secondary text keeps most of its ink and the
+  // fills under text stay faint (Style.glassFillLimit).
+  readonly property bool opticalMaterial: Style.glassDrawn && !!shellHost && !!shellHost.shellConfig && !!shellHost.shellConfig.materials && shellHost.shellConfig.materials.layerGeometry === true
   readonly property var notificationService: shellHost && typeof shellHost.firstPartyServiceFor === "function" ? shellHost.firstPartyServiceFor("omarchy.notifications") : null
   readonly property var mediaService: shellHost && typeof shellHost.firstPartyServiceFor === "function" ? shellHost.firstPartyServiceFor("omarchy.media") : null
   readonly property var appLibrary: shellHost ? shellHost.appLibrary : null
