@@ -399,6 +399,10 @@ def stage(args):
       write(private / "session/bin" / name, f'#!/bin/bash\nset -euo pipefail\nsource "{prefix}/session/guard"\n# {reason}\nexit 0\n', executable=True)
     write_launchers(private, prefix)
     seed_profile(private, fork_copy, prefix, values, args.materials)
+    # The headless theme switch links app icons into ~/.local/share by absolute
+    # path through this temporary folder, so they dangle once the bundle moves.
+    # seed-user.py never copies ~/.local/share, so nothing reads them.
+    shutil.rmtree(private / "profile/home/.local/share/icons", ignore_errors=True)
     install_applications(private / "usr/share", fork_copy)
     required_assets = ("usr/share/icons/Everest/index.theme", "usr/share/icons/Everest/icon-theme.cache",
                        "usr/share/themes/Everest-Light/gtk-4.0/gtk.css", "usr/share/themes/Everest-Dark/gtk-4.0/gtk.css",
@@ -444,6 +448,10 @@ def stage(args):
     write(bundle / "MANIFEST.json", json.dumps(manifest, indent=2) + "\n")
     document = render((fork / "dev/macos/laptop-preview.md").read_text(), {**values, "DESTDIR": str(destination)})
     write(bundle / "INSTALL.md", document)
+    staging_links = [str(path.relative_to(bundle)) for path in bundle.rglob("*")
+                     if path.is_symlink() and Path(temporary) in Path(os.readlink(path)).parents]
+    if staging_links:
+      raise RuntimeError("links point into the temporary staging folder:\n  " + "\n  ".join(staging_links[:20]))
     bundle.rename(destination)
   print(json.dumps({"staged": str(destination), "prefix": prefix, "test_user": args.user, "materials_opt_in": args.materials,
                     "packages": expected, "host_system_modified": False}, indent=2))
