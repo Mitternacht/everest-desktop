@@ -317,6 +317,17 @@ Panel {
   // at the root; items never read containsMouse for visuals. See
   // CursorSurface for the shared chrome shared by rows and pills.
   readonly property color hoverFill: bar ? Style.hoverFillFor(bar.foreground, Commons.Color.accent) : "transparent"
+
+  // The card is see-through glass: text drawn dimmer than the foreground
+  // keeps most of its ink there (Style.glassSecondaryOpacity), as the scene
+  // shows through behind it.
+  readonly property bool glass: panel.glassCard
+  function dimmed(factor) {
+    return glass ? Util.alpha(bar.foreground, Style.glassSecondaryOpacity) : Qt.darker(bar.foreground, factor)
+  }
+  // The urgent color for text and glyphs, lightened or deepened as far as the
+  // card's background asks (Style.legibleInk).
+  readonly property color urgentInk: bar ? Style.legibleInk(bar.urgent, bar.foreground, glass) : Commons.Color.urgent
   readonly property color selectedFill: bar ? Style.selectedFillFor(bar.foreground, Commons.Color.accent) : "transparent"
 
   // scannerEnabled lives on the shared WifiDevice, which has no reference
@@ -1443,7 +1454,7 @@ Panel {
           id: heroIcon
           textFormat: Text.PlainText
           text: root.icon
-          color: root.restricted ? root.bar.urgent : root.bar.foreground
+          color: root.restricted ? root.urgentInk : root.bar.foreground
           font.family: root.bar.fontFamily
           font.pixelSize: Style.font.display
           font.letterSpacing: Style.tracking(Style.font.display)
@@ -1563,7 +1574,7 @@ Panel {
               return ""
             }
             visible: text !== ""
-            color: root.restricted ? root.bar.urgent : Qt.darker(root.bar.foreground, 1.4)
+            color: root.restricted ? root.urgentInk : root.dimmed(1.4)
             font.family: root.bar.fontFamily
             font.pixelSize: Style.font.caption
             font.letterSpacing: Style.tracking(Style.font.caption)
@@ -1617,12 +1628,12 @@ Panel {
           InfoLabel { text: Commons.I18n.t("network.ping") }
           DetailValue {
             text: root.formatPingLatency(root.internetPingLatency)
-            color: root.hasInternetPing && root.internetPingPacketLoss > 0 ? root.bar.urgent : root.bar.foreground
+            color: root.hasInternetPing && root.internetPingPacketLoss > 0 ? root.urgentInk : root.bar.foreground
           }
           InfoLabel { text: Commons.I18n.t("network.packetLoss") }
           DetailValue {
             text: root.formatPacketLoss(root.internetPingPacketLoss)
-            color: root.hasInternetPing && root.internetPingPacketLoss > 0 ? root.bar.urgent : root.bar.foreground
+            color: root.hasInternetPing && root.internetPingPacketLoss > 0 ? root.urgentInk : root.bar.foreground
           }
 
           InfoLabel { text: Commons.I18n.t("network.receiving") }
@@ -2032,11 +2043,11 @@ Panel {
     }
 
     readonly property color statusColor: {
-      if (isFailed) return root.bar.urgent
+      if (isFailed) return root.urgentInk
       if (isBusy) return root.bar.foreground
-      if (isConnected && root.kind === "wifi" && root.hasCaptivePortal) return root.bar.urgent
+      if (isConnected && root.kind === "wifi" && root.hasCaptivePortal) return root.urgentInk
       if (isConnected) return root.bar.foreground
-      return Qt.darker(root.bar.foreground, 1.5)
+      return root.dimmed(1.5)
     }
 
     implicitHeight: rowBody.implicitHeight + (isPasswordOpen ? passwordPanel.implicitHeight + Style.spacing.md : 0)
@@ -2126,7 +2137,7 @@ Panel {
           anchors.verticalCenter: parent.verticalCenter
           horizontalAlignment: Text.AlignHCenter
           text: row.forgetVisible ? "󰅙" : "󰌾"
-          color: row.forgetVisible ? root.bar.urgent : Qt.darker(root.bar.foreground, 1.4)
+          color: row.forgetVisible ? root.urgentInk : root.dimmed(1.4)
           font.family: root.bar.fontFamily
           font.pixelSize: Style.font.subtitle
           font.letterSpacing: Style.tracking(Style.font.subtitle)
@@ -2305,7 +2316,7 @@ Panel {
           horizontalAlignment: Text.AlignHCenter
           verticalAlignment: Text.AlignVCenter
           text: row.isFailed ? Commons.I18n.t("network.wrongPassword") : Commons.I18n.t("network.connecting")
-          color: row.isFailed ? root.bar.urgent : root.bar.foreground
+          color: row.isFailed ? root.urgentInk : root.bar.foreground
           font.family: root.bar.fontFamily
           font.pixelSize: Style.font.bodySmall
           font.letterSpacing: Style.tracking(Style.font.bodySmall)
@@ -2376,7 +2387,7 @@ Panel {
   component InfoLabel: Text {
     textFormat: Text.PlainText
     color: root.bar.foreground
-    opacity: 0.6
+    opacity: Style.secondaryOpacity(root.glass, 0.6)
     font.family: root.bar.fontFamily
     font.pixelSize: Style.font.bodySmall
     font.letterSpacing: Style.tracking(Style.font.bodySmall)

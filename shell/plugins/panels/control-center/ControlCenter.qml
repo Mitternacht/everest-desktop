@@ -566,7 +566,10 @@ Panel {
                       textFormat: Text.PlainText
                       text: PowerModel.profileLabel(segment.modelData, Commons.I18n.t)
                       color: Commons.Color.foreground
-                      opacity: segment.selected ? 1 : 0.7
+                      // Full ink under the pointer on glass, where the hover
+                      // fill lifts the glass behind it.
+                      opacity: segment.selected || glassGroup.liquid && segmentMouse.containsMouse ? 1
+                        : Style.secondaryOpacity(glassGroup.liquid, 0.7)
                       font.family: Style.font.family
                       font.pixelSize: Style.font.bodySmall
                       font.letterSpacing: Style.tracking(Style.font.bodySmall)
@@ -594,7 +597,7 @@ Panel {
                 text: Commons.I18n.t("common.unavailable")
                 textFormat: Text.PlainText
                 color: Commons.Color.foreground
-                opacity: 0.5
+                opacity: Style.secondaryOpacity(glassGroup.liquid, 0.5)
                 font.family: Style.font.family
                 font.pixelSize: Style.font.bodySmall
                 font.letterSpacing: Style.tracking(Style.font.bodySmall)

@@ -30,7 +30,15 @@ Item {
   property var snapshots: ({ backend: "", bootable: false, recorded: true, entries: [] })
   property bool packagesExpanded: false
 
-  readonly property bool opticalMaterial: !Style.reduceMotion && !!shell && !!shell.shellConfig && !!shell.shellConfig.materials && shell.shellConfig.materials.layerGeometry === true
+  // The near-clear card stands on glass the compositor draws behind it. With
+  // blur off (Low Power Mode) nothing is drawn there, and the card keeps its
+  // solid fill.
+  readonly property bool opticalMaterial: Style.glassDrawn && !!shell && !!shell.shellConfig && !!shell.shellConfig.materials && shell.shellConfig.materials.layerGeometry === true
+  // The opacity of secondary text, on the see-through glass and on the solid
+  // card (Style.secondaryOpacity).
+  function secondary(opacity) {
+    return Style.secondaryOpacity(opticalMaterial, opacity)
+  }
   readonly property bool online: Networking.connectivity === NetworkConnectivity.Full
   // Connectivity means something only where NetworkManager checks it.
   readonly property bool offline: Networking.backend === NetworkBackendType.NetworkManager
@@ -218,7 +226,9 @@ Item {
     opacity: enabled ? 1 : 0.45
     color: prominent
       ? Util.alpha(Commons.Color.accent, pillMouse.containsMouse ? 1 : 0.88)
-      : Util.alpha(Commons.Color.foreground, pillMouse.containsMouse ? 0.18 : 0.11)
+      // On glass, with its module's fill under it, it lifts the glass behind
+      // its label no more than Style.glassFillLimit.
+      : Util.alpha(Commons.Color.foreground, root.opticalMaterial ? (pillMouse.containsMouse ? 0.08 : 0.05) : pillMouse.containsMouse ? 0.18 : 0.11)
     border.width: activeFocus ? 2 : 0
     border.color: Commons.Color.foreground
     Accessible.role: Accessible.Button
@@ -359,7 +369,7 @@ Item {
                 width: parent.width
                 visible: text !== ""
                 text: root.detail()
-                opacity: 0.8
+                opacity: root.secondary(0.8)
               }
 
               Label {
@@ -367,7 +377,7 @@ Item {
                 text: root.lastUpdated > 0
                   ? I18n.t("softwareUpdate.lastUpdated").replace("%1", root.formatTime(root.lastUpdated))
                   : I18n.t("softwareUpdate.neverUpdated")
-                opacity: 0.6
+                opacity: root.secondary(0.6)
                 font.pixelSize: Style.font.bodySmall
                 font.letterSpacing: Style.tracking(Style.font.bodySmall)
               }
@@ -376,7 +386,7 @@ Item {
                 width: parent.width
                 visible: root.offline
                 text: I18n.t("softwareUpdate.offline")
-                color: Commons.Color.urgent
+                color: Style.legibleInk(Commons.Color.urgent, Commons.Color.foreground, root.opticalMaterial)
                 font.pixelSize: Style.font.bodySmall
                 font.letterSpacing: Style.tracking(Style.font.bodySmall)
               }
@@ -404,7 +414,7 @@ Item {
                 width: parent.width
                 visible: root.canUpdate
                 text: I18n.t("softwareUpdate.terminalNote")
-                opacity: 0.6
+                opacity: root.secondary(0.6)
                 font.pixelSize: Style.font.bodySmall
                 font.letterSpacing: Style.tracking(Style.font.bodySmall)
               }
@@ -435,7 +445,7 @@ Item {
                   id: chevron
                   anchors.right: parent.right
                   text: root.packagesExpanded ? I18n.t("softwareUpdate.hide") : I18n.t("softwareUpdate.show")
-                  opacity: 0.6
+                  opacity: root.secondary(0.6)
                 }
 
                 MouseArea {
@@ -484,7 +494,7 @@ Item {
                     horizontalAlignment: Text.AlignRight
                     font.pixelSize: Style.font.bodySmall
                     font.letterSpacing: Style.tracking(Style.font.bodySmall)
-                    opacity: 0.65
+                    opacity: root.secondary(0.65)
                     text: packageRow.modelData.commits > 0
                       ? I18n.tn("softwareUpdate.commits", packageRow.modelData.commits).arg(I18n.formatNumber(packageRow.modelData.commits))
                       : packageRow.modelData.from + " → " + packageRow.modelData.to
@@ -507,7 +517,7 @@ Item {
                 text: !root.snapshots.recorded ? I18n.t("softwareUpdate.restoreUnrecorded")
                   : root.snapshots.entries.length === 0 ? I18n.t("softwareUpdate.restoreNone")
                   : I18n.t("softwareUpdate.restoreExplain")
-                opacity: 0.7
+                opacity: root.secondary(0.7)
                 font.pixelSize: Style.font.bodySmall
                 font.letterSpacing: Style.tracking(Style.font.bodySmall)
               }
@@ -541,7 +551,7 @@ Item {
                     elide: Text.ElideRight
                     font.pixelSize: Style.font.bodySmall
                     font.letterSpacing: Style.tracking(Style.font.bodySmall)
-                    opacity: 0.65
+                    opacity: root.secondary(0.65)
                     text: (snapshotRow.modelData.time > 0 ? snapshotRow.modelData.description + "  " : "") + "#" + snapshotRow.modelData.number
                   }
                 }
@@ -566,7 +576,7 @@ Item {
               Label {
                 width: parent.width
                 text: root.recoverySteps
-                opacity: 0.8
+                opacity: root.secondary(0.8)
                 font.pixelSize: Style.font.bodySmall
                 font.letterSpacing: Style.tracking(Style.font.bodySmall)
                 lineHeight: 1.25

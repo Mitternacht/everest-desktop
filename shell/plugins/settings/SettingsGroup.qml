@@ -49,7 +49,7 @@ Column {
     width: parent.width
     leftPadding: Style.space(4)
     text: group.note
-    color: Commons.Color.muted
+    color: Style.secondaryInk(Commons.Color.foreground)
     font.family: Style.font.family
     font.pixelSize: Style.font.caption
     wrapMode: Text.WordWrap

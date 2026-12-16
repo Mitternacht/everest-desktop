@@ -123,7 +123,7 @@ SettingsPage {
       Text {
         textFormat: Text.PlainText
         text: String(pane.status.ip || "")
-        color: Commons.Color.muted
+        color: Style.secondaryInk(Commons.Color.foreground)
         font.family: Style.font.family
         font.pixelSize: Style.font.body
       }
@@ -190,7 +190,7 @@ SettingsPage {
             visible: pane.failedSsid === networkRow.modelData.ssid
             width: parent.width
             text: pane.failure || Commons.I18n.t("settings.wifi.failed")
-            color: Commons.Color.urgent
+            color: Style.legibleInk(Commons.Color.urgent, Commons.Color.foreground, false)
             font.family: Style.font.family
             font.pixelSize: Style.font.caption
             wrapMode: Text.WordWrap

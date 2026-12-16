@@ -62,7 +62,7 @@ BorderSurface {
         textFormat: Text.PlainText
         text: root.available ? root.reading : Commons.I18n.t("common.unavailable")
         color: Commons.Color.foreground
-        opacity: 0.6
+        opacity: Style.secondaryOpacity(root.glass, 0.6)
         font.family: Style.font.family
         font.pixelSize: Style.font.caption
         font.letterSpacing: Style.tracking(Style.font.caption)

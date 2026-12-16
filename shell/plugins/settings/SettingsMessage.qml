@@ -19,7 +19,7 @@ Column {
     textFormat: Text.PlainText
     anchors.horizontalCenter: parent.horizontalCenter
     text: message.glyph
-    color: Commons.Color.muted
+    color: Style.secondaryInk(Commons.Color.foreground)
     font.family: Style.font.family
     font.pixelSize: Style.font.displayLarge * 1.6
   }
@@ -41,7 +41,7 @@ Column {
     width: parent.width
     horizontalAlignment: Text.AlignHCenter
     text: message.detail
-    color: Commons.Color.muted
+    color: Style.secondaryInk(Commons.Color.foreground)
     font.family: Style.font.family
     font.pixelSize: Style.font.body
     wrapMode: Text.WordWrap

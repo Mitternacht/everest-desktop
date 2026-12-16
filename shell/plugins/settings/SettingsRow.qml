@@ -97,7 +97,7 @@ Item {
         visible: row.description !== ""
         width: parent.width
         text: row.description
-        color: Commons.Color.muted
+        color: Style.secondaryInk(Commons.Color.foreground)
         font.family: Style.font.family
         font.pixelSize: Style.font.caption
         wrapMode: Text.WordWrap

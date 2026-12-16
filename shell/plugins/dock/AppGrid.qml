@@ -13,15 +13,17 @@ Item {
 
   property bool opened: false
   // Over the profile's glass the grid is a card of it, like Spotlight: the
-  // compositor draws the glass, so there is no scrim, fill or outline.
+  // compositor draws the glass, so there is no scrim, fill or outline. With
+  // blur off (Low Power Mode) there is no glass, and the grid is a solid card.
   readonly property bool glass: {
     var shell = dock ? dock.shell : null
-    return !Style.reduceMotion && !!shell && !!shell.shellConfig && !!shell.shellConfig.materials
+    return Style.glassDrawn && !!shell && !!shell.shellConfig && !!shell.shellConfig.materials
       && shell.shellConfig.materials.layerGeometry === true
   }
   readonly property real cardRadius: glass ? Style.space(24) : Style.cornerRadius
-  // Secondary text stays readable where the glass sits over a bright window.
-  readonly property real secondaryOpacity: glass ? 0.78 : 0.58
+  // Secondary text stays readable where the glass sits over a bright window,
+  // and on the solid card (Style.secondaryOpacity).
+  readonly property real secondaryOpacity: Style.secondaryOpacity(glass, 0.58)
   // While an app is dragged out toward the dock, the grid steps aside so the
   // dock shows through, and the app's icon follows the pointer. The grid keeps
   // the pointer for as long as the button is held, and tells the dock where it
@@ -459,7 +461,9 @@ Item {
                 textFormat: Text.PlainText
                 text: root.appLibrary ? root.appLibrary.version(cell.modelData) : ""
                 color: Commons.Color.menu.text
-                opacity: root.secondaryOpacity
+                // Shown on the selected cell only: on glass that fill lifts the
+                // glass behind it, and the version takes full ink.
+                opacity: root.glass ? 1 : root.secondaryOpacity
                 font.family: Style.font.menuFamily
                 font.pixelSize: Style.font.caption
                 font.letterSpacing: Style.tracking(Style.font.caption)
@@ -511,7 +515,7 @@ Item {
             textFormat: Text.PlainText
             text: Commons.I18n.t("dock.noAppsMatch").arg(root.filterText)
             color: Commons.Color.menu.text
-            opacity: 0.7
+            opacity: Style.secondaryOpacity(root.glass, 0.7)
             font.family: Style.font.menuFamily
             font.pixelSize: Style.font.title
             font.letterSpacing: Style.tracking(Style.font.title)

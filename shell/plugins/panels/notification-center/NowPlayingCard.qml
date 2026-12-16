@@ -50,7 +50,7 @@ TodayCard {
           textFormat: Text.PlainText
           text: "󰝚"
           color: Commons.Color.foreground
-          opacity: 0.6
+          opacity: root.secondary(0.6)
           font.family: Style.font.family
           font.pixelSize: Style.font.iconLarge
         }
@@ -78,7 +78,7 @@ TodayCard {
           textFormat: Text.PlainText
           text: root.hasMedia ? String(root.media.artist || "") : ""
           color: Commons.Color.foreground
-          opacity: 0.65
+          opacity: root.secondary(0.65)
           font.family: Style.font.family
           font.pixelSize: Style.font.caption
           font.letterSpacing: Style.tracking(Style.font.caption)
@@ -107,7 +107,7 @@ TodayCard {
       textFormat: Text.PlainText
       text: Commons.I18n.t("media.nothingPlaying")
       color: Commons.Color.foreground
-      opacity: 0.6
+      opacity: root.secondary(0.6)
       font.family: Style.font.family
       font.pixelSize: Style.font.bodySmall
       font.letterSpacing: Style.tracking(Style.font.bodySmall)

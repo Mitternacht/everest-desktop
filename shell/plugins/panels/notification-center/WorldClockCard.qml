@@ -55,7 +55,7 @@ TodayCard {
       textFormat: Text.PlainText
       text: Commons.I18n.t("elsewhen.loadingZones")
       color: Commons.Color.foreground
-      opacity: 0.6
+      opacity: root.secondary(0.6)
       font.family: Style.font.family
       font.pixelSize: Style.font.bodySmall
       font.letterSpacing: Style.tracking(Style.font.bodySmall)
@@ -94,7 +94,7 @@ TodayCard {
             textFormat: Text.PlainText
             text: [root.dayText(city.modelData), root.offsetText(city.modelData)].filter(function(part) { return part !== "" }).join(", ")
             color: Commons.Color.foreground
-            opacity: 0.55
+            opacity: root.secondary(0.55)
             font.family: Style.font.family
             font.pixelSize: Style.font.caption
             font.letterSpacing: Style.tracking(Style.font.caption)

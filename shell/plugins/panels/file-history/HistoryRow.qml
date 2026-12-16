@@ -10,7 +10,10 @@ Rectangle {
   property string title: ""
   property string detail: ""
   property bool selected: false
+  // A row for something that is not there, and cannot be picked: faint.
   property bool dimmed: false
+  // The row stands on see-through glass: its detail keeps most of its ink.
+  property bool glass: false
   property color mark: "transparent"
   signal clicked()
   signal doubleClicked()
@@ -68,7 +71,9 @@ Rectangle {
     textFormat: Text.PlainText
     text: row.detail
     color: Commons.Color.popups.text
-    opacity: 0.55
+    // Full ink on the selection's accent fill, which darkens the light
+    // theme's solid card under it.
+    opacity: row.dimmed ? 0.55 : row.selected ? 1 : Style.secondaryOpacity(row.glass, 0.55)
     font.family: Style.font.family
     font.pixelSize: Style.font.caption
   }

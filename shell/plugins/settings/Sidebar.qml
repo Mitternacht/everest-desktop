@@ -86,7 +86,7 @@ Item {
         width: parent.width - x * 2
         height: Style.space(32)
         radius: Style.space(8)
-        color: entry.selected ? Commons.Color.pick("glass.active", Commons.Color.accent)
+        color: entry.selected ? Style.legibleFill(Commons.Color.pick("glass.active", Commons.Color.accent), "#ffffff")
           : pointer.containsMouse ? Util.alpha(Commons.Color.foreground, 0.08)
           : "transparent"
 
@@ -142,7 +142,7 @@ Item {
     anchors.horizontalCenter: parent.horizontalCenter
     visible: sidebar.panes.length === 0
     text: Commons.I18n.t("settings.noResults")
-    color: Commons.Color.muted
+    color: Style.secondaryInk(Commons.Color.foreground)
     font.family: Style.font.family
     font.pixelSize: Style.font.body
   }

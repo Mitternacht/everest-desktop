@@ -63,6 +63,9 @@ Panel {
   // Mouse hover on a target updates root state via the components' `hovered`
   // signal so keyboard cursor and pointer share one highlight.
   readonly property var scalePresets: ["1", "1.25", "1.6", "2", "3", "4"]
+  // Colored text, lightened or deepened as far as the card's background asks
+  // (Style.legibleInk).
+  readonly property color accentInk: Style.legibleInk(Commons.Color.accent, bar ? bar.foreground : Commons.Color.foreground, panel.glassCard)
   // One entry per display that's on, in Hyprland's order, with the scales its
   // mode can reach and the resolutions it offers. Brightness stays out of it,
   // in brightnessLevels, so a slider moving doesn't rebuild the picker.
@@ -953,7 +956,7 @@ Panel {
                 visible: text !== ""
                 textFormat: Text.PlainText
                 text: root.current ? root.current.specs : ""
-                color: Qt.darker(root.bar.foreground, 1.4)
+                color: Style.secondaryInk(root.bar.foreground)
                 font.family: root.bar.fontFamily
                 font.pixelSize: Style.font.caption
                 font.weight: Font.DemiBold
@@ -988,7 +991,7 @@ Panel {
 
                   text: root.displayGlyph(modelData)
                   textFormat: Text.PlainText
-                  color: current ? Commons.Color.accent : (hot ? root.bar.foreground : Qt.darker(root.bar.foreground, 1.55))
+                  color: current ? root.accentInk : (hot ? root.bar.foreground : Style.secondaryInk(root.bar.foreground))
                   font.family: root.bar.fontFamily
                   font.pixelSize: Style.font.icon
 
@@ -1039,7 +1042,7 @@ Panel {
                 id: brightnessPercent
                 textFormat: Text.PlainText
                 text: Commons.I18n.formatNumber(Math.round(brightnessSlider.dragging ? brightnessSlider.liveValue : root.currentBrightness)) + "%"
-                color: Qt.darker(root.bar.foreground, 1.4)
+                color: Style.secondaryInk(root.bar.foreground)
                 font.family: root.bar.fontFamily
                 font.pixelSize: Style.font.caption
                 font.weight: Font.DemiBold
@@ -1110,7 +1113,7 @@ Panel {
                 text: Commons.I18n.formatNumber(textSizeSlider.dragging
                        ? root.textSizeStops[Math.round(textSizeSlider.liveValue)]
                        : root.displayedTextPx()) + "px"
-                color: Qt.darker(root.bar.foreground, 1.4)
+                color: Style.secondaryInk(root.bar.foreground)
                 font.family: root.bar.fontFamily
                 font.pixelSize: Style.font.caption
                 font.weight: Font.DemiBold
@@ -1221,7 +1224,7 @@ Panel {
                 id: resolutionCurrent
                 textFormat: Text.PlainText
                 text: root.current ? root.current.current.replace("x", "×") : ""
-                color: Qt.darker(root.bar.foreground, 1.4)
+                color: Style.secondaryInk(root.bar.foreground)
                 font.family: root.bar.fontFamily
                 font.pixelSize: Style.font.caption
                 font.weight: Font.DemiBold
@@ -1283,7 +1286,7 @@ Panel {
                 id: refreshCurrent
                 textFormat: Text.PlainText
                 text: root.current ? Commons.I18n.formatNumber(Math.round(root.current.refreshRate)) + " Hz" : ""
-                color: Qt.darker(root.bar.foreground, 1.4)
+                color: Style.secondaryInk(root.bar.foreground)
                 font.family: root.bar.fontFamily
                 font.pixelSize: Style.font.caption
                 font.weight: Font.DemiBold
@@ -1395,7 +1398,7 @@ Panel {
               wrapMode: Text.WordWrap
               textFormat: Text.PlainText
               text: root.layoutMovable ? Commons.I18n.t("monitor.layoutHint") : Commons.I18n.t("monitor.rotateHint")
-              color: Qt.darker(root.bar.foreground, 1.55)
+              color: Style.secondaryInk(root.bar.foreground)
               font.family: root.bar.fontFamily
               font.pixelSize: Style.font.caption
               opacity: shown ? 1 : 0
@@ -1540,7 +1543,7 @@ Panel {
 
     text: mode === "mirror" ? Commons.I18n.t("monitor.mirror") : Commons.I18n.t("monitor.extend")
     textFormat: Text.PlainText
-    color: current ? Commons.Color.accent : (hot ? root.bar.foreground : Qt.darker(root.bar.foreground, 1.55))
+    color: current ? root.accentInk : (hot ? root.bar.foreground : Style.secondaryInk(root.bar.foreground))
     font.family: root.bar.fontFamily
     font.pixelSize: Style.font.caption
     font.weight: current || hot ? Font.DemiBold : Font.Normal

@@ -201,7 +201,8 @@ PanelWindow {
           wrapMode: Text.WordWrap
           text: Commons.I18n.t("dock.downloadsEmpty")
           color: Commons.Color.foreground
-          opacity: 0.7
+          // On the stack's see-through glass, most of its ink.
+          opacity: Style.secondaryOpacity(popup.opticalMaterial, 0.7)
           font.family: Style.font.family
           font.pixelSize: Style.font.body
           font.letterSpacing: Style.tracking(Style.font.body)

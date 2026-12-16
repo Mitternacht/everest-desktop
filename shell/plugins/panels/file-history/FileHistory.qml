@@ -55,6 +55,14 @@ Item {
   readonly property bool canGoUp: folder !== "" && mount !== "" && folder !== mount
   readonly property var formatLocale: Qt.locale(Commons.I18n.formatLocale)
   readonly property bool needsSetup: errorCode === "not-configured" || errorCode === "no-permission"
+  // The card stands on glass the compositor draws behind it (the profile's
+  // layer material, with blur on): its secondary text keeps most of its ink
+  // there, as the scene shows through (Style.secondaryOpacity).
+  readonly property bool glass: Style.glassDrawn && !!shell && !!shell.shellConfig && !!shell.shellConfig.materials
+    && shell.shellConfig.materials.layerGeometry === true
+  function secondary(opacity) {
+    return Style.secondaryOpacity(glass, opacity)
+  }
 
   function open(payloadJson) {
     var payload = {}
@@ -376,7 +384,7 @@ Item {
               textFormat: Text.PlainText
               text: Model.displayPath(root.folder, root.home)
               color: Commons.Color.popups.text
-              opacity: 0.6
+              opacity: root.secondary(0.6)
               font.family: Style.font.family
               font.pixelSize: Style.font.caption
               elide: Text.ElideMiddle
@@ -429,7 +437,7 @@ Item {
             textFormat: Text.PlainText
             text: Commons.I18n.t("fileHistory.notSetUpBody")
             color: Commons.Color.popups.text
-            opacity: 0.65
+            opacity: root.secondary(0.65)
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
             font.family: Style.font.family
@@ -485,7 +493,7 @@ Item {
                 textFormat: Text.PlainText
                 text: root.dayText(moment.modelData.time)
                 color: Commons.Color.popups.text
-                opacity: 0.55
+                opacity: root.secondary(0.55)
                 elide: Text.ElideRight
                 font.family: Style.font.family
                 font.pixelSize: Style.font.caption
@@ -494,6 +502,7 @@ Item {
 
               HistoryRow {
                 width: parent.width
+                glass: root.glass
                 title: root.timeText(moment.modelData.time)
                 detail: !moment.modelData.exists ? Commons.I18n.t("fileHistory.notThere") : ""
                 dimmed: !moment.modelData.exists
@@ -534,6 +543,7 @@ Item {
               id: item
               required property var modelData
               width: ListView.view.width
+              glass: root.glass
               glyph: root.glyphFor(modelData.kind)
               title: modelData.name
               detail: modelData.state === "deleted" ? Commons.I18n.t("fileHistory.deleted")
@@ -557,7 +567,7 @@ Item {
               : root.snapshot < 0 ? Commons.I18n.t("fileHistory.noSnapshots")
               : Commons.I18n.t("fileHistory.emptyFolder")
             color: Commons.Color.popups.text
-            opacity: 0.55
+            opacity: root.secondary(0.55)
             wrapMode: Text.Wrap
             horizontalAlignment: Text.AlignHCenter
             font.family: Style.font.family
@@ -588,7 +598,7 @@ Item {
               textFormat: Text.PlainText
               text: Commons.I18n.t("fileHistory.selectItem")
               color: Commons.Color.popups.text
-              opacity: 0.55
+              opacity: root.secondary(0.55)
               wrapMode: Text.Wrap
               horizontalAlignment: Text.AlignHCenter
               font.family: Style.font.family
@@ -618,7 +628,7 @@ Item {
                   : Commons.I18n.t("fileHistory.modified").arg(root.momentText(root.selectedEntry.modified))
                     + (root.selectedEntry.kind === "file" ? " · " + root.sizeText(root.selectedEntry.size) : "")
                 color: Commons.Color.popups.text
-                opacity: 0.6
+                opacity: root.secondary(0.6)
                 wrapMode: Text.Wrap
                 font.family: Style.font.family
                 font.pixelSize: Style.font.caption
@@ -678,7 +688,7 @@ Item {
                   textFormat: Text.PlainText
                   text: root.selectedEntry ? root.glyphFor(root.selectedEntry.kind) : ""
                   color: Commons.Color.popups.text
-                  opacity: 0.7
+                  opacity: root.secondary(0.7)
                   font.family: Style.font.family
                   font.pixelSize: Style.space(44)
                 }
@@ -688,7 +698,7 @@ Item {
                   text: frame.type === "folder" ? Commons.I18n.tn("fileHistory.items", root.details.count).arg(Commons.I18n.formatNumber(root.details.count))
                     : Commons.I18n.t("fileHistory.noPreview")
                   color: Commons.Color.popups.text
-                  opacity: 0.6
+                  opacity: root.secondary(0.6)
                   font.family: Style.font.family
                   font.pixelSize: Style.font.caption
                 }
@@ -709,7 +719,7 @@ Item {
                 textFormat: Text.PlainText
                 text: Commons.I18n.t("fileHistory.versions")
                 color: Commons.Color.popups.text
-                opacity: 0.55
+                opacity: root.secondary(0.55)
                 font.family: Style.font.family
                 font.pixelSize: Style.font.caption
                 font.weight: Font.DemiBold
@@ -732,6 +742,7 @@ Item {
                 delegate: HistoryRow {
                   required property var modelData
                   width: ListView.view.width
+                  glass: root.glass
                   implicitHeight: Style.space(26)
                   title: root.momentText(modelData.time)
                   detail: modelData.current ? Commons.I18n.t("fileHistory.sameAsNow")
@@ -775,7 +786,7 @@ Item {
           text: root.requested !== "" && root.requested === root.restoreKey
             ? Commons.I18n.t("fileHistory.restoreStarted") : Commons.I18n.t("fileHistory.restoreHint")
           color: Commons.Color.popups.text
-          opacity: root.requested !== "" && root.requested === root.restoreKey ? 1 : 0.5
+          opacity: root.requested !== "" && root.requested === root.restoreKey ? 1 : root.secondary(0.5)
           elide: Text.ElideRight
           font.family: Style.font.family
           font.pixelSize: Style.font.caption

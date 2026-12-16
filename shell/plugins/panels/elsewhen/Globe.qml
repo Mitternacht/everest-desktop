@@ -12,8 +12,9 @@ Item {
   id: root
 
   property color foreground: Commons.Color.foreground
-  property color dim: Qt.darker(foreground, 1.55)
-  property color fainter: Qt.darker(foreground, 2.1)
+  property color dim: Style.secondaryInk(foreground)
+  property color fainter: Style.secondaryInk(foreground)
+  property color accent: Commons.Color.accent
   property color daylightMarker
   // Passed in so the footer's moon agrees with the rows' strips.
   property real moonPhase: 0.5
@@ -630,6 +631,7 @@ Item {
     foreground: root.foreground
     dim: root.dim
     fainter: root.fainter
+    accent: root.accent
     daylightMarker: root.daylightMarker
     fontFamily: root.fontFamily
     onOffsetClicked: root.offsetModeToggleRequested()

@@ -13,7 +13,7 @@ Rectangle {
   property bool hasCursor: false
   property string fontFamily: Style.font.family
   readonly property bool hot: heroMouse.containsMouse || hasCursor
-  readonly property color grey: Qt.darker(Commons.Color.foreground, 1.55)
+  readonly property color grey: Style.secondaryInk(Commons.Color.foreground)
 
   implicitWidth: Style.space(34)
   implicitHeight: implicitWidth

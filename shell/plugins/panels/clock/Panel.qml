@@ -384,7 +384,7 @@ Panel {
                   anchors.verticalCenter: parent.verticalCenter
                   text: Commons.I18n.t("clock.born")
                   textFormat: Text.PlainText
-                  color: Qt.darker(root.contentForeground, 1.5)
+                  color: Style.secondaryInk(root.contentForeground)
                   font.family: root.contentFontFamily
                   font.pixelSize: Style.font.bodySmall
                 }
@@ -407,7 +407,7 @@ Panel {
                   leftPadding: Style.space(6)
                   text: Commons.I18n.t("clock.liveTo")
                   textFormat: Text.PlainText
-                  color: Qt.darker(root.contentForeground, 1.5)
+                  color: Style.secondaryInk(root.contentForeground)
                   font.family: root.contentFontFamily
                   font.pixelSize: Style.font.bodySmall
                 }
@@ -432,7 +432,7 @@ Panel {
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
                 text: Commons.I18n.formatNumber(root.today.getFullYear())
-                color: Qt.darker(root.contentForeground, 1.5)
+                color: Style.secondaryInk(root.contentForeground)
                 font.family: root.contentFontFamily
                 font.pixelSize: Style.font.bodySmall
               }
@@ -493,7 +493,7 @@ Panel {
                 anchors.verticalCenter: parent.verticalCenter
                 text: Commons.I18n.t("clock.life")
                 textFormat: Text.PlainText
-                color: Qt.darker(root.contentForeground, 1.5)
+                color: Style.secondaryInk(root.contentForeground)
                 font.family: root.contentFontFamily
                 font.pixelSize: Style.font.bodySmall
               }
@@ -593,7 +593,7 @@ Panel {
                     text: Commons.I18n.t("clock.weekShort")
                     color: weekStartMouse.containsMouse
                       ? Style.hoverStateColor(root.contentForeground, Commons.Color.accent)
-                      : Qt.darker(root.contentForeground, 1.9)
+                      : Style.secondaryInk(root.contentForeground)
                     font.family: root.contentFontFamily
                     font.pixelSize: Style.font.caption
                     font.weight: Font.DemiBold
@@ -630,7 +630,7 @@ Panel {
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
                     text: root.weekdayLabel(modelData)
-                    color: Qt.darker(root.contentForeground, 1.5)
+                    color: Style.secondaryInk(root.contentForeground)
                     font.family: root.contentFontFamily
                     font.pixelSize: Style.font.caption
                     font.weight: Font.DemiBold
@@ -652,7 +652,7 @@ Panel {
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
                     text: Commons.I18n.formatNumber(modelData.week)
-                    color: Qt.darker(root.contentForeground, 1.9)
+                    color: Style.secondaryInk(root.contentForeground)
                     font.family: root.contentFontFamily
                     font.pixelSize: Style.font.caption
                   }
@@ -682,7 +682,7 @@ Panel {
                         anchors.centerIn: parent
                         text: Commons.I18n.formatNumber(modelData.day)
                         color: modelData.inMonth
-                          ? (modelData.weekend ? Qt.darker(root.contentForeground, 1.45) : root.contentForeground)
+                          ? (modelData.weekend ? Style.secondaryInk(root.contentForeground) : root.contentForeground)
                           : Qt.darker(root.contentForeground, 2.2)
                         font.family: root.contentFontFamily
                         font.pixelSize: Style.font.body
@@ -736,7 +736,7 @@ Panel {
                 width: Style.space(130)
                 horizontalAlignment: Text.AlignHCenter
                 text: Util.capitalized(root.monthYearLabel)
-                color: Qt.darker(root.contentForeground, 1.4)
+                color: Style.secondaryInk(root.contentForeground)
                 font.family: root.contentFontFamily
                 font.pixelSize: Style.font.body
               }

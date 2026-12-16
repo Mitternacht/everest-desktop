@@ -40,8 +40,14 @@ Panel {
   ]
   readonly property string heroPhraseText: activePhrases[phraseIndex % activePhrases.length]
   readonly property color foreground: bar ? bar.foreground : Commons.Color.foreground
-  readonly property color urgent: bar ? bar.urgent : Commons.Color.urgent
-  readonly property color dim: Qt.darker(foreground, 1.55)
+  // For the error line: lightened or deepened as far as the card's background
+  // asks (Style.legibleInk).
+  readonly property color urgent: Style.legibleInk(bar ? bar.urgent : Commons.Color.urgent, foreground, glass)
+  // The card is see-through glass: text drawn dimmer than the foreground
+  // keeps most of its ink there (Style.glassSecondaryOpacity), as the scene
+  // shows through behind it.
+  readonly property bool glass: panel.glassCard
+  readonly property color dim: glass ? Util.alpha(foreground, Style.glassSecondaryOpacity) : Qt.darker(foreground, 1.55)
   readonly property string fontFamily: bar ? bar.fontFamily : Style.font.family
   readonly property color iconColor: dropbox.authenticated && dropbox.active ? foreground : dim
   readonly property string toggleHint: dropbox.active ? Commons.I18n.t("dropbox.pauseSyncing") : Commons.I18n.t("dropbox.resumeSyncing")
@@ -594,7 +600,7 @@ Panel {
   component InfoLabel: Text {
     textFormat: Text.PlainText
     color: root.foreground
-    opacity: 0.6
+    opacity: Style.secondaryOpacity(root.glass, 0.6)
     font.family: root.fontFamily
     font.pixelSize: Style.font.bodySmall
   }

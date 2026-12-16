@@ -16,6 +16,9 @@ Column {
   property var appLibrary: null
   property double now: Date.now()
   property bool hasCursor: false
+  // The group stands on see-through glass: its cards and buttons keep their
+  // fills faint and its secondary text keeps most of its ink.
+  property bool glass: false
 
   signal toggleRequested()
   signal acted()
@@ -73,7 +76,7 @@ Column {
         textFormat: Text.PlainText
         text: Commons.I18n.formatNumber(root.count)
         color: Commons.Color.foreground
-        opacity: 0.5
+        opacity: Style.secondaryOpacity(root.glass, 0.5)
         font.family: Style.font.family
         font.pixelSize: Style.font.caption
         font.letterSpacing: Style.tracking(Style.font.caption)
@@ -142,6 +145,7 @@ Column {
       service: root.service
       appLibrary: root.appLibrary
       now: root.now
+      glass: root.glass
       hasCursor: root.hasCursor && !root.expanded
       stacked: root.stackable
       onOpenRequested: root.toggleRequested()
@@ -162,6 +166,7 @@ Column {
       service: root.service
       appLibrary: root.appLibrary
       now: root.now
+      glass: root.glass
       onActed: root.acted()
 
       // Opening a group lays its cards out from under the newest one.
@@ -187,7 +192,7 @@ Column {
     width: glyph !== "" ? height : label.implicitWidth + Style.space(16)
     height: Style.space(22)
     radius: height / 2
-    color: Util.alpha(Commons.Color.foreground, buttonMouse.containsMouse ? 0.2 : 0.1)
+    color: Util.alpha(Commons.Color.foreground, buttonMouse.containsMouse ? (root.glass ? Style.glassFillLimit : 0.2) : 0.1)
     border.width: highlighted ? 1 : 0
     border.color: Util.alpha(Commons.Color.accent, 0.8)
 

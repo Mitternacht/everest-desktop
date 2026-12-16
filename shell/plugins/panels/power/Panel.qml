@@ -24,6 +24,13 @@ Panel {
   readonly property var batteryService: bar && bar.shell && typeof bar.shell.firstPartyServiceFor === "function"
     ? bar.shell.firstPartyServiceFor("omarchy.battery") : null
   readonly property bool showPercentage: setting("showPercentage", false) === true
+  // The card is see-through glass: text drawn dimmer than the foreground
+  // keeps most of its ink there (Style.glassSecondaryOpacity), as the scene
+  // shows through behind it.
+  readonly property bool glass: panel.glassCard
+  function dimmed(factor) {
+    return glass ? Util.alpha(bar.foreground, Style.glassSecondaryOpacity) : Qt.darker(bar.foreground, factor)
+  }
   // With the percentage shown the button paints a text block wider than an
   // icon, so the open-panel mark takes the painted width instead of the
   // icon-sized fraction of the slot the fallback assumes.
@@ -541,7 +548,7 @@ Panel {
               id: heroStatus
               textFormat: Text.PlainText
               text: root.heroStatusText
-              color: Qt.darker(root.bar.foreground, 1.4)
+              color: root.dimmed(1.4)
               font.family: root.bar.fontFamily
               font.pixelSize: Style.font.caption
               font.letterSpacing: Style.tracking(Style.font.caption)
@@ -693,7 +700,7 @@ Panel {
               id: s0ixWarnIcon
               text: "󰀦"
               textFormat: Text.PlainText
-              color: Commons.Color.warning
+              color: Style.legibleInk(Commons.Color.warning, root.bar.foreground, root.glass)
               font.family: root.bar.fontFamily
               font.pixelSize: Style.font.caption
               font.letterSpacing: Style.tracking(Style.font.caption)
@@ -703,7 +710,7 @@ Panel {
             Text {
               text: Commons.I18n.t("power.shallowSleep").arg(root.reading(root.batteryInfo.sleep_s0ix))
               textFormat: Text.PlainText
-              color: Commons.Color.warning
+              color: Style.legibleInk(Commons.Color.warning, root.bar.foreground, root.glass)
               font.family: root.bar.fontFamily
               font.pixelSize: Style.font.caption
               font.letterSpacing: Style.tracking(Style.font.caption)
@@ -962,7 +969,7 @@ Panel {
             visible: root.chargeLimitError !== ""
             text: root.chargeLimitError
             textFormat: Text.PlainText
-            color: Commons.Color.urgent
+            color: Style.legibleInk(Commons.Color.urgent, root.bar.foreground, root.glass)
             font.family: root.bar.fontFamily
             font.pixelSize: Style.font.caption
             font.letterSpacing: Style.tracking(Style.font.caption)
@@ -1044,7 +1051,7 @@ Panel {
   component InfoLabel: Text {
     textFormat: Text.PlainText
     color: root.bar.foreground
-    opacity: 0.6
+    opacity: Style.secondaryOpacity(root.glass, 0.6)
     font.family: root.bar.fontFamily
     font.pixelSize: Style.font.bodySmall
     font.letterSpacing: Style.tracking(Style.font.bodySmall)

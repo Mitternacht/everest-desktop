@@ -11,7 +11,15 @@ BorderSurface {
   property string title: ""
   property string titleGlyph: ""
   property real inset: Style.space(13)
+  // The card stands on see-through glass (the center's card is near-clear
+  // over it): its secondary text keeps most of its ink there.
+  property bool glass: false
   default property alias body: holder.data
+
+  // The opacity of secondary text (Style.secondaryOpacity).
+  function secondary(opacity) {
+    return Style.secondaryOpacity(glass, opacity)
+  }
 
   implicitHeight: column.implicitHeight + inset * 2
   radius: Style.space(18)
@@ -33,7 +41,7 @@ BorderSurface {
         textFormat: Text.PlainText
         text: root.titleGlyph
         color: Commons.Color.foreground
-        opacity: 0.6
+        opacity: root.secondary(0.6)
         font.family: Style.font.family
         font.pixelSize: Style.font.caption
         font.letterSpacing: Style.tracking(Style.font.caption)
@@ -43,7 +51,7 @@ BorderSurface {
         textFormat: Text.PlainText
         text: root.title
         color: Commons.Color.foreground
-        opacity: 0.6
+        opacity: root.secondary(0.6)
         font.family: Style.font.family
         font.pixelSize: Style.font.caption
         font.letterSpacing: Style.tracking(Style.font.caption)

@@ -759,7 +759,7 @@ Panel {
               id: heroStatus
               textFormat: Text.PlainText
               text: root.heroStatusText
-              color: Qt.darker(root.bar.foreground, 1.4)
+              color: Style.secondaryInk(root.bar.foreground)
               font.family: root.bar.fontFamily
               font.pixelSize: Style.font.caption
               font.letterSpacing: Style.tracking(Style.font.caption)
@@ -886,7 +886,7 @@ Panel {
           text: !root.adapter ? Commons.I18n.t("bluetooth.noBluetoothAdapter")
               : !root.adapter.enabled ? Commons.I18n.t("bluetooth.turnOnToScan")
               : Commons.I18n.t("bluetooth.scanning")
-          color: Qt.darker(root.bar.foreground, 1.5)
+          color: Style.secondaryInk(root.bar.foreground)
           font.family: root.bar.fontFamily
           font.pixelSize: Style.font.bodySmall
           font.letterSpacing: Style.tracking(Style.font.bodySmall)
@@ -942,7 +942,7 @@ Panel {
     readonly property color statusColor: {
       if (isConnected) return root.bar.foreground
       if (action !== "" || devState === 3 || dev.pairing === true) return root.bar.foreground
-      return Qt.darker(root.bar.foreground, 1.5)
+      return Style.secondaryInk(root.bar.foreground)
     }
 
     implicitHeight: rowContent.implicitHeight + Style.spacing.rowPaddingX

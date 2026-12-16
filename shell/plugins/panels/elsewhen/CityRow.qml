@@ -446,7 +446,7 @@ Rectangle {
 
       Caption {
         text: row.ready ? row.rowData.abbr : ""
-        color: offsetLine.hovered ? row.dim : row.fainter
+        color: offsetLine.hovered ? row.foreground : row.fainter
       }
 
       Caption {

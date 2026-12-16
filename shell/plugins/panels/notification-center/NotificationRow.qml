@@ -20,6 +20,11 @@ BorderSurface {
   property bool hasCursor: false
   // Behind it, in a collapsed group, more of the same app's notifications.
   property bool stacked: false
+  // The card stands on see-through glass. Its fill and its buttons' then stay
+  // as faint as the Control Center's tiles, so that together they lift the
+  // glass behind their text no more than Style.glassFillLimit, and its
+  // secondary text keeps most of its ink.
+  property bool glass: false
 
   // A click on the card or one of its buttons did something; the center
   // gets out of the way of whatever it opened.
@@ -75,7 +80,7 @@ BorderSurface {
 
   implicitHeight: content.implicitHeight + Style.space(22)
   radius: Style.space(16)
-  color: Util.alpha(Commons.Color.foreground, hovered ? 0.11 : 0.075)
+  color: Util.alpha(Commons.Color.foreground, glass ? (hovered ? 0.07 : 0.04) : hovered ? 0.11 : 0.075)
   borderSpec: root.hasCursor ? Border.flat(Util.alpha(Commons.Color.accent, 0.8), 1)
     : root.critical ? Border.flat(Util.alpha(Commons.Color.urgent, 0.55), 1)
     : Border.none()
@@ -140,7 +145,7 @@ BorderSurface {
           text: root.ageText()
           visible: !root.hovered
           color: Commons.Color.foreground
-          opacity: 0.55
+          opacity: Style.secondaryOpacity(root.glass, 0.55)
           font.family: Style.font.family
           font.pixelSize: Style.font.caption
           font.letterSpacing: Style.tracking(Style.font.caption)
@@ -189,7 +194,7 @@ BorderSurface {
         textFormat: Text.PlainText
         text: root.bodyText
         color: Commons.Color.foreground
-        opacity: 0.78
+        opacity: Style.secondaryOpacity(root.glass, 0.78)
         font.family: Style.font.family
         font.pixelSize: Style.font.bodySmall
         font.letterSpacing: Style.tracking(Style.font.bodySmall)
@@ -213,7 +218,7 @@ BorderSurface {
             width: deedLabel.implicitWidth + Style.space(20)
             height: Style.space(24)
             radius: height / 2
-            color: Util.alpha(Commons.Color.foreground, deedMouse.containsMouse ? 0.2 : 0.11)
+            color: Util.alpha(Commons.Color.foreground, root.glass ? (deedMouse.containsMouse ? 0.07 : 0.04) : deedMouse.containsMouse ? 0.2 : 0.11)
 
             Text {
               id: deedLabel

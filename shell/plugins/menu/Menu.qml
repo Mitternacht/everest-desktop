@@ -77,7 +77,8 @@ Item {
       anchors.centerIn: parent
       textFormat: Text.PlainText
       color: Commons.Color.foreground
-      opacity: 0.82
+      // Full ink on glass, where the key's fill lifts the glass behind it.
+      opacity: root.glassCard ? 1 : 0.82
       font.family: parent.family
       font.pixelSize: Style.font.caption
       font.letterSpacing: Style.tracking(Style.font.caption)
@@ -164,12 +165,16 @@ Item {
   property var borderSpec: Border.surfaceSpec("menu", "border", border, Math.max(1, Style.space(2)))
   // The profile's compositor draws glass under cards, with a low blur cutoff:
   // a scrim would put the whole screen under glass, and Spotlight has none.
-  readonly property bool layerGlass: !Style.reduceMotion && !!shell && !!shell.shellConfig
+  // With blur off (Low Power Mode) there is no glass, and the card keeps the
+  // theme's fill, made nearly solid where that counts on blur behind it.
+  readonly property bool layerGlass: Style.glassDrawn && !!shell && !!shell.shellConfig
     && !!shell.shellConfig.materials && shell.shellConfig.materials.layerGeometry === true
   readonly property bool glassCard: commandSurface && layerGlass
-  // Secondary text on the glass: the muted grey and a faint placeholder vanish
-  // where the card sits over a bright window.
-  readonly property color footerText: glassCard ? Util.alpha(foreground, 0.84) : Commons.Color.muted
+  // Secondary text: the muted grey and a faint placeholder vanish where the
+  // glass sits over a bright window, and the light theme's muted grey holds
+  // only 4:1 on its solid card, so it keeps most of its ink on both
+  // (Style.glassSecondaryOpacity, Style.solidSecondaryOpacity).
+  readonly property color footerText: Util.alpha(foreground, glassCard ? Style.glassSecondaryOpacity : Style.solidSecondaryOpacity)
   property color scrim: layerGlass ? "transparent" : Commons.Color.menu.scrim
   property color selectedBackground: Commons.Color.menu.selectedBackground
   property color selectedText: Commons.Color.menu.selectedText
@@ -1706,7 +1711,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             iconText: Commons.I18n.rightToLeft ? "→" : "←"
             tooltipText: Commons.I18n.t("common.back")
-            foreground: Util.alpha(root.foreground, 0.55)
+            foreground: Util.alpha(root.foreground, 0.6)
             hoverColor: root.selectedText
             fontFamily: root.fontFamily
             fontSize: Style.font.heading
@@ -1744,7 +1749,7 @@ Item {
             visible: !root.filterText && !filterInput.preeditText
             text: root.commandSurface && root.activeMenu === "root" ? Commons.I18n.t("menu.searchAppsAndCommands") : root.dmenuActive ? (root.dmenuPrompt + "…") : ((root.item(root.activeMenu) ? (root.item(root.activeMenu).title || root.item(root.activeMenu).label) : "Go") + "…")
             color: root.foreground
-            opacity: root.glassCard ? 0.78 : 0.58
+            opacity: Style.secondaryOpacity(root.glassCard, 0.58)
             font.family: root.fontFamily
             font.pixelSize: Style.font.heading
             font.letterSpacing: Style.tracking(Style.font.heading)
@@ -1912,7 +1917,10 @@ Item {
                   text: Commons.I18n.rightToLeft && row.kind !== "dmenu" ? row.detail.replace(/ › /g, " ‹ ") : row.detail
                   visible: root.showsDetail(row.itemId, row.detail)
                   color: root.foreground
-                  opacity: root.isSnapshotRow(row.itemId) ? 0.85 : 0.52
+                  // On glass, full ink on the cursor's fill, which lifts the
+                  // glass behind it.
+                  opacity: root.glassCard && (root.isSnapshotRow(row.itemId) || row.hasCursor) ? 1
+                    : Style.secondaryOpacity(root.glassCard, root.isSnapshotRow(row.itemId) ? 0.85 : 0.52)
                   font.family: root.fontFamily
                   font.pixelSize: Style.font.bodySmall
                   font.letterSpacing: Style.tracking(Style.font.bodySmall)
@@ -1944,7 +1952,10 @@ Item {
                   textFormat: Text.PlainText
                   text: row.kind === "menu" || row.kind === "link" ? (Commons.I18n.rightToLeft ? "‹" : "›") : ""
                   color: row.hasCursor ? root.selectedText : root.foreground
-                  opacity: row.kind === "menu" || row.kind === "link" ? 0.36 : 0
+                  // A mark rather than text: enough for 3:1, on glass and on
+                  // the light theme's solid card, at 1x too (its thin stroke
+                  // held 0.6 only to 2.9:1 there).
+                  opacity: row.kind === "menu" || row.kind === "link" ? 0.7 : 0
                   font.family: root.fontFamily
                   font.pixelSize: Style.font.heading
                   font.letterSpacing: Style.tracking(Style.font.heading)
@@ -1982,7 +1993,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 iconText: "󰆴"
                 tooltipText: Commons.I18n.t("common.uninstall")
-                foreground: Util.alpha(root.selectedText, 0.55)
+                foreground: Util.alpha(root.selectedText, 0.6)
                 hoverColor: Commons.Color.urgent
                 fontFamily: root.fontFamily
                 onClicked: root.requestDeleteSelected()
@@ -2046,7 +2057,7 @@ Item {
               textFormat: Text.PlainText
               text: root.filterText ? Commons.I18n.t("common.noMatchesFor").arg(root.filterText) : Commons.I18n.t("menu.nothingHere")
               color: root.foreground
-              opacity: 0.7
+              opacity: Style.secondaryOpacity(root.glassCard, 0.7)
               font.family: root.fontFamily
               font.pixelSize: Style.font.title
               font.letterSpacing: Style.tracking(Style.font.title)

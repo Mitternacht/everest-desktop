@@ -122,7 +122,9 @@ BorderSurface {
       textFormat: Text.PlainText
       text: root.subtitle
       color: Commons.Color.foreground
-      opacity: 0.6
+      // On glass the pointer's fill lifts the glass behind the subtitle, just
+      // when it is read after a click, so it takes full ink then.
+      opacity: root.glass && root.hot ? 1 : Style.secondaryOpacity(root.glass, 0.6)
       font.family: Style.font.family
       font.pixelSize: Style.font.caption
       font.letterSpacing: Style.tracking(Style.font.caption)

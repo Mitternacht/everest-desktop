@@ -20,8 +20,10 @@ Panel {
   readonly property color foreground: bar ? bar.foreground : Commons.Color.foreground
   readonly property color background: bar ? bar.background : Commons.Color.background
   readonly property color accent: Commons.Color.accent
-  readonly property color urgent: bar ? bar.urgent : Commons.Color.urgent
-  readonly property color dim: Qt.darker(foreground, 1.4)
+  // Colored text, lightened or deepened as far as the card's background asks
+  // (Style.legibleInk).
+  readonly property color urgent: Style.legibleInk(bar ? bar.urgent : Commons.Color.urgent, foreground, panel.glassCard)
+  readonly property color dim: Style.secondaryInk(foreground)
   readonly property string fontFamily: bar ? bar.fontFamily : Style.font.family
 
   // React to USB connect/disconnect through PipeWire's live node graph without

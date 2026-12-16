@@ -35,7 +35,7 @@ TodayCard {
         anchors.verticalCenter: parent.verticalCenter
         textFormat: Text.PlainText
         text: root.glyph
-        color: root.low ? Commons.Color.urgent : Commons.Color.foreground
+        color: root.low ? Style.legibleInk(Commons.Color.urgent, Commons.Color.foreground, root.glass) : Commons.Color.foreground
         font.family: Style.font.family
         font.pixelSize: Style.font.displayLarge
         font.letterSpacing: Style.tracking(Style.font.displayLarge)
@@ -72,7 +72,7 @@ TodayCard {
       textFormat: Text.PlainText
       text: root.mode
       color: Commons.Color.foreground
-      opacity: 0.65
+      opacity: root.secondary(0.65)
       font.family: Style.font.family
       font.pixelSize: Style.font.caption
       font.letterSpacing: Style.tracking(Style.font.caption)

@@ -671,7 +671,7 @@ Panel {
 
             Text {
               text: ""  // nf-fa-map_marker
-              color: Qt.darker(root.bar.foreground, 1.4)
+              color: Style.secondaryInk(root.bar.foreground)
               font.family: root.bar.fontFamily
               font.pixelSize: Style.font.body
               anchors.verticalCenter: parent.verticalCenter
@@ -679,7 +679,7 @@ Panel {
             Text {
               textFormat: Text.PlainText
               text: root.reportLocation || ""
-              color: Qt.darker(root.bar.foreground, 1.4)
+              color: Style.secondaryInk(root.bar.foreground)
               font.family: root.bar.fontFamily
               font.pixelSize: Style.font.body
               anchors.verticalCenter: parent.verticalCenter
@@ -750,7 +750,7 @@ Panel {
               anchors.centerIn: locationEditActions
               text: "󰦖"
               font.family: root.bar.fontFamily
-              color: Qt.darker(root.bar.foreground, 1.4)
+              color: Style.secondaryInk(root.bar.foreground)
               font.pixelSize: Style.font.bodySmall
 
               RotationAnimator on rotation {
@@ -772,7 +772,7 @@ Panel {
               Text {
                 text: Commons.I18n.t("weather.feels")
                 textFormat: Text.PlainText
-                color: Qt.darker(root.bar.foreground, 1.5)
+                color: Style.secondaryInk(root.bar.foreground)
                 font.family: root.bar.fontFamily
                 font.pixelSize: Style.font.bodySmall
               }
@@ -790,7 +790,7 @@ Panel {
               Text {
                 text: Commons.I18n.t("weather.wind")
                 textFormat: Text.PlainText
-                color: Qt.darker(root.bar.foreground, 1.5)
+                color: Style.secondaryInk(root.bar.foreground)
                 font.family: root.bar.fontFamily
                 font.pixelSize: Style.font.bodySmall
               }
@@ -808,7 +808,7 @@ Panel {
               Text {
                 text: Commons.I18n.t("weather.humid")
                 textFormat: Text.PlainText
-                color: Qt.darker(root.bar.foreground, 1.5)
+                color: Style.secondaryInk(root.bar.foreground)
                 font.family: root.bar.fontFamily
                 font.pixelSize: Style.font.bodySmall
               }
@@ -859,7 +859,7 @@ Panel {
                 textFormat: Text.PlainText
                 visible: text !== ""
                 text: modelData.description
-                color: Qt.darker(root.bar.foreground, 1.5)
+                color: Style.secondaryInk(root.bar.foreground)
                 font.family: root.bar.fontFamily
                 font.pixelSize: Style.font.bodySmall
                 anchors.verticalCenter: parent.verticalCenter
@@ -881,7 +881,7 @@ Panel {
         visible: !root.current
         text: Commons.I18n.t("weather.fetching")
         textFormat: Text.PlainText
-        color: Qt.darker(root.bar.foreground, 1.5)
+        color: Style.secondaryInk(root.bar.foreground)
         font.family: root.bar.fontFamily
         font.pixelSize: Style.font.bodySmall
         font.italic: true
@@ -932,7 +932,7 @@ Panel {
                 Text {
                   textFormat: Text.PlainText
                   text: Util.capitalized(root.dayName(modelData.date))
-                  color: Qt.darker(root.bar.foreground, 1.4)
+                  color: Style.secondaryInk(root.bar.foreground)
                   font.family: root.bar.fontFamily
                   font.pixelSize: Style.font.caption
                 }
@@ -950,7 +950,7 @@ Panel {
                   Text {
                     textFormat: Text.PlainText
                     text: root.bareTempForDay(modelData, "min")
-                    color: Qt.darker(root.bar.foreground, 1.5)
+                    color: Style.secondaryInk(root.bar.foreground)
                     font.family: root.bar.fontFamily
                     font.pixelSize: Style.font.body
                   }

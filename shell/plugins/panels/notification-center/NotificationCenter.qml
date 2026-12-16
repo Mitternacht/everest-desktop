@@ -368,6 +368,7 @@ Panel {
           TodayCard {
             width: parent.width
             visible: root.groups.length === 0
+            glass: root.opticalMaterial
 
             Column {
               width: parent.width
@@ -379,7 +380,7 @@ Panel {
                 textFormat: Text.PlainText
                 text: Commons.I18n.t("notificationCenter.empty")
                 color: Commons.Color.foreground
-                opacity: 0.7
+                opacity: Style.secondaryOpacity(root.opticalMaterial, 0.7)
                 font.family: Style.font.family
                 font.pixelSize: Style.font.bodySmall
                 font.letterSpacing: Style.tracking(Style.font.bodySmall)
@@ -393,7 +394,7 @@ Panel {
                 textFormat: Text.PlainText
                 text: Commons.I18n.t("notificationCenter.quietHint")
                 color: Commons.Color.foreground
-                opacity: 0.55
+                opacity: Style.secondaryOpacity(root.opticalMaterial, 0.55)
                 font.family: Style.font.family
                 font.pixelSize: Style.font.caption
                 font.letterSpacing: Style.tracking(Style.font.caption)
@@ -410,6 +411,7 @@ Panel {
               required property int index
               width: column.width
               group: modelData
+              glass: root.opticalMaterial
               expanded: root.expandedGroups[modelData.key] === true
               service: root.notificationService
               appLibrary: root.appLibrary
@@ -435,6 +437,7 @@ Panel {
 
           CalendarCard {
             width: parent.width
+            glass: root.opticalMaterial
             today: clock.date
             weekStartSetting: root.setting("weekStartDay", (root.layoutEntry("omarchy.clock") || {}).weekStartDay)
           }
@@ -444,6 +447,7 @@ Panel {
             spacing: Style.space(10)
 
             WeatherCard {
+              glass: root.opticalMaterial
               width: root.batteryPresent ? (parent.width - parent.spacing) / 2 : parent.width
               height: Math.max(implicitHeight, batteryCard.visible ? batteryCard.implicitHeight : 0)
               reading: root.weatherReading
@@ -451,6 +455,7 @@ Panel {
 
             BatteryCard {
               id: batteryCard
+              glass: root.opticalMaterial
               visible: root.batteryPresent
               width: (parent.width - parent.spacing) / 2
               height: Math.max(implicitHeight, Style.space(96))
@@ -459,12 +464,14 @@ Panel {
 
           WorldClockCard {
             width: parent.width
+            glass: root.opticalMaterial
             rows: root.worldRows
             hour24: root.worldHour24
           }
 
           NowPlayingCard {
             width: parent.width
+            glass: root.opticalMaterial
             media: root.mediaService
           }
         }
@@ -482,12 +489,12 @@ Panel {
     property bool checked: false
     signal clicked()
 
-    readonly property color activeColor: Commons.Color.pick("glass.active", Commons.Color.accent)
+    readonly property color activeColor: Style.legibleFill(Commons.Color.pick("glass.active", Commons.Color.accent), "#FFFFFF")
     width: pillRow.implicitWidth + Style.space(18)
     height: Style.space(26)
     radius: height / 2
     opacity: enabled ? 1 : 0.5
-    color: checked ? activeColor : Util.alpha(Commons.Color.foreground, pillMouse.containsMouse ? 0.18 : 0.1)
+    color: checked ? activeColor : Util.alpha(Commons.Color.foreground, pillMouse.containsMouse ? (root.opticalMaterial ? Style.glassFillLimit : 0.18) : 0.1)
     Behavior on color {
       ColorAnimation { duration: Style.duration(160); easing.type: Easing.OutCubic }
     }

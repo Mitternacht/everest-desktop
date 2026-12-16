@@ -23,8 +23,13 @@ Panel {
   readonly property Item providerSections: panel.loadedContent ? panel.loadedContent.providerSections : null
 
   readonly property color foreground: bar ? bar.foreground : Commons.Color.foreground
-  readonly property color urgent: bar ? bar.urgent : Commons.Color.urgent
-  readonly property color dim: Qt.darker(foreground, 1.55)
+  // Colored text, lightened or deepened as far as the card's background asks
+  // (Style.legibleInk).
+  readonly property color urgentFill: bar ? bar.urgent : Commons.Color.urgent
+  readonly property color urgent: Style.legibleInk(urgentFill, foreground, panel.glassCard)
+  readonly property color accentInk: Style.legibleInk(Commons.Color.accent, foreground, panel.glassCard)
+  readonly property color warningInk: Style.legibleInk(Commons.Color.warning, foreground, panel.glassCard)
+  readonly property color dim: Style.secondaryInk(foreground)
   readonly property color surface: Commons.Color.popups.background
   readonly property color track: Style.selectedFillFor(foreground, Commons.Color.accent)
   readonly property string fontFamily: bar ? bar.fontFamily : Style.font.family
@@ -2448,7 +2453,7 @@ Panel {
           anchors.centerIn: parent
           text: "󰇘"
           textFormat: Text.PlainText
-          color: choice.hasCursor ? Commons.Color.accent : root.foreground
+          color: choice.hasCursor ? root.accentInk : root.foreground
           font.family: root.fontFamily
           font.pixelSize: Style.font.display * 1.6
         }
@@ -2467,7 +2472,7 @@ Panel {
         anchors.horizontalCenter: parent.horizontalCenter
         textFormat: Text.PlainText
         text: choice.entry.providerName || ""
-        color: choice.hasCursor ? Commons.Color.accent : root.foreground
+        color: choice.hasCursor ? root.accentInk : root.foreground
         font.family: root.fontFamily
         font.pixelSize: Style.font.body
         font.weight: Font.DemiBold
@@ -2643,7 +2648,7 @@ Panel {
                   : parent.width
                 text: ownModel.modelData.name
                 textFormat: Text.PlainText
-                color: ownModel.shortfall ? root.dim : ownModel.hasCursor ? Commons.Color.accent : root.foreground
+                color: ownModel.shortfall ? root.dim : ownModel.hasCursor ? root.accentInk : root.foreground
                 font.family: root.fontFamily
                 font.pixelSize: Style.font.body
                 font.weight: Font.DemiBold
@@ -2668,7 +2673,7 @@ Panel {
                   anchors.centerIn: parent
                   text: Commons.I18n.t("localModels.recommended")
                   textFormat: Text.PlainText
-                  color: Commons.Color.accent
+                  color: root.accentInk
                   font.family: root.fontFamily
                   font.pixelSize: Style.font.caption
                   font.weight: Font.DemiBold
@@ -2765,7 +2770,7 @@ Panel {
             anchors.verticalCenter: parent.verticalCenter
             text: moreRow.modelData.providerName
             textFormat: Text.PlainText
-            color: moreRow.hasCursor ? Commons.Color.accent : root.foreground
+            color: moreRow.hasCursor ? root.accentInk : root.foreground
             font.family: root.fontFamily
             font.pixelSize: Style.font.body
             font.weight: !moreRow.modelData.opencode ? Font.DemiBold : Font.Normal
@@ -2927,7 +2932,7 @@ Panel {
           Text {
             textFormat: Text.PlainText
             text: root.addCode
-            color: Commons.Color.accent
+            color: root.accentInk
             font.family: root.fontFamily
             font.pixelSize: Style.font.display
             font.weight: Font.DemiBold
@@ -3196,7 +3201,7 @@ Panel {
         elide: Text.ElideRight
         textFormat: Text.PlainText
         text: section.accountLabel
-        color: sectionHead.lit ? Commons.Color.accent : root.dim
+        color: sectionHead.lit ? root.accentInk : root.dim
         font.family: root.fontFamily
         font.pixelSize: Style.font.caption
         font.underline: accountNameMouse.containsMouse
@@ -3523,7 +3528,7 @@ Panel {
       width: parent.width
       textFormat: Text.PlainText
       text: visible ? section.localMeter.title : ""
-      color: Commons.Color.warning
+      color: root.warningInk
       font.family: root.fontFamily
       font.pixelSize: Style.font.caption
       wrapMode: Text.Wrap
@@ -3782,7 +3787,7 @@ Panel {
         anchors.verticalCenter: parent.verticalCenter
         textFormat: Text.PlainText
         text: tile.glyph
-        color: Commons.Color.accent
+        color: root.accentInk
         font.family: root.fontFamily
         font.pixelSize: Style.font.heading
       }
@@ -3791,7 +3796,7 @@ Panel {
         anchors.verticalCenter: parent.verticalCenter
         textFormat: Text.PlainText
         text: tile.title
-        color: tile.hot ? Commons.Color.accent : root.foreground
+        color: tile.hot ? root.accentInk : root.foreground
         font.family: root.fontFamily
         font.pixelSize: Style.font.body
         font.weight: Font.DemiBold
@@ -3877,7 +3882,7 @@ Panel {
     readonly property bool hot: linkMouse.containsMouse || picked
     onPickedChanged: if (picked) root.revealItem(link)
     textFormat: Text.PlainText
-    color: current ? Commons.Color.accent : (hot ? hotColor : idleColor)
+    color: current ? root.accentInk : (hot ? hotColor : idleColor)
     font.family: root.fontFamily
     font.pixelSize: Style.font.caption
     font.weight: current ? Font.DemiBold : Font.Normal
@@ -4043,7 +4048,7 @@ Panel {
       height: meterTrack.height
       radius: meterTrack.radius
       width: meterTrack.width * root.clamp(meter.value, 0, 1)
-      color: meter.alarming ? root.urgent : root.foreground
+      color: meter.alarming ? root.urgentFill : root.foreground
 
       Behavior on width {
         NumberAnimation { duration: Style.duration(160); easing.type: Easing.OutCubic }
@@ -4063,7 +4068,7 @@ Panel {
         // fill grows from.
         readonly property real along: root.clamp(meterTrack.width * root.clamp(Number(modelData.percent), 0, 1) - width / 2, 0, meterTrack.width - width)
         x: LayoutMirroring.enabled ? meterTrack.width - width - along : along
-        color: meter.alarming ? root.urgent : root.foreground
+        color: meter.alarming ? root.urgentFill : root.foreground
       }
     }
   }

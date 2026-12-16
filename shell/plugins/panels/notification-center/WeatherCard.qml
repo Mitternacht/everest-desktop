@@ -51,7 +51,7 @@ TodayCard {
       textFormat: Text.PlainText
       text: Commons.I18n.t("weather.feels") + " " + String(root.reading.feels || "")
       color: Commons.Color.foreground
-      opacity: 0.65
+      opacity: root.secondary(0.65)
       font.family: Style.font.family
       font.pixelSize: Style.font.caption
       font.letterSpacing: Style.tracking(Style.font.caption)
@@ -64,7 +64,7 @@ TodayCard {
       textFormat: Text.PlainText
       text: Commons.I18n.t("weather.wind") + " " + String(root.reading.wind || "")
       color: Commons.Color.foreground
-      opacity: 0.65
+      opacity: root.secondary(0.65)
       font.family: Style.font.family
       font.pixelSize: Style.font.caption
       font.letterSpacing: Style.tracking(Style.font.caption)
@@ -77,7 +77,7 @@ TodayCard {
       textFormat: Text.PlainText
       text: Commons.I18n.t("weather.fetching")
       color: Commons.Color.foreground
-      opacity: 0.6
+      opacity: root.secondary(0.6)
       font.family: Style.font.family
       font.pixelSize: Style.font.bodySmall
       font.letterSpacing: Style.tracking(Style.font.bodySmall)

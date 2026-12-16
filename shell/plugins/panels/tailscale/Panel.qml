@@ -60,8 +60,11 @@ Panel {
   readonly property string heroPhraseText: activePhrases[phraseIndex % activePhrases.length]
 
   readonly property color foreground: bar ? bar.foreground : Commons.Color.foreground
-  readonly property color urgent: bar ? bar.urgent : Commons.Color.urgent
-  readonly property color dim: Qt.darker(foreground, 1.55)
+  // Colored text, lightened or deepened as far as the card's background asks
+  // (Style.legibleInk).
+  readonly property color urgentFill: bar ? bar.urgent : Commons.Color.urgent
+  readonly property color urgent: Style.legibleInk(urgentFill, foreground, panel.glassCard)
+  readonly property color dim: Style.secondaryInk(foreground)
   readonly property string fontFamily: bar ? bar.fontFamily : Style.font.family
   readonly property bool showConnections: tailscale.accounts.length > 1 || tailscale.accountsAccessDenied
   readonly property bool showPeers: tailscale.active && filteredPeers.length > 0
@@ -539,7 +542,7 @@ Panel {
           y: (parent.height - height) / 2
           iconSize: button.iconSize
           color: root.barIconColor
-          badgeColor: root.urgent
+          badgeColor: root.urgentFill
           crossed: !tailscale.active && !tailscale.needsLogin
           warning: tailscale.needsLogin
         }
@@ -630,7 +633,7 @@ Panel {
                 TailscaleIcon {
                   iconSize: Style.font.display
                   color: root.iconColor
-                  badgeColor: root.urgent
+                  badgeColor: root.urgentFill
                   crossed: !tailscale.active && !tailscale.needsLogin
                   warning: tailscale.needsLogin
                 }

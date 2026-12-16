@@ -36,7 +36,9 @@ TodayCard {
       Text {
         textFormat: Text.PlainText
         text: Util.capitalized(root.labelLocale.dayName(root.today.getDay(), Locale.LongFormat))
-        color: Commons.Color.pick("glass.active", Commons.Color.accent)
+        // The accent, lightened or deepened as far as the card's background
+        // asks (Style.legibleInk).
+        color: Style.legibleInk(Commons.Color.accent, Commons.Color.foreground, root.glass)
         font.family: Style.font.family
         font.pixelSize: Style.font.caption
         font.letterSpacing: Style.tracking(Style.font.caption)
@@ -60,7 +62,7 @@ TodayCard {
           .arg(root.labelLocale.standaloneMonthName(root.today.getMonth(), Locale.LongFormat))
           .arg(root.today.toLocaleDateString(root.labelLocale, "yyyy"))
         color: Commons.Color.foreground
-        opacity: 0.6
+        opacity: root.secondary(0.6)
         font.family: Style.font.family
         font.pixelSize: Style.font.caption
         font.letterSpacing: Style.tracking(Style.font.caption)
@@ -83,7 +85,7 @@ TodayCard {
             textFormat: Text.PlainText
             text: root.labelLocale.dayName(modelData, Locale.NarrowFormat)
             color: Commons.Color.foreground
-            opacity: 0.5
+            opacity: root.secondary(0.5)
             font.family: Style.font.family
             font.pixelSize: Style.font.caption
             font.letterSpacing: Style.tracking(Style.font.caption)
@@ -113,7 +115,7 @@ TodayCard {
                 height: width
                 radius: width / 2
                 visible: dayCell.modelData.today
-                color: Commons.Color.pick("glass.active", Commons.Color.accent)
+                color: Style.legibleFill(Commons.Color.pick("glass.active", Commons.Color.accent), "#FFFFFF")
               }
 
               Text {
@@ -121,7 +123,9 @@ TodayCard {
                 textFormat: Text.PlainText
                 text: Commons.I18n.formatNumber(dayCell.modelData.day)
                 color: dayCell.modelData.today ? "#FFFFFF" : Commons.Color.foreground
-                opacity: dayCell.modelData.inMonth ? (dayCell.modelData.weekend && !dayCell.modelData.today ? 0.6 : 1) : 0.25
+                // The days of the months either side only fill out the
+                // first and last week, and stay faint.
+                opacity: dayCell.modelData.inMonth ? (dayCell.modelData.weekend && !dayCell.modelData.today ? root.secondary(0.6) : 1) : 0.25
                 font.family: Style.font.family
                 font.pixelSize: Style.font.caption
                 font.letterSpacing: Style.tracking(Style.font.caption)

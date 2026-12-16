@@ -475,6 +475,95 @@ QtObject {
     return glass || fill.a >= 0.92 ? fill : Qt.rgba(fill.r, fill.g, fill.b, 0.92)
   }
 
+  // Secondary text (a subtitle, a reading, a choice not taken) is the
+  // foreground at reduced opacity. Standing on liquid glass with little fill
+  // of its own, it has the scene showing through behind it, so it keeps more
+  // of its ink there: at 0.6 it fell to 2.7:1 over black in the light
+  // appearance and 3.6:1 over white in the dark one. 0.9 held 4.5:1 over both
+  // on fully covered glyphs, but a 10 px caption's thin strokes at 1x read
+  // 4.3:1 there; at this they keep 4.5:1 too. Its smaller size and lighter
+  // weight still set it apart.
+  readonly property real glassSecondaryOpacity: 0.95
+  // The most of the foreground that fills under text on glass may lay over
+  // it, all of them together (a row's and a button's on it). More lifts the
+  // dark appearance's smoked slab over a white page far enough to take
+  // full-ink text below 4.5:1. Secondary text keeps 4.5:1 there under no
+  // more than a hover's 0.09, and takes full ink on anything deeper.
+  readonly property real glassFillLimit: 0.14
+  // The least secondary text keeps on a solid card, off glass. The light
+  // appearance binds: its #E4EAEE card, at the 0.92 a blur-off card takes over
+  // a black page, holds dimmer ink only to 4.2:1 at 0.7. At 0.8 it held 4.7:1
+  // on fully covered glyphs, but a 10 px caption's thin strokes at 1x never
+  // reach full coverage: they read as low as 3.7:1 there, and 4.3:1 at 0.9.
+  // At this they keep 4.5:1. Fainter text that is not read (a day outside the
+  // month, a disabled row) keeps its own opacity.
+  readonly property real solidSecondaryOpacity: 0.95
+
+  // The opacity of secondary text that asked for `opacity`: the glass one on
+  // glass, and no less than the solid one anywhere else.
+  function secondaryOpacity(glass, opacity) {
+    return glass ? glassSecondaryOpacity : Math.max(opacity, solidSecondaryOpacity)
+  }
+
+  // Secondary text as a color, for a part that cannot tell whether it stands
+  // on glass or on a solid card: the two ask for the same ink. Darkening the
+  // foreground instead (Qt.darker) kept a light appearance's contrast but
+  // took a dark one's grey to 2-4:1 on dark glass over a white page.
+  function secondaryInk(foreground) {
+    return Util.alpha(foreground, Math.min(glassSecondaryOpacity, solidSecondaryOpacity))
+  }
+
+  // The WCAG contrast between two relative luminances.
+  function contrastRatio(a, b) {
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+  }
+
+  // Colored text (a day name in the accent, a warning, an error) keeps its
+  // hue but is lightened beside light ink, or deepened beside dark ink, until
+  // it holds 5:1 where the panel's background is at its worst behind it (so
+  // a 10 px caption's thin strokes at 1x keep 4.5:1).
+  // Dark glass over a white page lifts a module card to about 0.11 luminance
+  // and a dark solid card stays under 0.035; the light appearance's cards,
+  // glass or solid, come down to about 0.5 over a black page. There a dark
+  // theme's #2F80ED read 1.7:1 and a light theme's #AC5753 2.8:1. White and
+  // black keep the hue where the ink's own grey would wash it out.
+  function legibleInk(color, ink, glass) {
+    color = Qt.color(color)
+    var lightInk = Util.luminance(Qt.color(ink)) > 0.5
+    var backdrop = lightInk ? (glass ? 0.11 : 0.035) : 0.5
+    var goal = lightInk ? Qt.rgba(1, 1, 1, color.a) : Qt.rgba(0, 0, 0, color.a)
+    return towardContrast(color, goal, function(c) { return contrastRatio(Util.luminance(c), backdrop) })
+  }
+
+  // A fill under text (white on the glass's active blue) deepened, or lifted
+  // under dark text, until the text holds 5.5:1 on it: #2F80ED gave white only
+  // 3.9:1. Thin white strokes at 1x never reach full white, so 5:1 on paper
+  // still read 4.46 on the Settings sidebar's selected row.
+  function legibleFill(fill, text) {
+    fill = Qt.color(fill)
+    var textLuminance = Util.luminance(Qt.color(text))
+    var goal = textLuminance > 0.5 ? Qt.rgba(0, 0, 0, fill.a) : Qt.rgba(1, 1, 1, fill.a)
+    return towardContrast(fill, goal, function(c) { return contrastRatio(Util.luminance(c), textLuminance) }, 5.5)
+  }
+
+  // The least step from color toward goal at which measure reaches target
+  // (5:1 unless given).
+  function towardContrast(color, goal, measure, target) {
+    var least = target || 5
+    if (measure(color) >= least)
+      return color
+    var near = 0
+    var far = 1
+    for (var i = 0; i < 12; i++) {
+      var t = (near + far) / 2
+      if (measure(Util.mix(color, goal, t)) >= least)
+        far = t
+      else
+        near = t
+    }
+    return Util.mix(color, goal, far)
+  }
+
   // A strong ease-out, for anything appearing or moving in answer to the
   // pointer: it starts at once and settles without a bounce.
   readonly property var easeOut: [0.23, 1.0, 0.32, 1.0, 1.0, 1.0]
