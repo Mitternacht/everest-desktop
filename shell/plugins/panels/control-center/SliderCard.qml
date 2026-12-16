@@ -18,6 +18,8 @@ BorderSurface {
   property bool hasCursor: false
   property bool canToggle: false
   property string toggleHint: ""
+  // The module is a piece of liquid glass and keeps only a faint tint.
+  property bool glass: false
 
   signal moved(real value)
   signal released(real value)
@@ -26,7 +28,7 @@ BorderSurface {
 
   implicitHeight: Style.space(82)
   radius: Style.space(18)
-  color: Util.alpha(Commons.Color.foreground, 0.07)
+  color: Util.alpha(Commons.Color.foreground, root.glass ? 0.04 : 0.07)
   borderSpec: root.hasCursor ? Border.flat(Util.alpha(Commons.Color.accent, 0.8), 1) : Border.none()
 
   HoverHandler {

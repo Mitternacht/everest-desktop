@@ -14,7 +14,58 @@ Panel {
   id: root
   moduleName: "everest.control-center"
   ipcTarget: "everest.control-center"
-  readonly property bool opticalMaterial: !Style.reduceMotion && !!bar && !!bar.shell && !!bar.shell.shellConfig && !!bar.shell.shellConfig.materials && bar.shell.shellConfig.materials.layerGeometry === true
+  // The near-clear card stands on glass the compositor draws behind it. With
+  // blur off (Low Power Mode) nothing is drawn there, so the panel keeps the
+  // solid card it has with animations off rather than text on bare desktop.
+  readonly property bool opticalMaterial: Style.glassDrawn && !!bar && !!bar.shell && !!bar.shell.shellConfig && !!bar.shell.shellConfig.materials && bar.shell.shellConfig.materials.layerGeometry === true
+
+  // Liquid glass: every module is a piece of glass of its own, and the panel
+  // opens as one drop that parts into them. The drop is the panel's bead under
+  // the bar icon. Each piece pours out of it on a spring of its own
+  // (ModuleGlass), the near ones ahead of the far ones, and while they are on
+  // their way the merge distance holds them together as one body. Every piece
+  // runs past its place, swelling over the next one, and as it draws back the
+  // seam between the two opens: the neck across it stretches, thins and
+  // snaps, one seam after another, because the pieces wobble out of step. On
+  // the way out the content fades and the pieces drain into the bead as one
+  // body again, without a wobble. What stands on a module shows once its
+  // glass has landed and never moves with it.
+  //
+  // The widest gap between two modules. Two pieces stay joined by a neck only
+  // while the merge distance is more than twice the gap between them.
+  readonly property real glassGap: Style.space(10)
+  // The merge distance while the body is on its way: one drop whatever the
+  // gaps. Once the pieces have landed: enough to hold a neck across a seam
+  // until it has opened most of the way, and not enough to keep one at rest.
+  // And at rest.
+  readonly property real glassMergeFused: 6 * glassGap
+  readonly property real glassMergeNecks: 1.7 * glassGap
+  readonly property real glassMergeRest: 0
+  // What a module keeps of its own fill on the glass. ControlTile and
+  // SliderCard hold theirs, with the tile's hover and pressed steps.
+  readonly property color glassFill: Util.alpha(Commons.Color.foreground, 0.04)
+
+  // The merge distance rides a clock of its own, slow and without a wobble,
+  // so no seam opens while a piece still moves fast: the body lets go of its
+  // drop shape over the first part of the clock, holds the necks through the
+  // middle, and calms over the last. On the bead there is nothing to merge.
+  LiquidSpring {
+    id: glassCalm
+    target: panel.pourTarget
+    enabled: panel.pourLive
+    pull: 1.3
+    damping: 0.29
+    // Back at once: the pieces are one body again by the time they move.
+    pullBack: 30
+    dampingBack: 0.9
+  }
+  function glassEase(value, from, to) {
+    var s = Math.max(0, Math.min(1, (value - from) / (to - from)))
+    return s * s * (3 - 2 * s)
+  }
+  readonly property real glassMerge: glassMergeRest + Math.max(0, Math.min(1, panel.pour / 0.3))
+    * ((glassMergeFused - glassMergeNecks) * (1 - glassEase(glassCalm.value, 0.15, 0.6))
+       + (glassMergeNecks - glassMergeRest) * (1 - glassEase(glassCalm.value, 0.82, 0.94)))
 
   readonly property var idleService: bar?.shell?.firstPartyServiceFor("omarchy.idle")
   readonly property var nightlightService: bar?.shell?.firstPartyServiceFor("omarchy.nightlight")
@@ -274,6 +325,9 @@ Panel {
     materialRim: root.opticalMaterial
     borderSpec: root.opticalMaterial ? Border.none() : Border.flat(Util.alpha(Commons.Color.foreground, 0.09), 1)
     padding: Style.space(14)
+    // On liquid glass the modules are the glass (`glassGroup` in the content),
+    // and the card behind them steps aside.
+    contentMaterial: true
     WlrLayershell.namespace: "everest-control-center"
 
     content: PanelKeyCatcher {
@@ -289,25 +343,42 @@ Panel {
         width: parent.width
         spacing: Style.space(10)
 
-        Row {
-          spacing: Style.space(10)
-          bottomPadding: Style.space(4)
+        // The heading has no module under it. On liquid glass, where the card
+        // behind everything is gone, it sits on a capsule of glass that hugs
+        // it; below that it is the bare row it always was.
+        Rectangle {
+          id: heading
+          readonly property real padX: glassGroup.liquid ? Style.space(14) : 0
+          readonly property real padY: glassGroup.liquid ? Style.space(8) : 0
+          width: headingRow.width + padX * 2
+          height: headingRow.height + padY * 2
+          radius: glassGroup.liquid ? height / 2 : 0
+          color: glassGroup.liquid ? root.glassFill : "transparent"
+          opacity: headingGlass.reveal
 
-          MountainMark {
-            anchors.verticalCenter: parent.verticalCenter
-            width: Style.space(20)
-            height: width
-          }
+          Row {
+            id: headingRow
+            x: heading.padX
+            y: heading.padY
+            spacing: Style.space(10)
+            bottomPadding: glassGroup.liquid ? 0 : Style.space(4)
 
-          Text {
-            anchors.verticalCenter: parent.verticalCenter
-            text: Commons.I18n.t("controlCenter.heading")
-            textFormat: Text.PlainText
-            color: Commons.Color.foreground
-            font.family: Style.font.family
-            font.pixelSize: Style.font.title
-            font.letterSpacing: Style.tracking(Style.font.title)
-            font.weight: Font.DemiBold
+            MountainMark {
+              anchors.verticalCenter: parent.verticalCenter
+              width: Style.space(20)
+              height: width
+            }
+
+            Text {
+              anchors.verticalCenter: parent.verticalCenter
+              text: Commons.I18n.t("controlCenter.heading")
+              textFormat: Text.PlainText
+              color: Commons.Color.foreground
+              font.family: Style.font.family
+              font.pixelSize: Style.font.title
+              font.letterSpacing: Style.tracking(Style.font.title)
+              font.weight: Font.DemiBold
+            }
           }
         }
 
@@ -315,6 +386,9 @@ Panel {
           width: parent.width
           spacing: Style.space(10)
           ControlTile {
+            id: wifiTile
+            glass: glassGroup.liquid
+            reveal: wifiGlass.reveal
             width: (parent.width - parent.spacing) / 2
             title: Commons.I18n.t("network.wifiTitle")
             subtitle: root.wifiStatus
@@ -327,6 +401,9 @@ Panel {
             onDetailRequested: root.showDetails("omarchy.network")
           }
           ControlTile {
+            id: bluetoothTile
+            glass: glassGroup.liquid
+            reveal: bluetoothGlass.reveal
             width: (parent.width - parent.spacing) / 2
             title: Commons.I18n.t("bluetooth.title")
             subtitle: root.bluetoothStatus
@@ -344,6 +421,9 @@ Panel {
           width: parent.width
           spacing: Style.space(8)
           ControlTile {
+            id: nightLightTile
+            glass: glassGroup.liquid
+            reveal: nightLightGlass.reveal
             width: (parent.width - parent.spacing * 2) / 3
             compact: true
             title: Commons.I18n.t("bar.nightLight")
@@ -356,6 +436,9 @@ Panel {
             onTriggered: root.nightlightService.toggle()
           }
           ControlTile {
+            id: stayAwakeTile
+            glass: glassGroup.liquid
+            reveal: stayAwakeGlass.reveal
             width: (parent.width - parent.spacing * 2) / 3
             compact: true
             title: Commons.I18n.t("bar.stayAwake")
@@ -368,6 +451,9 @@ Panel {
             onTriggered: root.idleService.setIdleEnabled(root.idleService.stayAwake)
           }
           ControlTile {
+            id: doNotDisturbTile
+            glass: glassGroup.liquid
+            reveal: doNotDisturbGlass.reveal
             width: (parent.width - parent.spacing * 2) / 3
             compact: true
             title: Commons.I18n.t("controlCenter.doNotDisturb")
@@ -383,6 +469,9 @@ Panel {
         }
 
         SliderCard {
+          id: volumeCard
+          glass: glassGroup.liquid
+          opacity: volumeGlass.reveal
           width: parent.width
           bar: root.bar
           title: Commons.I18n.t("audio.title")
@@ -399,6 +488,9 @@ Panel {
         }
 
         SliderCard {
+          id: brightnessCard
+          glass: glassGroup.liquid
+          opacity: brightnessGlass.reveal
           width: parent.width
           bar: root.bar
           title: Commons.I18n.t("monitor.display")
@@ -415,10 +507,12 @@ Panel {
         }
 
         BorderSurface {
+          id: powerBlock
           width: parent.width
           height: powerColumn.implicitHeight + Style.space(28)
           radius: Style.space(18)
-          color: Util.alpha(Commons.Color.foreground, 0.07)
+          color: glassGroup.liquid ? root.glassFill : Util.alpha(Commons.Color.foreground, 0.07)
+          opacity: powerGlass.reveal
           borderSpec: root.cursorActive && root.cursorIndex === 7 ? Border.flat(Util.alpha(Commons.Color.accent, 0.8), 1) : Border.none()
 
           Column {
@@ -510,6 +604,9 @@ Panel {
         }
 
         ControlTile {
+          id: lowPowerTile
+          glass: glassGroup.liquid
+          reveal: lowPowerGlass.reveal
           width: parent.width
           title: Commons.I18n.t("controlCenter.lowPower")
           subtitle: Commons.I18n.t(root.lowPower ? "common.on" : "common.off")
@@ -522,6 +619,9 @@ Panel {
         }
 
         Button {
+          id: historyButton
+          background: glassGroup.liquid ? root.glassFill : "transparent"
+          opacity: historyGlass.reveal
           width: parent.width
           text: Commons.I18n.t("controlCenter.notificationHistory")
           iconText: "󰂚"
@@ -531,6 +631,33 @@ Panel {
           onHovered: function(hovered) { if (hovered) root.pointAt(9) }
           onClicked: root.showNotifications()
         }
+      }
+
+      // The modules as liquid glass: one shape each, in one group so they can
+      // flow into each other. It lives and goes with the content, which the
+      // panel keeps once built, so it is there through the way out. Below
+      // liquid it publishes nothing and the card behind the modules is the
+      // glass, as it was. Every shape pours out of the panel's bead onto its
+      // module's own rectangle and radius.
+      LayerMaterialGroup {
+        id: glassGroup
+        layerWindow: panel
+        shell: panel.materialShell
+        active: panel.liquid
+        strength: panel.materialProgress
+        merge: root.glassMerge
+
+        ModuleGlass { id: headingGlass; host: panel; item: heading; radius: heading.radius; order: 0 }
+        ModuleGlass { id: wifiGlass; host: panel; item: wifiTile; radius: wifiTile.radius; order: 1 }
+        ModuleGlass { id: bluetoothGlass; host: panel; item: bluetoothTile; radius: bluetoothTile.radius; order: 2 }
+        ModuleGlass { id: nightLightGlass; host: panel; item: nightLightTile; radius: nightLightTile.radius; order: 3 }
+        ModuleGlass { id: stayAwakeGlass; host: panel; item: stayAwakeTile; radius: stayAwakeTile.radius; order: 4 }
+        ModuleGlass { id: doNotDisturbGlass; host: panel; item: doNotDisturbTile; radius: doNotDisturbTile.radius; order: 5 }
+        ModuleGlass { id: volumeGlass; host: panel; item: volumeCard; radius: volumeCard.radius; order: 6 }
+        ModuleGlass { id: brightnessGlass; host: panel; item: brightnessCard; radius: brightnessCard.radius; order: 7 }
+        ModuleGlass { id: powerGlass; host: panel; item: powerBlock; radius: powerBlock.radius; order: 8 }
+        ModuleGlass { id: lowPowerGlass; host: panel; item: lowPowerTile; radius: lowPowerTile.radius; order: 9 }
+        ModuleGlass { id: historyGlass; host: panel; item: historyButton; radius: historyButton.radius; order: 10 }
       }
     }
   }

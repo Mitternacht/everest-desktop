@@ -18,16 +18,37 @@ BorderSurface {
   property bool busy: false
   property string tooltipText: ""
   readonly property color activeColor: Commons.Color.pick("glass.active", Commons.Color.accent)
+  // The platter is a piece of liquid glass: of its own fill it keeps only a
+  // faint tint, which the pointer and a press still lift. The press stops at
+  // the dark theme's pressed fill: at 0.17 the lifted glass took the dark
+  // appearance's titles over a white page to 4.2:1, at this about 4.5:1.
+  property bool glass: false
+  // What stands on the platter fades in by this once its glass has landed.
+  property real reveal: 1
+  readonly property bool hot: mouse.containsMouse && available
+  readonly property real fillAlpha: !glass ? (hot ? 0.12 : 0.07)
+    : hot && mouse.pressed ? 0.14 : hot ? 0.11 : 0.04
+  // A compact tile's title and state sit on its lower edge, so the states of a
+  // row share one line whether or not a title wraps ("Do Not Disturb" takes
+  // two lines, and hung under the icon its "Off" fell below its neighbours').
+  // Every compact tile is as tall as a two-line title needs, and the margin
+  // keeps the state off the glass's 14 px bezel, where the lit rim and the
+  // prism's light are (macos-materials.lua).
+  readonly property real compactBottom: Style.space(14)
+  readonly property real compactHeight: Math.max(Style.space(106),
+    Style.space(12) + Style.space(34) + Style.space(9)
+      + 2 * titleText.implicitHeight / Math.max(1, titleText.lineCount)
+      + column.spacing + subtitleText.implicitHeight + compactBottom)
 
   signal triggered()
   signal detailRequested()
   signal pointed()
 
-  implicitHeight: Style.space(root.compact ? 106 : 64)
+  implicitHeight: root.compact ? root.compactHeight : Style.space(64)
   radius: Style.space(18)
-  color: Util.alpha(Commons.Color.foreground, mouse.containsMouse && root.available ? 0.12 : 0.07)
+  color: Util.alpha(Commons.Color.foreground, root.fillAlpha)
   borderSpec: root.hasCursor ? Border.flat(Util.alpha(Commons.Color.accent, 0.8), 1) : Border.none()
-  opacity: available ? 1 : 0.6
+  opacity: (available ? 1 : 0.6) * reveal
 
   Accessible.role: Accessible.CheckBox
   Accessible.name: title + ", " + subtitle
@@ -70,16 +91,18 @@ BorderSurface {
   }
 
   Column {
+    id: column
     anchors.left: root.compact ? parent.left : well.right
     anchors.leftMargin: Style.space(root.compact ? 13 : 11)
     anchors.right: parent.right
     anchors.rightMargin: Style.space(10)
-    anchors.top: root.compact ? well.bottom : undefined
-    anchors.topMargin: root.compact ? Style.space(9) : 0
+    anchors.bottom: root.compact ? parent.bottom : undefined
+    anchors.bottomMargin: root.compact ? root.compactBottom : 0
     anchors.verticalCenter: root.compact ? undefined : parent.verticalCenter
     spacing: Style.space(1)
 
     Text {
+      id: titleText
       width: parent.width
       textFormat: Text.PlainText
       text: root.title
@@ -94,6 +117,7 @@ BorderSurface {
     }
 
     Text {
+      id: subtitleText
       width: parent.width
       textFormat: Text.PlainText
       text: root.subtitle
