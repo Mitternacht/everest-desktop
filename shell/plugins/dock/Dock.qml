@@ -57,6 +57,19 @@ Item {
     downloadsEnabled: root.visibility !== "off" && root.showDownloads
   }
 
+  // How far the Dock on `screen` stands up from the screen's lower edge, for
+  // overlays that sit above it (the OSD); 0 where no Dock is shown along the
+  // bottom of that screen.
+  function bottomReserve(screen) {
+    var windows = docks.instances
+    for (var i = 0; i < windows.length; i++) {
+      var window = windows[i]
+      if (!window || window.screen !== screen) continue
+      return window.position === "bottom" && window.shown ? window.slotSize + window.surfaceInset * 2 + window.gap : 0
+    }
+    return 0
+  }
+
   function themedIcon(names) {
     if (root.appLibrary) return root.appLibrary.iconSource(names)
     for (var i = 0; i < names.length; i++) {

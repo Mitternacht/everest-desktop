@@ -311,6 +311,7 @@ for _, namespace in ipairs({
   "everest-window-menu",
   "everest-software-update",
   "everest-app-switcher",
+  "omarchy-osd",
   "omarchy-keyboard-card-.+",
 }) do
   hl.layer_rule({ name = "everest-glass-cutoff-" .. namespace:gsub("[^%w-]", ""), match = { namespace = "^" .. namespace .. "$" }, blur = true, ignore_alpha = 0.02 })

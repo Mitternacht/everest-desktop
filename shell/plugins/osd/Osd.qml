@@ -9,6 +9,7 @@ import "OsdModel.js" as OsdModel
 Item {
   id: root
 
+  property var shell: null
   property bool opened: false
   property string icon: ""
   property string message: ""
@@ -19,6 +20,15 @@ Item {
   property int duration: 1200
 
   readonly property bool mediaOsd: iconKey.indexOf("media") === 0 || iconKey.indexOf("player") === 0
+
+  // Over the profile's glass the card is a piece of it, as the app switcher's
+  // is; with blur off (Low Power Mode) nothing is drawn behind it and the card
+  // keeps its solid fill.
+  readonly property bool opticalMaterial: Style.glassDrawn && !!shell && !!shell.shellConfig && !!shell.shellConfig.materials && shell.shellConfig.materials.layerGeometry === true
+  // A Dock along the bottom of this screen: the card stands above it, where at
+  // its own 67 px it covered the Dock's upper half.
+  readonly property var dock: shell && typeof shell.serviceFor === "function" ? shell.serviceFor("omarchy.dock") : null
+  readonly property real dockReserve: dock && typeof dock.bottomReserve === "function" ? dock.bottomReserve(panel.screen) : 0
 
   // The card is built out of measured columns instead of fixed widths, so it
   // keeps exactly `pad` between border and content on every side whatever
@@ -132,17 +142,39 @@ Item {
     // never blocks clicks to the desktop below it.
     mask: Region {}
 
+    LayerMaterial {
+      id: cardMaterial
+      layerWindow: panel
+      regionItem: card
+      shell: root.shell
+      radius: card.radius
+      active: root.opened
+    }
+
+    // Liquid glass brings its own rim, hairline and shadow from the compositor.
+    CardShadow {
+      anchors.fill: card
+      visible: root.opticalMaterial && !cardMaterial.liquid
+      casts: false
+      radius: card.radius
+    }
+
     BorderSurface {
       id: card
       width: card.borderLeft + root.pad + root.contentWidth + root.pad + card.borderRight
       height: card.borderTop + root.pad + Style.font.displayLarge + root.pad + card.borderBottom
       anchors.horizontalCenter: parent.horizontalCenter
       anchors.bottom: parent.bottom
-      anchors.bottomMargin: Style.space(67)
-      color: Commons.Color.popups.background
-      borderSpec: Border.surfaceSpec("popups", "border", Commons.Color.popups.border, Math.max(1, Style.space(2)))
+      anchors.bottomMargin: root.dockReserve > 0 ? root.dockReserve + Style.space(12) : Style.space(67)
+      color: root.opticalMaterial
+        ? Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), Commons.Color.pickAlpha("glass.panel-alpha", 0.86))
+        : Style.surfaceFill(Commons.Color.popups.background, Style.glassDrawn)
+      borderSpec: root.opticalMaterial ? Border.none()
+        : Border.surfaceSpec("popups", "border", Commons.Color.popups.border, Math.max(1, Style.space(2)))
       radius: Style.cornerRadius
       opacity: root.opened ? 1 : 0
+
+      GlassRim { anchors.fill: parent; radius: parent.radius; visible: root.opticalMaterial && !cardMaterial.liquid }
 
       Row {
         anchors.fill: parent
@@ -170,11 +202,15 @@ Item {
           width: root.barWidth
           height: Math.max(Style.space(6), Style.spacing.sm)
           anchors.verticalCenter: parent.verticalCenter
-          color: Util.alpha(Commons.Color.popups.text, 0.45)
+          radius: height / 2
+          // The level reads from the accent fill; the track only marks where
+          // the bar ends, so it stays faint.
+          color: Util.alpha(Commons.Color.popups.text, 0.22)
           Rectangle {
             // Anchored so a right-to-left layout fills from the right.
             anchors.left: parent.left
             height: parent.height
+            radius: height / 2
             width: parent.width * (root.hasProgress ? root.value / root.maxValue : 0)
             color: Commons.Color.accent
 
