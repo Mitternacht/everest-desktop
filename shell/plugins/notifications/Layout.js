@@ -8,8 +8,29 @@ var SHRINK = 0.035     // and the scale it loses
 var VISIBLE = 3        // cards drawn before the rest just fade out
 var FADE = 0.55        // opacity of the last drawn card in a collapsed deck
 
+// Liquid glass: the compositor draws this many shapes in one layer.
+var GLASS_SHAPES = 16
+
 function groupKeyFor(row) {
   return String(row.groupKey || row.source || row.app || "?")
+}
+
+// The order the cards on show are handed to the compositor as glass shapes,
+// as { rowKey: rank } from 0: the front card of every deck, then the ones
+// behind it a step at a time, decks top to bottom within a step, and a card on
+// its way out last. The cards past GLASS_SHAPES are then the deepest ones. A
+// hidden card is no shape and has no rank.
+function glassRanks(placements) {
+  var keys = [], seen = {}
+  for (var key in placements) {
+    if (placements[key].hidden) continue
+    seen[key] = keys.length
+    keys.push(key)
+  }
+  keys.sort(function(a, b) { return (placements[b].z - placements[a].z) || (seen[a] - seen[b]) })
+  var ranks = {}
+  for (var i = 0; i < keys.length; i++) ranks[keys[i]] = i
+  return ranks
 }
 
 // Rows are newest-first. Returns:

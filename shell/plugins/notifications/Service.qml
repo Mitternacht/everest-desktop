@@ -11,6 +11,7 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 import Quickshell.Services.Notifications
 import qs.Commons
+import qs.Ui
 
 import "Store.js" as Store
 import "Security.js" as Security
@@ -652,6 +653,18 @@ Item {
     for (var k in base) out[k] = base[k]
     for (var key in leaving) if (departures[key]) out[key] = departures[key]
     return out
+  }
+
+  // ------------------------------------------------------------ liquid glass
+  //
+  // Where the compositor draws liquid glass, every card on show is one shape
+  // of its output's group (`toastGlass` on the surface). The compositor takes
+  // only so many shapes a layer: a card ranked past them is no shape, and
+  // keeps the fill, rim and shadow it has without liquid glass.
+  readonly property var glassRanks: Layout.glassRanks(placements)
+  function glassRank(key) {
+    var rank = glassRanks[key]
+    return rank === undefined ? Layout.GLASS_SHAPES : rank
   }
 
   // Our own identity: the sender's id is reused by replaces_id.
@@ -1735,6 +1748,31 @@ Item {
 
       mask: Region { item: surface.showingNotifications ? deck : null }
 
+      // Liquid glass for this output's cards, drawn by the compositor as one
+      // piece: the cards of a shut deck flow into each other by as much as
+      // they peek out, and those of an open deck stand apart. It stays
+      // registered with no card to show, here and on the outputs the deck is
+      // not on, so the layer rule's blur never comes back between two cards.
+      // Below liquid glass it publishes nothing and the cards are as before.
+      LayerMaterialGroup {
+        id: toastGlass
+        layerWindow: surface
+        shell: service.shell
+        keepRegistered: true
+        merge: Layout.PEEK * Math.max(0, fuse.value)
+      }
+
+      // How much of that flowing together there is: all of it shut, none open.
+      // The cards move on the scene clock; the glass between them lets go and
+      // takes hold again on a spring of its own, so it thins out as a deck
+      // opens instead of parting in one frame, and closes over the cards with
+      // the house wobble as they come back together.
+      LiquidSpring {
+        id: fuse
+        target: service.expanded ? 0 : 1
+        enabled: toastGlass.liquid
+      }
+
       Item {
         focus: surface.takesKeyboard
         Keys.onPressed: function(event) {
@@ -1750,9 +1788,9 @@ Item {
         anchors.topMargin: surface.margins.top
         // Room for the arrival's scale animation, and the gap from the edge.
         readonly property int motionInset: Style.spacing.sm
-        // Room under and beside the cards for their shadows; input stays with
-        // the deck.
-        readonly property int shadowRoom: Style.space(56)
+        // Room under and beside the cards for their shadows, the compositor's
+        // under liquid glass included; input stays with the deck.
+        readonly property int shadowRoom: Math.max(Style.space(56), toastGlass.shadowReach)
         width: surface.maxCardWidth + motionInset + surface.margins.right + shadowRoom
         height: deck.y + deck.height + shadowRoom
         clip: true
@@ -1872,6 +1910,32 @@ Item {
 
               drawnWidth: service.at(model.key, "width") || targetWidth
               drawnHeight: service.at(model.key, "height")
+
+              // A card on show is a shape of the layer's glass, and under
+              // liquid glass leaves its rim and shadow to the compositor.
+              readonly property int glassRank: service.glassRank(model.key)
+              liquid: toastGlass.liquid && toastShape.active
+
+              LayerMaterialShape {
+                id: toastShape
+                group: toastGlass
+                active: surface.showingNotifications && !toastCard.place.hidden
+                        && toastCard.glassRank < Layout.GLASS_SHAPES
+                // Nothing to follow while the card is no shape.
+                item: active ? toastCard : null
+                // Glass only where the card shows: one arriving from under the
+                // bar, or leaving past the clipper's top or its bottom (the
+                // shadow room under the deck), is cut where the clipper crops it.
+                clipItem: clipper
+                radius: Style.cornerRadius
+                order: toastCard.glassRank
+                // Full glass at rest wherever the card sits in a stack: only
+                // one arriving or leaving ramps, with its fade.
+                strength: Math.min(1, toastCard.opacity / Layout.FADE)
+                // What the scene clock moves a card by.
+                transformState: [toastCard.y, toastCard.scale]
+              }
+
               // A hidden output collapses child visibility; its measurements
               // must not overwrite the visible deck's sizes.
               onTargetWidthChanged: if (surface.showingNotifications) service.noteSize(model.key, targetWidth, targetHeight)

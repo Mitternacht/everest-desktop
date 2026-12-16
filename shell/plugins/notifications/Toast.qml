@@ -247,9 +247,18 @@ Item {
       && shell.shellConfig.materials.layerGeometry === true
   }
 
+  // Liquid glass: the compositor draws this card as one shape of the deck's
+  // glass, with its lens, rim light and shadow. The card then draws no rim or
+  // shadow of its own, and keeps only a trace of its fill.
+  property bool liquid: false
+  readonly property color plateFill: {
+    var theme = Commons.Color.notifications.background
+    return liquid ? Util.alpha(theme, theme.a * 0.35) : theme
+  }
+
   CardShadow {
     anchors.fill: plate
-    visible: card.glass
+    visible: card.glass && !card.liquid
     radius: plate.radius
   }
 
@@ -260,11 +269,11 @@ Item {
     width: body.width
     height: body.height
     radius: Style.cornerRadius
-    color: Commons.Color.notifications.background
+    color: card.plateFill
     borderSpec: card.glass ? Border.none()
       : Border.surfaceSpec("notifications", "border", Commons.Color.notifications.border, Math.max(1, Style.space(2)))
 
-    GlassRim { anchors.fill: parent; visible: card.glass; radius: parent.radius }
+    GlassRim { anchors.fill: parent; visible: card.glass && !card.liquid; radius: parent.radius }
   }
 
   // The keyboard's card is tinted with the theme's hover fill, buttons and all.
