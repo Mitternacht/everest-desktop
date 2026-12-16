@@ -427,6 +427,31 @@ QtObject {
     return reduceMotion ? 0 : Math.round(ms * motionScale)
   }
 
+  // Whether the compositor is drawing liquid glass: blur is on and its acrylic
+  // finish runs the liquid path. Low Power Mode (blur off) and the session's
+  // own off switch both arrive through the config reload that applies them. A
+  // compositor without the option answers "no such option" and this stays off.
+  property bool blurEnabled: false
+  property bool acrylicLiquid: false
+  readonly property bool liquidGlass: blurEnabled && acrylicLiquid
+
+  // Whether the compositor draws any glass behind see-through shell surfaces:
+  // blur is on, and so are animations, which turn it off with them. Low Power
+  // Mode turns blur off on its own. A card that keeps only a faint tint over
+  // the glass takes its solid fill without it, or its text would stand on the
+  // bare desktop.
+  readonly property bool glassDrawn: blurEnabled && !reduceMotion
+
+  // A see-through surface's fill: the theme's while glass (or blur under a
+  // scrim) is behind it, and nearly solid while none is, so what is on the
+  // desktop does not show through under its text. Blur alone does not do:
+  // it keeps the page's brightness, and with Liquid Glass off a popup's 0.3
+  // dark fill over a white page left its text at 1.5:1. The caller says what
+  // is behind it, as glass. A fill that is that solid already stays.
+  function surfaceFill(fill, glass) {
+    return glass || fill.a >= 0.92 ? fill : Qt.rgba(fill.r, fill.g, fill.b, 0.92)
+  }
+
   // A strong ease-out, for anything appearing or moving in answer to the
   // pointer: it starts at once and settles without a bounce.
   readonly property var easeOut: [0.23, 1.0, 0.32, 1.0, 1.0, 1.0]
@@ -486,6 +511,8 @@ QtObject {
         if (json.option === "decoration:rounding") applyRoundingOption(json)
         else if (json.option === "general:gaps_out") applyGapsOutOption(json)
         else if (json.option === "animations:enabled") root.reduceMotion = json.bool === false
+        else if (json.option === "decoration:blur:enabled") root.blurEnabled = json.bool === true
+        else if (json.option === "decoration:blur:acrylic:liquid") root.acrylicLiquid = json.bool === true
       } catch (e) {
         // hyprctl missing / Hyprland not running — leave the previous value.
       }
@@ -557,7 +584,7 @@ QtObject {
 
   property Process hyprctlProc: Process {
     id: hyprctlProc
-    command: ["hyprctl", "-j", "--batch", "getoption decoration:rounding ; getoption general:gaps_out ; getoption animations:enabled"]
+    command: ["hyprctl", "-j", "--batch", "getoption decoration:rounding ; getoption general:gaps_out ; getoption animations:enabled ; getoption decoration:blur:enabled ; getoption decoration:blur:acrylic:liquid"]
     stdout: StdioCollector {
       waitForEnd: true
       onStreamFinished: root.applyBatchOptionsJson(text)
