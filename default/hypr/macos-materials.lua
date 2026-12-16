@@ -21,11 +21,44 @@ local everest_glass = {
       brightness = 1.08, vibrancy = 0.7, vibrancy_darkness = 0.3,
       tint = "rgba(0c0d1226)", dim = 0.9,
       lens_tint = "rgba(0c0d1214)", lens_dim = 0.4, clarity = 0.45,
+      -- What liquid glass (below) takes instead. Regular glass is a smoked
+      -- slab, as the Nox Glaze widget's dark one: a denser dark tint, the
+      -- full dim over a bright backdrop, and the shader's smoke (as strong as
+      -- depth below) darker still away from the light, so light text keeps
+      -- about 4.6:1 over a white page where the slab is lightest (a card's
+      -- lit top-left corner) and more elsewhere. At saturation 1.3 a pink
+      -- backdrop turned the smoke deep magenta where Glaze's slab stays near
+      -- neutral; 1.15 takes a tenth off the slab's colour. The compositor has
+      -- one saturation for both kinds of glass, so clear glass shows its backdrop
+      -- less vivid as well: by up to about 25/255 where the colour is strong
+      -- (a bright blue, the desktop's swatches), at most 5/255 over a night
+      -- sky and not at all over grey. The ring light the prism adds stays as
+      -- bright as it was, on average within 0.2/255. Clear glass keeps its
+      -- own light tint and dim.
+      liquid = {
+        brightness = 1.1, saturation = 1.15,
+        tint = "rgba(0c0d1259)", dim = 1,
+        lens_tint = "rgba(0c0d1214)", lens_dim = 0.15,
+      },
     },
     light = {
       brightness = 1.12, vibrancy = 0.55, vibrancy_darkness = 0.1,
       tint = "rgba(f4f6fa99)", dim = 0.5,
       lens_tint = "rgba(f4f6fa66)", lens_dim = 0.3, clarity = 0.4,
+      -- Liquid glass carries its own light, so the heavy white tint that
+      -- kept acrylic from going grey would make it milky: a thin
+      -- warm-neutral veil instead, as the Nox Glaze widget's light slab,
+      -- that lets the frosted scene show through, with the dim lifting what
+      -- is dark enough to cost dark text its contrast. Over black, labels
+      -- keep about 5.3:1 at worst and secondary text, which the shell
+      -- draws at 0.95 on glass, at least 4.6:1. A dim of 0.45 let the
+      -- Control Center's power-profile choices fall to 4.3:1; 0.6 would
+      -- hide a fifth more of the scene. More light and more colour as well.
+      liquid = {
+        brightness = 1.25, saturation = 1.4,
+        tint = "rgba(f6f5f226)", dim = 0.5,
+        lens_tint = "rgba(f4f6fa1a)", lens_dim = 0.15,
+      },
     },
   },
   tinted = {
@@ -42,20 +75,104 @@ local everest_glass = {
   },
 }
 
--- The theme in use says which appearance this is; a theme switch reloads the
--- compositor configuration.
-local function appearance()
-  local paths = require("default.hypr.paths")
-  local file = io.open(paths.state_home .. "/omarchy/current/theme/colors.toml", "r")
+-- The theme in use: its colours say which appearance this is, and can colour
+-- the prism below. A theme switch reloads the compositor configuration. Read
+-- as omarchy-theme-color reads colors.toml, single or double quotes, with the
+-- same light/dark rule: `mode`, then `theme_type`, then a light.mode file
+-- beside it, then a light background.
+local theme_dir = require("default.hypr.paths").state_home .. "/omarchy/current/theme"
+local function theme_colors()
+  local colors = {}
+  local file = io.open(theme_dir .. "/colors.toml", "r")
   if not file then
-    return "dark"
+    return colors
   end
-  local colors = file:read("*a")
+  for line in file:lines() do
+    local key, value = line:match("^%s*[\"']?([%w_]+)[\"']?%s*=%s*(.-)%s*$")
+    if key and value then
+      colors[key] = value:match("^[\"']([^\"']*)[\"']") or value
+    end
+  end
   file:close()
-  return colors:match('\n%s*mode%s*=%s*"light"') and "light" or "dark"
+  return colors
 end
 
-local glass = everest_glass[_G.everest_glass_style == "tinted" and "tinted" or "clear"][appearance()]
+local theme = theme_colors()
+local function theme_light()
+  local mode = theme.mode or theme.theme_type
+  if mode then
+    return mode == "light"
+  end
+  local marker = io.open(theme_dir .. "/light.mode", "r")
+  if marker then
+    marker:close()
+    return true
+  end
+  local r, g, b = (theme.background or ""):match("^#(%x%x)(%x%x)(%x%x)$")
+  return r ~= nil and tonumber(r, 16) + tonumber(g, 16) + tonumber(b, 16) > 382
+end
+local glass = everest_glass[_G.everest_glass_style == "tinted" and "tinted" or "clear"][theme_light() and "light" or "dark"]
+
+-- The prism: coloured light rising inside liquid glass from its lower edge, as
+-- in a recorder's glass bar, never past the middle of a shape. Its colours run
+-- across each group of glass like a border gradient's, angle 0 running left to
+-- right and 90 top to bottom. A thin glow in the lower rim of regular glass,
+-- which carries text, and the lower half of clear glass (the Dock and beads).
+-- To change it, set everest_glass_prism before this module loads:
+--   everest_glass_prism = { colors = { "rgb(ff5f6d)", "rgb(ffc371)" }, angle = 0, regular = 0.4, clear = 0.55 }
+-- colors = "theme" takes the theme's own warm-to-cool colours, and
+-- everest_glass_prism = false turns it off.
+local everest_prism = {
+  -- The recorder's light: amber, peach, pink, orchid, lavender, periwinkle, azure.
+  colors = { "rgb(ff8f2b)", "rgb(ff9f7f)", "rgb(ff79aa)", "rgb(f07af2)", "rgb(b78dff)", "rgb(8b9dff)", "rgb(18a4f5)" },
+  angle = 0,
+  regular = 0.4,
+  -- 0.85 made the dark Dock read as a neon bar, the first thing the eye
+  -- landed on; at 0.55 it is light inside the glass.
+  clear = 0.55,
+}
+
+-- The theme's colours, warm to cool: orange, then the bright shade of red,
+-- magenta, blue and cyan where it has one. A theme with only the sixteen
+-- terminal colours (color0..color15) or purple and yellow for magenta and
+-- orange gives them as omarchy-theme-color does.
+local function theme_prism_colors()
+  local list = {}
+  for _, keys in ipairs({
+    { "orange", "yellow", "color3" },
+    { "bright_red", "color9", "red", "color1" },
+    { "bright_magenta", "bright_purple", "color13", "magenta", "purple", "color5" },
+    { "bright_blue", "color12", "blue", "color4" },
+    { "bright_cyan", "color14", "cyan", "color6" },
+  }) do
+    for _, key in ipairs(keys) do
+      local hex = (theme[key] or ""):match("^#(%x%x%x%x%x%x)$")
+      if hex then
+        list[#list + 1] = "rgb(" .. hex .. ")"
+        break
+      end
+    end
+  end
+  return #list >= 2 and list or nil
+end
+
+local function prism_settings()
+  local asked = _G.everest_glass_prism
+  if asked == false then
+    return { colors = everest_prism.colors, angle = 0, regular = 0, clear = 0 }
+  end
+  asked = type(asked) == "table" and asked or {}
+  local colors = asked.colors == "theme" and theme_prism_colors() or asked.colors
+  if type(colors) ~= "table" or #colors == 0 then
+    colors = everest_prism.colors
+  end
+  return {
+    colors = colors,
+    angle = tonumber(asked.angle) or everest_prism.angle,
+    regular = tonumber(asked.regular) or everest_prism.regular,
+    clear = tonumber(asked.clear) or everest_prism.clear,
+  }
+end
 
 hl.config({
   decoration = {
@@ -102,26 +219,80 @@ hl.config({
   },
 })
 
--- Everest liquid glass (research prototype on everest/liquid-glass): the same
--- cards drawn from a reduced-resolution backdrop with one lens pass each. In
--- this mode refraction is the inward shift at the edge in pixels, bulb the
--- bezel width, clarity the share of the clear (half-resolution) layer and
--- aberration the rim colour split. Off unless EVEREST_GLASS_LIQUID=1.
-if os.getenv("EVEREST_GLASS_LIQUID") == "1" then
-  hl.config({
-    decoration = {
-      blur = {
-        -- Five levels: the frosted layer comes up from 1/32 resolution, so regular
-        -- glass stays frosted over text; the extra levels cost almost nothing.
-        passes = 5,
-        acrylic = {
-          liquid = true,
-          refraction = 14, bulb = 22, clarity = 0, aberration = 0.02,
-          clear = { refraction = 22, bulb = 28, clarity = 0.6, aberration = 0.025 },
+-- Everest liquid glass: the same cards drawn from a reduced-resolution backdrop
+-- with one lens pass per layer. In this mode refraction is the inward shift at
+-- the edge in pixels, bulb the bezel width, clarity the share of the clear
+-- (half-resolution) layer and aberration the rim colour split.
+local material_api = tonumber(_G.everest_material_api) or 0
+local liquid_switch = os.getenv("EVEREST_GLASS_LIQUID")
+if material_api >= 4 then
+  -- The 1.4 core draws it unless EVEREST_GLASS_LIQUID=0. Older builds do not
+  -- know levels, shadow, shadow_size, shadow_offset, rim, glow, saturation,
+  -- caustic, magnify or depth, and an unknown key is a config error, so they
+  -- are set only here. The prism came later than the rest of 1.4: it is set
+  -- only where the core knows it.
+  if liquid_switch ~= "0" then
+    local liquid = glass.liquid or {}
+    local prism = hl.get_config("decoration.blur.acrylic.prism") ~= nil and prism_settings() or {}
+    hl.config({
+      decoration = {
+        blur = {
+          brightness = liquid.brightness or glass.brightness,
+          acrylic = {
+            liquid = true,
+            -- The frosted layer comes up from 1/8 resolution (1/16 on outputs
+            -- at scale 1.5 and up, which take one level more). Behind regular
+            -- glass that is one softened picture of the scene, its shapes
+            -- still there as on the Nox Glaze widget and no edge or line of
+            -- text left in it; a level deeper it was a flat haze. The level is
+            -- shared: clear glass reads it only for the light it pools in its
+            -- far rim, which now gathers a little more locally (up to 19/255
+            -- over the desktop's colour swatches, about 1/255 over a night
+            -- sky). blur.passes above keeps its value for the acrylic path.
+            levels = 3,
+            -- Regular glass carries text: a fully frosted slab (clarity 0,
+            -- so none of the sharp layer shows through as ghost text) whose
+            -- polished edge bends the backdrop, with a soft lit rim and no
+            -- colour fringe; aberration only matters below a frost of 0.85.
+            -- The bezel is 14 px: at 28 the lit edge of a Control Center
+            -- module ran 20 px into it at the top and read as a thick border
+            -- rather than an edge. Refraction stays at clear glass's 24: the
+            -- compositor bounds every sampling shift by the larger of the
+            -- two (times 1.5), so more here would bend clear glass further
+            -- as well; the narrower bezel caps the bend itself.
+            refraction = 24, bulb = 14, clarity = 0, aberration = 0.02,
+            tint = liquid.tint or glass.tint,
+            dim = liquid.dim or glass.dim,
+            -- The lens pass draws the shadow below the glass along the merged
+            -- outline: its alpha, blur radius and downward offset (logical
+            -- pixels).
+            shadow = 0.24, shadow_size = 28, shadow_offset = 8,
+            -- The lit rim line, the glow across the bezel and the backdrop's
+            -- saturation inside the glass.
+            rim = 0.6, glow = 0.12, saturation = liquid.saturation or 1.3,
+            -- Thick lens glass: the backdrop's light pooled inside the far
+            -- rim, the face enlarging what is behind it a little, and the
+            -- glass's own shade inside the lit rim.
+            caustic = 0.6, magnify = 0.14, depth = 0.6,
+            -- The prism (above): strength, how far it rises in logical
+            -- pixels, and its colours. On regular glass it is a coloured
+            -- edge, 6 px: at 14 it was a band at the foot of every panel.
+            prism = prism.regular, prism_reach = prism.colors and 6,
+            prism_colors = prism.colors and { colors = prism.colors, angle = prism.angle },
+            -- Clear glass, for things without text (the Dock, beads): the
+            -- backdrop stays nearly sharp and the rim does the work, a
+            -- bezel of 20 px (28 read as a frame round the Dock).
+            clear = {
+              refraction = 24, bulb = 20, clarity = 0.9, aberration = 0.025,
+              tint = liquid.lens_tint or glass.lens_tint,
+              dim = liquid.lens_dim or glass.lens_dim,
+              prism = prism.clear, prism_reach = prism.colors and 90,
+            },
+          },
         },
       },
-    },
-  })
+    })
+  end
 end
 
 -- Over this material the Dock draws only a 5-10% frost, below the profile's

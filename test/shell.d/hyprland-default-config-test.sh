@@ -347,3 +347,42 @@ focus(other)
 assert(typing == false, "a user's own disable_while_typing = false should survive leaving a game")
 LUA
 pass "touchpad stays live while typing only while a game has focus"
+
+# The macOS look reads colors.toml as omarchy-theme-color does: a theme with
+# only the sixteen terminal colours and a light background (what a theme made
+# from an alacritty file gets) is light glass, and its own colours light the
+# prism, in the same order a theme with named colours gives them.
+materials_with_theme() {
+  local state="$tmpdir/materials-$1"
+  mkdir -p "$state/omarchy/current/theme"
+  printf '%s\n' "${@:2}" >"$state/omarchy/current/theme/colors.toml"
+  XDG_STATE_HOME="$state" lua - <<'LUA'
+package.path = os.getenv("ROOT") .. "/?.lua;" .. package.path
+local set = {}
+local function merge(into, from)
+  for key, value in pairs(from) do
+    if type(value) == "table" and type(into[key]) == "table" and value.colors == nil then merge(into[key], value) else into[key] = value end
+  end
+end
+hl = {
+  version = function() return "0.57.2" end,
+  get_config = function(key) return key == "animations.enabled" or 0 end,
+  config = function(config) merge(set, config) end,
+  layer_rule = function() end,
+}
+_G.omarchy_macos_desktop = true
+_G.everest_material_api = 4
+_G.everest_glass_prism = { colors = "theme" }
+dofile(os.getenv("ROOT") .. "/default/hypr/macos-materials.lua")
+local acrylic = set.decoration.blur.acrylic
+print(acrylic.tint .. " " .. table.concat(acrylic.prism_colors.colors, " "))
+LUA
+}
+legacy=$(materials_with_theme legacy "background = '#faf4ed'" "foreground = '#575279'" "color1 = '#b4637a'" "color3 = '#ea9d34'" \
+  "color4 = '#56949f'" "color5 = '#907aa9'" "color6 = '#d7827e'" "color9 = '#b4637b'" "color12 = '#56949e'" "color13 = '#907aaa'" "color14 = '#d7827f'") \
+  || fail "the macOS look loads with a theme of terminal colours"
+named=$(materials_with_theme named 'mode = "light"' 'orange = "#ea9d34"' 'bright_red = "#b4637b"' 'bright_magenta = "#907aaa"' \
+  'bright_blue = "#56949e"' 'bright_cyan = "#d7827f"') || fail "the macOS look loads with a theme of named colours"
+[[ $legacy == "$named" ]] || fail "a light theme of terminal colours gets the glass and prism a light theme of named colours does (got '$legacy', expected '$named')"
+[[ $legacy == *" rgb(ea9d34) rgb(b4637b) rgb(907aaa) rgb(56949e) rgb(d7827f)" ]] || fail "the theme's prism colours run orange, red, magenta, blue, cyan (got '$legacy')"
+pass "the macOS look reads a theme of terminal colours as omarchy-theme-color does"
