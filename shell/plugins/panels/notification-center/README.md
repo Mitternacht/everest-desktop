@@ -35,4 +35,4 @@ Up and Down walk the groups, Enter or Space opens a group (or runs its only noti
 
 ## Material
 
-The card uses the Control Center's glass: the theme's `glass.tint`, `glass.panel-alpha` and `glass.active` tokens, the shared `KeyboardPanel` card options, and the optical rim when `materials.layerGeometry` is on. The layer namespace is `everest-notification-center`; `default/hypr/macos-shell.lua` blurs it in the Everest session.
+The card uses the Control Center's glass: the theme's `glass.tint`, `glass.panel-alpha` and `glass.active` tokens, the shared `KeyboardPanel` card options, and the optical rim when `materials.layerGeometry` is on. The layer namespace is `everest-notification-center`; `default/hypr/macos-shell.lua` blurs it in the Everest session. Where the compositor draws liquid glass (`KeyboardPanel.liquid`), the card stays one glass shape: the compositor draws its rim, hairline and shadow, the shell's own are not painted, and the glass materializes with the card as it opens and closes.

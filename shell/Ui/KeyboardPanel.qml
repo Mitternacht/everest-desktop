@@ -46,23 +46,48 @@ PanelWindow {
   property int contentWidth: Style.space(280)
   property int contentHeight: Style.space(200)
   // A card the compositor draws glass under: it gets a light tint of its own,
-  // light on its edge and its shadows, and no outline.
-  readonly property bool glassCard: materialRequested && materialOwnerName !== "" && !Style.reduceMotion
+  // light on its edge and its shadows, and no outline. Without glass (Liquid
+  // Glass off, or blur off in Low Power Mode) the card keeps the theme's fill,
+  // made nearly solid where that counts on glass behind it: plain blur keeps
+  // a white page white under the text.
+  readonly property bool glassCard: materialRequested && materialOwnerName !== "" && Style.glassDrawn
     && WlrLayershell.namespace !== "omarchy-keyboard-panel"
   property color cardBackground: glassCard
     ? Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), Commons.Color.pickAlpha("glass.panel-alpha", Commons.Color.popups.background.a))
-    : Commons.Color.popups.background
+    : Style.surfaceFill(Commons.Color.popups.background, false)
   property real cardRadius: Style.cornerRadius
   property bool materialRim: false
   readonly property var materialShell: bar && bar.shell ? bar.shell : null
   readonly property bool materialRequested: !!materialShell && !!materialShell.shellConfig && !!materialShell.shellConfig.materials && materialShell.shellConfig.materials.layerGeometry === true
   readonly property string materialOwnerName: owner && owner.moduleName ? String(owner.moduleName).replace(/[^A-Za-z0-9_.-]/g, "-") : ""
 
+  // Liquid glass can be drawn under this panel: the compositor then draws the
+  // card's rim and shadow, so the card paints neither, and the glass pours out
+  // of the bar instead of only fading (the liquid glass section below).
+  readonly property bool liquid: cardMaterial.liquidAvailable && WlrLayershell.namespace !== "omarchy-keyboard-panel"
+  // A panel whose content is the glass: it sets this and declares a
+  // LayerMaterialGroup of its own (`layerWindow` this panel, `active` its
+  // `liquid`) for the pieces of its content. While that is liquid the card
+  // steps aside: no material, veil, rim, shadow or crop of its own. Below
+  // liquid the card and its material are what they always were.
+  property bool contentMaterial: false
+  readonly property bool contentGlass: contentMaterial && liquid
+  // The card's grow and fade, 0 to 1. It drives a Scale that a content
+  // shape's TransformWatcher cannot see: pass it as `transformState`.
+  readonly property real shownProgress: card.shown
+  // How far the glass has materialized: the card's own fade, and on a switch
+  // from another panel the content's. On liquid glass it follows the pour
+  // instead: the bead comes up as it sets off and thins out as it drains back,
+  // and a panel giving way to another fades where it stands.
+  readonly property real materialProgress: !liquid ? card.shown * Math.min(1, morph * 1.6)
+    : gaveWay ? card.shown
+    : Math.max(beadShown, Math.min(1, (pour - 0.03) / 0.22)) * Math.min(1, morph * 1.6)
+
   // The card's height on screen. Content that arrives after the panel is up
   // (a Wi-Fi scan, Bluetooth devices turning up) grows the card toward it
   // rather than snapping it taller, cropping the new rows as it goes. Just
   // after opening it snaps, while freshly built content first measures itself.
-  property real drawnHeight: contentHeight
+  property real drawnHeight: liquid && !open && heldHeight > 0 ? heldHeight : contentHeight
   property bool heightLive: false
   Behavior on drawnHeight {
     enabled: root.heightLive && root.morph >= 1
@@ -78,7 +103,7 @@ PanelWindow {
     interval: 60
     onTriggered: root.heightLive = root.open
   }
-  property var borderSpec: glassCard ? Border.none()
+  property var borderSpec: glassCard || contentGlass ? Border.none()
     : Border.surfaceSpec("popups", "border", Commons.Color.popups.border, Math.max(1, Style.space(2)))
   property bool centerOnBar: false
   property bool open: false
@@ -150,7 +175,7 @@ PanelWindow {
   // --- screen + lifetime ---------------------------------------------------
 
   screen: anchorWindow ? anchorWindow.screen : null
-  visible: open || card.opacity > 0 || popoutSwitching
+  visible: open || card.opacity > 0 || popoutSwitching || (liquid && materialProgress > 0)
   color: "transparent"
   exclusionMode: ExclusionMode.Ignore
 
@@ -313,6 +338,9 @@ PanelWindow {
   onOpenChanged: {
     heightLive = false
     if (open) {
+      gaveWay = false
+      contentCleared = false
+      Qt.callLater(root.holdHeight)
       heightSettle.restart()
       if (content) contentRequested = true
       focusPrimed = false
@@ -334,6 +362,7 @@ PanelWindow {
       if (popoutSwitching) popoutSwitchTimer.restart()
     } else {
       popoutSwitchClosing = !!(owner && owner.popoutSwitchClosing)
+      gaveWay = liquid && popoutSwitchClosing
       popoutSwitching = false
       if (bar.activePopout === coordinatorKey) bar.releasePopout(coordinatorKey)
       if (popoutSwitchClosing) closeSwitchTimer.restart()
@@ -406,6 +435,140 @@ PanelWindow {
     id: closeSwitchTimer
     interval: 1
     onTriggered: root.popoutSwitchClosing = false
+  }
+
+  // --- liquid glass ---------------------------------------------------------
+
+  // On liquid glass the panel pours out of the bar. Its glass starts as a
+  // bead, a drop the size of a bar button that hangs from the card's
+  // bar-facing edge under the icon, and runs into the card on `pour`: a little
+  // past it, the edges furthest from the bead most, and back in a wobble or
+  // two. It spreads along the bar on a stiffer spring than it pours away from
+  // it, so the two wobbles are out of step and the drop squashes and
+  // stretches as it settles. The bar-facing edge never moves, so nothing pokes
+  // into the bar. The way out is the same line without the wobble: the content
+  // fades first, then the glass drains into the bead and thins out as it goes.
+  //
+  // Only the glass rides the spring. The content keeps its place and the
+  // shell's own motion, and shows once the glass is under it. A panel taking
+  // over from another in the same section still morphs its card and gets no
+  // bead, and the panel giving way to it fades where it stands.
+  //
+  // The bead, in the layer's own logical pixels: the `originRect` and
+  // `originRadius` of the card's glass, and of any shape the content publishes
+  // itself.
+  readonly property real beadSize: Style.space(24)
+  readonly property rect beadRect: {
+    var size = Math.min(beadSize, contentWidth, drawnHeight)
+    return Qt.rect(cardOrigin.x + Math.max(0, Math.min(growOrigin.x - size / 2, contentWidth - size)),
+                   cardOrigin.y + Math.max(0, Math.min(growOrigin.y - size / 2, drawnHeight - size)), size, size)
+  }
+  readonly property real beadRadius: Math.min(beadRect.width, beadRect.height) / 2
+  // The morph clock: 0 on the bead, 1 at rest, past 1 while the glass runs
+  // over. Content with glass of its own gives each shape a LiquidSpring that
+  // heads for `pourTarget` and is `enabled` only while `pourLive`, so it sets
+  // off, turns back and jumps exactly when the card's glass would.
+  readonly property real pour: pourClock.value
+  // The same for the edges that spread along the bar.
+  readonly property real pourSpread: spreadClock.value
+  readonly property real pourTarget: ((open || popoutSwitching) && backingWindowVisible) || gaveWay || contentHeld ? 1 : 0
+  readonly property bool pourLive: liquid && !takingOver && morph >= 1 && !pourJump
+  // The walls no glass runs through on its way past: the edges of the screen.
+  readonly property rect glassBounds: Qt.rect(0, 0, screenW, screenH)
+  // The way back into the bead: pulled far harder than the way out and damped
+  // dead, so the glass is gone an eighth of a second after it lets go.
+  readonly property real pourPullBack: 14
+  readonly property real pourDampingBack: 0.7
+
+  // Giving way to another panel: the glass stays on the card and fades with
+  // it. Once the layer is off screen the clock jumps back to the bead, ready
+  // for the next pour. A turn late, because `visible` hangs on the very
+  // progress this changes.
+  property bool gaveWay: false
+  property bool pourJump: false
+  onVisibleChanged: if (!visible && gaveWay) Qt.callLater(root.dropGlass)
+  function dropGlass() {
+    if (visible || !gaveWay) return
+    pourJump = true
+    gaveWay = false
+    pourJump = false
+  }
+
+  // The bead is there before it moves: it comes up at once as the panel
+  // opens, and the pour sets off when the layer is on screen to show it.
+  property real beadShown: open || popoutSwitching ? 1 : 0
+  Behavior on beadShown {
+    enabled: root.liquid
+    NumberAnimation { duration: Style.duration(60); easing.type: Easing.OutCubic }
+  }
+
+  // A panel whose content shrinks as it closes (a list that empties, say)
+  // keeps the height it had while open until it is gone, so the glass drains
+  // from where it stood. Taken a turn late: content that shrinks because the
+  // panel closes finds it closed by then, and the height stays. Taken below
+  // liquid glass too, where `drawnHeight` does not read it, so glass that
+  // turns liquid while the panel is open or closing drains from its height now.
+  property real heldHeight: 0
+  function holdHeight() {
+    if (open) heldHeight = contentHeight
+  }
+  onContentHeightChanged: Qt.callLater(root.holdHeight)
+
+  // The glass is far enough for the content to show. Content that is the
+  // glass decides that piece by piece.
+  readonly property bool glassCovers: contentGlass || Math.min(pour, pourSpread) >= 0.92
+  // On the way out the glass waits for the content to fade, and then for the
+  // frame that shows it gone. A shape reaches the compositor at once and the
+  // content only with the surface's next frame, so glass that left sooner
+  // would leave the last of the content standing outside it. A surface that
+  // is not on screen has no frame to wait for.
+  readonly property bool contentHeld: liquid && !open && backingWindowVisible && (card.opacity > 0 || !contentCleared)
+  property bool contentCleared: true
+  readonly property var cardWindow: card.Window.window
+  readonly property bool contentClearing: liquid && !open && !contentCleared && card.opacity === 0
+  // Nothing else may be changing in the surface, so the frame is asked for.
+  // It is not waited on for long: now and then one takes its time, and glass
+  // standing empty is worse than a faint last frame outside it.
+  onContentClearingChanged: if (contentClearing && cardWindow) cardWindow.update()
+  Connections {
+    target: root.cardWindow
+    enabled: root.contentClearing
+    function onFrameSwapped() { root.contentCleared = true }
+  }
+  Timer {
+    interval: 48
+    running: root.contentClearing
+    onTriggered: root.contentCleared = true
+  }
+  // The content's fade on liquid glass: later than the card's own and
+  // quicker, in once the glass is under it and out ahead of it.
+  property real contentFade: (open || popoutSwitching) && glassCovers ? 1 : 0
+  Behavior on contentFade {
+    id: contentFading
+    enabled: root.liquid && !root.takingOver && !(root.popoutSwitching && root.morph < 1)
+    NumberAnimation {
+      duration: Style.duration(contentFading.targetValue > 0 ? 110 : 60)
+      easing.type: Easing.OutCubic
+    }
+  }
+
+  LiquidSpring {
+    id: pourClock
+    target: root.pourTarget
+    enabled: root.pourLive
+    pullBack: root.pourPullBack
+    dampingBack: root.pourDampingBack
+  }
+
+  // Stiffer by half, with the damping that keeps the same share of overshoot.
+  LiquidSpring {
+    id: spreadClock
+    target: root.pourTarget
+    enabled: root.pourLive
+    pull: pourClock.pull * 1.5
+    damping: pourClock.damping * Math.sqrt(1.5)
+    pullBack: root.pourPullBack
+    dampingBack: root.pourDampingBack
   }
 
   // --- outside-click dismissal --------------------------------------------
@@ -532,14 +695,41 @@ PanelWindow {
 
   // The optional native material uses the drawn card, including its scale
   // transform during open/close, rather than this full-screen input surface.
+  // It stands down while the content publishes the layer's glass itself: two
+  // materials never write one layer.
   LayerMaterial {
+    id: cardMaterial
     layerWindow: root
     regionItem: card
     shell: root.bar && root.bar.shell ? root.bar.shell : null
     radius: root.cardRadius
-    active: root.WlrLayershell.namespace !== "omarchy-keyboard-panel"
+    active: root.WlrLayershell.namespace !== "omarchy-keyboard-panel" && !root.contentGlass
+    strength: root.materialProgress
+    originRect: root.beadRect
+    originRadius: root.beadRadius
+    grow: root.liquid ? root.pour : 1
+    growX: !root.liquid ? 1 : root.barPos === "left" || root.barPos === "right" ? root.pour : root.pourSpread
+    growY: !root.liquid ? 1 : root.barPos === "left" || root.barPos === "right" ? root.pourSpread : root.pour
+    growBounds: root.glassBounds
+    roundness: 1
 
     transformState: card.shown
+  }
+
+  // The card's tint, laid over its glass. On liquid glass it has the glass's
+  // shape, the run past the card included, so the card itself paints none. It
+  // comes and goes with the content: this surface's frame reaches the screen
+  // one behind the shape, which would show as a second outline on glass that
+  // is still moving fast.
+  Rectangle {
+    visible: root.liquid && !root.contentGlass
+    x: cardMaterial.shapeRect.x
+    y: cardMaterial.shapeRect.y
+    width: cardMaterial.shapeRect.width
+    height: cardMaterial.shapeRect.height
+    radius: cardMaterial.shapeRadius
+    color: root.cardBackground
+    opacity: root.gaveWay ? root.materialProgress : Math.min(root.contentFade, root.materialProgress)
   }
 
   // --- card ----------------------------------------------------------------
@@ -547,7 +737,7 @@ PanelWindow {
   // Beside the card rather than in it, so a card cropping its content as it
   // grows does not crop its shadow too.
   CardShadow {
-    visible: root.glassCard
+    visible: root.glassCard && !root.liquid
     casts: false
     x: card.x
     y: card.y
@@ -571,16 +761,17 @@ PanelWindow {
     width: root.morphed(root.morphFrom.width, root.contentWidth)
     height: root.morphed(root.morphFrom.height, root.drawnHeight)
     // While it morphs or grows, the content keeps its own size and the card
-    // crops it.
-    clip: root.morph < 1 || root.drawnHeight < root.contentHeight - 0.5
-    color: root.cardBackground
+    // crops it. Glass the content publishes is not cropped, so neither is the
+    // content on it.
+    clip: !root.contentGlass && (root.morph < 1 || root.drawnHeight < root.contentHeight - 0.5)
+    color: root.liquid ? "transparent" : root.cardBackground
     borderSpec: root.borderSpec
     padding: root.padding
     radius: root.cardRadius
 
     Loader {
       anchors.fill: parent
-      active: (root.materialRim || root.glassCard) && !Style.reduceMotion
+      active: (root.materialRim || root.glassCard) && Style.glassDrawn && !root.liquid
       sourceComponent: GlassRim { radius: root.cardRadius }
     }
 
@@ -600,7 +791,7 @@ PanelWindow {
         easing.bezierCurve: Style.easeOut
       }
     }
-    opacity: shown
+    opacity: root.liquid ? root.contentFade : shown
     transform: Scale {
       origin.x: root.growOrigin.x
       origin.y: root.growOrigin.y
