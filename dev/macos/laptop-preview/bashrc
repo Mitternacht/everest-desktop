@@ -1,0 +1,13 @@
+# Dedicated preview account only. System login bootstrap may have reset the path.
+source "@@PREFIX@@/session/environment"
+[[ $- != *i* ]] && return
+
+# envs intentionally invokes the packaged bootstrap. Restore our per-user
+# selection before loading the fork's interactive functions and completions.
+source "$OMARCHY_PATH/default/bash/envs"
+source "@@PREFIX@@/session/environment"
+source "$OMARCHY_PATH/default/bash/shell"
+source "$OMARCHY_PATH/default/bash/aliases"
+source "$OMARCHY_PATH/default/bash/functions"
+source "$OMARCHY_PATH/default/bash/init"
+bind -f "$OMARCHY_PATH/default/bash/inputrc"

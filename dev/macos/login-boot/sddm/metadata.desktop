@@ -1,0 +1,11 @@
+[SddmGreeterTheme]
+Name=Everest
+Description=Alpenglow login screen with a glass card, user picker and session picker
+Author=Everest
+Type=sddm-theme
+Version=1.0
+MainScript=Main.qml
+ConfigFile=theme.conf
+Theme-Id=everest
+Theme-API=2.0
+QtVersion=6

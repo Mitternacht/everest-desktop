@@ -1,0 +1,4 @@
+#!/bin/bash
+# The Everest look lab: shots of the same surfaces, live or in a nested preview.
+set -euo pipefail
+exec python3 "$(dirname -- "${BASH_SOURCE[0]}")/look_capture.py" "$@"

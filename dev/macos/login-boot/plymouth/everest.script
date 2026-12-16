@@ -1,0 +1,280 @@
+# Everest Plymouth theme
+#
+# Alpenglow ridges behind the Everest peak mark and a thin progress bar, with
+# the disk unlock field in the bar's place while a passphrase is wanted. The
+# images are rendered at staging by dev/macos/install-login-boot.
+
+# Behind the wallpaper, for the instant before it draws and for any edge the
+# scaled picture misses.
+Window.SetBackgroundTopColor(0.071, 0.098, 0.255);
+Window.SetBackgroundBottomColor(0.024, 0.020, 0.055);
+
+mode = Plymouth.GetMode();
+global.closing = (mode == "shutdown" || mode == "reboot");
+
+# The bar eases toward this share on its own, until real progress passes it.
+global.fake_limit = 0.9;
+global.fake_duration = 6.0;
+global.fake_frames = 0;
+global.fake_active = 0;
+global.fake_value = 0.0;
+global.shown_value = 0.0;
+global.first_duration = -1.0;
+global.asking = 0;
+global.bullet_count = 0;
+
+global.layout_width = 0;
+global.layout_height = 0;
+global.scale = 1.0;
+
+wallpaper.original = Image("background.png");
+wallpaper.sprite = Sprite();
+wallpaper.sprite.SetZ(-100);
+
+mark.original = Image("mark.png");
+mark.sprite = Sprite();
+wordmark.original = Image("wordmark.png");
+wordmark.sprite = Sprite();
+
+track.original = Image("track.png");
+track.sprite = Sprite();
+fill.original = Image("fill.png");
+fill.sprite = Sprite();
+fill.sprite.SetZ(2);
+
+entry.original = Image("entry.png");
+entry.sprite = Sprite();
+entry.sprite.SetZ(10);
+lock.original = Image("lock.png");
+lock.sprite = Sprite();
+lock.sprite.SetZ(11);
+bullet.original = Image("bullet.png");
+bullet.sprites = [];
+global.max_bullets = 24;
+
+track.sprite.SetOpacity(0);
+fill.sprite.SetOpacity(0);
+entry.sprite.SetOpacity(0);
+lock.sprite.SetOpacity(0);
+
+#----------------------------------------- Layout --------------------------------
+
+# Asset sizes are for a 2160-line display; every sprite is scaled from there.
+fun sized(image, factor) {
+  width = Math.Int(image.GetWidth() * factor);
+  height = Math.Int(image.GetHeight() * factor);
+  if (width < 1) width = 1;
+  if (height < 1) height = 1;
+  return image.Scale(width, height);
+}
+
+fun draw_fill() {
+  width = Math.Int(track.width * global.shown_value);
+  if (width < 1) width = 1;
+  fill.sprite.SetImage(fill.original.Scale(width, track.height));
+}
+
+fun place_bullet(index) {
+  size = bullet.size;
+  gap = Math.Int(size * 0.75);
+  bullet.sprites[index].SetImage(bullet.original.Scale(size, size));
+  bullet.sprites[index].SetPosition(entry.x + lock.pad * 2 + lock.width + index * (size + gap), entry.y + entry.height / 2 - size / 2, 12);
+}
+
+fun layout() {
+  global.layout_width = Window.GetWidth();
+  global.layout_height = Window.GetHeight();
+  global.scale = global.layout_height / 2160.0;
+  if (global.scale < 0.4) global.scale = 0.4;
+
+  # Cover the window without distorting the ridges: scale by the larger ratio
+  # and let the other axis overhang equally on both sides.
+  cover = Math.Max(global.layout_width / wallpaper.original.GetWidth(), global.layout_height / wallpaper.original.GetHeight());
+  width = Math.Int(wallpaper.original.GetWidth() * cover) + 1;
+  height = Math.Int(wallpaper.original.GetHeight() * cover) + 1;
+  wallpaper.sprite.SetImage(wallpaper.original.Scale(width, height));
+  wallpaper.sprite.SetPosition((global.layout_width - width) / 2, (global.layout_height - height) / 2, -100);
+
+  image = sized(mark.original, global.scale);
+  mark.sprite.SetImage(image);
+  mark.y = Math.Int(global.layout_height * 0.36 - image.GetHeight() / 2);
+  mark.sprite.SetPosition(global.layout_width / 2 - image.GetWidth() / 2, mark.y, 1);
+  mark.bottom = mark.y + image.GetHeight();
+
+  image = sized(wordmark.original, global.scale);
+  wordmark.sprite.SetImage(image);
+  wordmark.y = mark.bottom + Math.Int(36 * global.scale);
+  wordmark.sprite.SetPosition(global.layout_width / 2 - image.GetWidth() / 2, wordmark.y, 1);
+  wordmark.bottom = wordmark.y + image.GetHeight();
+
+  below = wordmark.bottom + Math.Int(110 * global.scale);
+
+  image = sized(track.original, global.scale);
+  track.width = image.GetWidth();
+  track.height = image.GetHeight();
+  track.x = Math.Int(global.layout_width / 2 - track.width / 2);
+  track.y = below;
+  track.sprite.SetImage(image);
+  track.sprite.SetPosition(track.x, track.y, 1);
+  fill.sprite.SetPosition(track.x, track.y, 2);
+  draw_fill();
+
+  image = sized(entry.original, global.scale);
+  entry.width = image.GetWidth();
+  entry.height = image.GetHeight();
+  entry.x = Math.Int(global.layout_width / 2 - entry.width / 2);
+  entry.y = Math.Int(below - entry.height / 2);
+  entry.sprite.SetImage(image);
+  entry.sprite.SetPosition(entry.x, entry.y, 10);
+
+  image = sized(lock.original, global.scale);
+  lock.width = image.GetWidth();
+  lock.pad = Math.Int(28 * global.scale);
+  lock.sprite.SetImage(image);
+  lock.sprite.SetPosition(entry.x + lock.pad, entry.y + entry.height / 2 - image.GetHeight() / 2, 11);
+
+  bullet.size = Math.Int(bullet.original.GetWidth() * global.scale);
+  if (bullet.size < 4) bullet.size = 4;
+  for (index = 0; index < global.max_bullets; index++) {
+    if (bullet.sprites[index]) place_bullet(index);
+  }
+}
+
+#----------------------------------------- Progress ------------------------------
+
+fun set_progress(value) {
+  if (value > 1.0) value = 1.0;
+  # Forward only: real progress can arrive behind the eased value.
+  if (value > global.shown_value) {
+    global.shown_value = value;
+    draw_fill();
+  }
+}
+
+fun show_progress() {
+  track.sprite.SetOpacity(1);
+  fill.sprite.SetOpacity(1);
+}
+
+fun hide_progress() {
+  track.sprite.SetOpacity(0);
+  fill.sprite.SetOpacity(0);
+}
+
+fun start_progress() {
+  global.fake_active = 1;
+  global.fake_frames = 0;
+  global.shown_value = 0.0;
+  draw_fill();
+  show_progress();
+}
+
+fun refresh_callback() {
+  # A display can appear after the script ran, such as a Thunderbolt monitor
+  # whose tunnel comes up late. Lay out again when the window changes size.
+  if (Window.GetWidth() != global.layout_width || Window.GetHeight() != global.layout_height) {
+    layout();
+  }
+
+  if (global.fake_active == 1) {
+    global.fake_frames++;
+    # Plymouth refreshes 50 times a second.
+    ratio = global.fake_frames / 50.0 / global.fake_duration;
+    if (ratio > 1.0) ratio = 1.0;
+    global.fake_value = (1 - (1 - ratio) * (1 - ratio)) * global.fake_limit;
+    set_progress(global.fake_value);
+  }
+}
+
+fun progress_callback(duration, progress) {
+  # Boot duration and progress stand still while the disk waits for its
+  # passphrase, so trust them only once they move again.
+  if (global.first_duration < 0) global.first_duration = duration;
+  if (!global.closing && duration > global.first_duration && progress > global.fake_value) {
+    global.fake_active = 0;
+    set_progress(progress);
+  }
+}
+
+fun update_callback(percent) {
+  if (!global.closing) {
+    global.fake_active = 0;
+    show_progress();
+    set_progress(percent / 100.0);
+  }
+}
+
+fun quit_callback() {
+  if (!global.closing) set_progress(1.0);
+}
+
+#----------------------------------------- Dialogue ------------------------------
+
+fun hide_dialog() {
+  entry.sprite.SetOpacity(0);
+  lock.sprite.SetOpacity(0);
+  for (index = 0; index < global.max_bullets; index++) {
+    if (bullet.sprites[index]) bullet.sprites[index].SetOpacity(0);
+  }
+}
+
+fun display_normal_callback() {
+  hide_dialog();
+  if (global.asking == 1) {
+    global.asking = 0;
+    global.first_duration = -1.0;
+    if (!global.closing) start_progress();
+  }
+}
+
+fun display_password_callback(prompt, bullets) {
+  global.asking = 1;
+  global.fake_active = 0;
+  hide_progress();
+  entry.sprite.SetOpacity(1);
+  lock.sprite.SetOpacity(1);
+
+  shown = bullets;
+  if (shown > global.max_bullets) shown = global.max_bullets;
+  for (index = 0; index < global.max_bullets; index++) {
+    if (index < shown) {
+      if (!bullet.sprites[index]) {
+        bullet.sprites[index] = Sprite();
+        place_bullet(index);
+      }
+      bullet.sprites[index].SetOpacity(1);
+    } else if (bullet.sprites[index]) {
+      bullet.sprites[index].SetOpacity(0);
+    }
+  }
+}
+
+#----------------------------------------- Message -------------------------------
+
+message.sprite = Sprite();
+message.sprite.SetPosition(16, 16, 10000);
+
+fun display_message_callback(text) {
+  message.sprite.SetImage(Image.Text(text, 0.91, 0.93, 0.95));
+  message.sprite.SetOpacity(1);
+}
+
+fun hide_message_callback(text) {
+  message.sprite.SetOpacity(0);
+}
+
+#----------------------------------------- Start ---------------------------------
+
+layout();
+
+Plymouth.SetRefreshFunction(refresh_callback);
+Plymouth.SetBootProgressFunction(progress_callback);
+Plymouth.SetSystemUpdateFunction(update_callback);
+Plymouth.SetQuitFunction(quit_callback);
+Plymouth.SetDisplayNormalFunction(display_normal_callback);
+Plymouth.SetDisplayPasswordFunction(display_password_callback);
+Plymouth.SetDisplayMessageFunction(display_message_callback);
+Plymouth.SetHideMessageFunction(hide_message_callback);
+
+# Shutdown and reboot show only the mountain and the mark.
+if (!global.closing) start_progress();

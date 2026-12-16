@@ -33,8 +33,8 @@ Column {
   property string loadingText: Commons.I18n.t("elsewhen.loadingZones")
   property real fontSize: Style.font.bodySmall
   property color foreground: Commons.Color.foreground
-  property color dim: Qt.darker(foreground, 1.55)
-  property color fainter: Qt.darker(foreground, 2.1)
+  property color dim: Style.secondaryInk(foreground)
+  property color fainter: Style.secondaryInk(foreground)
   property string fontFamily: Style.font.family
 
   // False when the host shows CityMatches elsewhere.
@@ -103,6 +103,7 @@ Column {
     id: field
     visible: search.active
     width: parent.width
+    trailingPadding: closeButton.width + Style.space(8)
     placeholderText: search.placeholderText
     foreground: search.foreground
     Keys.onEscapePressed: search.stop()
@@ -110,6 +111,20 @@ Column {
     Keys.onEnterPressed: search.pickSelected()
     Keys.onUpPressed: search.selectedIndex = Model.moveSelection(search.selectedIndex, -1, search.matches.length)
     Keys.onDownPressed: search.selectedIndex = Model.moveSelection(search.selectedIndex, 1, search.matches.length)
+
+    PanelActionButton {
+      id: closeButton
+      anchors.right: parent.right
+      anchors.rightMargin: Style.space(4)
+      anchors.verticalCenter: parent.verticalCenter
+      iconText: "✕"
+      fontSize: Style.font.bodySmall
+      tooltipText: Commons.I18n.t("common.cancel")
+      foreground: search.dim
+      hoverColor: search.foreground
+      fontFamily: search.fontFamily
+      onClicked: search.stop()
+    }
   }
 
   CityMatches {

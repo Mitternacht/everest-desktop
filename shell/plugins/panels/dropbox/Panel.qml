@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Io
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
@@ -25,6 +24,7 @@ Panel {
   property int fileIndex: 0
   property bool cursorActive: false
   property int phraseIndex: 0
+  readonly property var syncDisplay: Model.syncDetails(dropbox.statusText, Commons.I18n.formatNumber, Commons.I18n.t)
 
   readonly property var activePhrases: [
     Commons.I18n.t("dropbox.phrase1"),
@@ -40,8 +40,14 @@ Panel {
   ]
   readonly property string heroPhraseText: activePhrases[phraseIndex % activePhrases.length]
   readonly property color foreground: bar ? bar.foreground : Commons.Color.foreground
-  readonly property color urgent: bar ? bar.urgent : Commons.Color.urgent
-  readonly property color dim: Qt.darker(foreground, 1.55)
+  // For the error line: lightened or deepened as far as the card's background
+  // asks (Style.legibleInk).
+  readonly property color urgent: Style.legibleInk(bar ? bar.urgent : Commons.Color.urgent, foreground, glass)
+  // The card is see-through glass: text drawn dimmer than the foreground
+  // keeps most of its ink there (Style.glassSecondaryOpacity), as the scene
+  // shows through behind it.
+  readonly property bool glass: panel.glassCard
+  readonly property color dim: glass ? Util.alpha(foreground, Style.glassSecondaryOpacity) : Qt.darker(foreground, 1.55)
   readonly property string fontFamily: bar ? bar.fontFamily : Style.font.family
   readonly property color iconColor: dropbox.authenticated && dropbox.active ? foreground : dim
   readonly property string toggleHint: dropbox.active ? Commons.I18n.t("dropbox.pauseSyncing") : Commons.I18n.t("dropbox.resumeSyncing")
@@ -152,6 +158,7 @@ Panel {
 
   Service {
     id: dropbox
+    panelOpen: root.opened
     settings: root.settings
     omarchyPath: root.omarchyPath
   }
@@ -288,6 +295,53 @@ Panel {
                     text: root.toggleHint
                     fontFamily: hero.fontFamily
                   }
+                }
+              }
+            }
+          }
+
+          Column {
+            visible: dropbox.syncing
+            width: parent.width
+            spacing: Style.space(8)
+
+            RowLayout {
+              width: parent.width
+              spacing: Style.space(12)
+
+              Text {
+                Layout.fillWidth: true
+                text: root.syncDisplay.label
+                textFormat: Text.PlainText
+                color: root.foreground
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.bodySmall
+                elide: Text.ElideRight
+              }
+
+              Text {
+                text: root.syncDisplay.detail
+                textFormat: Text.PlainText
+                color: root.dim
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.bodySmall
+              }
+            }
+
+            Rectangle {
+              width: parent.width
+              height: Math.max(Style.space(4), Math.round(Style.spacing.controlHeight * 0.14))
+              radius: height / 2
+              color: Qt.alpha(root.foreground, 0.15)
+
+              Rectangle {
+                width: Math.max(parent.height, parent.width * dropbox.syncProgress)
+                height: parent.height
+                radius: height / 2
+                color: root.foreground
+
+                Behavior on width {
+                  NumberAnimation { duration: Style.duration(160); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
                 }
               }
             }
@@ -546,7 +600,7 @@ Panel {
   component InfoLabel: Text {
     textFormat: Text.PlainText
     color: root.foreground
-    opacity: 0.6
+    opacity: Style.secondaryOpacity(root.glass, 0.6)
     font.family: root.fontFamily
     font.pixelSize: Style.font.bodySmall
   }

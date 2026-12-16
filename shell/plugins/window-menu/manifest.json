@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "everest.window-menu",
+  "name": "Window menu",
+  "version": "0.1.0",
+  "author": "Everest Desktop",
+  "description": "Opt-in Move & Resize and Full Screen menu on the green traffic light",
+  "kinds": ["service"],
+  "entryPoints": { "service": "Service.qml" }
+}

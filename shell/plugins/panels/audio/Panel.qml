@@ -72,7 +72,6 @@ Panel {
   }
 
   property var sinkAvailability: ({})
-  property bool sinkAvailabilityLoaded: false
   property var sourceAvailability: ({})
 
   // Identify true playback streams without reading node.properties here:
@@ -93,19 +92,8 @@ Panel {
   property var cachedAudioSinks: []
   property var cachedAudioSources: []
 
-  readonly property var rawAudioSinks: {
-    var list = []
-    for (var i = 0; i < candidateSinks.length; i++)
-      if (sinkAvailable(candidateSinks[i])) list.push(candidateSinks[i])
-    if (sink && list.indexOf(sink) < 0) list.unshift(sink)
-    return list
-  }
-
-  readonly property var rawAudioSources: {
-    var list = candidateSources.slice()
-    if (source && list.indexOf(source) < 0) list.unshift(source)
-    return list
-  }
+  readonly property var rawAudioSinks: Model.availableDevices(candidateSinks, sinkAvailability, sink)
+  readonly property var rawAudioSources: Model.availableDevices(candidateSources, sourceAvailability, source)
 
   readonly property var audioSinks: rawAudioSinks.length > 0 ? rawAudioSinks : cachedAudioSinks
   readonly property var audioSources: rawAudioSources.length > 0 ? rawAudioSources : cachedAudioSources
@@ -173,10 +161,12 @@ Panel {
 
   function resolveVolumeSink() {
     volumeSinkGeneration++
-    // A hardware output is its own volume sink, as omarchy-audio-output-sink
-    // reports without looking further, so only a DSP sink needs the script.
-    if (sink && String(sink.name).indexOf("alsa_output.") === 0) {
-      volumeSinkName = String(sink.name)
+    // A hardware output (ALSA or Bluetooth) is its own volume sink, as
+    // omarchy-audio-output-sink reports without looking further, so only a DSP
+    // sink needs the script.
+    var name = sink ? String(sink.name) : ""
+    if (name.indexOf("alsa_output.") === 0 || name.indexOf("bluez_output.") === 0) {
+      volumeSinkName = name
       return
     }
     if (volumeSinkProc.running) {
@@ -485,14 +475,21 @@ Panel {
     return ""
   }
 
+  // The same states as thin symbols, for themes that draw the bar with them.
+  function outputSymbol() {
+    if (!sink || !sink.audio) return "volume-x"
+    if (isHeadphones(sink)) return "headphones"
+    if (outputMuted) return "volume-x"
+    return outputVolume >= 0.67 ? "volume-2" : outputVolume >= 0.34 ? "volume-1" : "volume"
+  }
+
   function inputIcon() {
     if (!hasInput) return "󰍭"
     return inputMuted ? "󰍭" : "󰍬"
   }
 
-  // Playful mood-name for a given output volume. Mirrors the brightness
-  // panel's brightnessName ladder; bands are wide enough that small
-  // tweaks don't rename the room you're in.
+  // Playful mood-name for a given output volume; bands are wide enough
+  // that small tweaks don't rename the room you're in.
   function outputVolumeName(volume, muted) {
     return Model.outputVolumeName(volume, muted, Commons.I18n.t)
   }
@@ -567,16 +564,6 @@ Panel {
     }
   }
 
-  function sinkAvailable(node) {
-    if (!node || !node.name || !sinkAvailabilityLoaded) return true
-    var name = String(node.name)
-    return sinkAvailability[name] !== false
-  }
-
-  function updateSinkAvailability(raw) {
-    sinkAvailability = Model.parseSinkAvailability(raw)
-    sinkAvailabilityLoaded = true
-  }
 
   function friendlyDeviceLabel(text) {
     return Model.friendlyDeviceLabel(text)
@@ -674,7 +661,7 @@ Panel {
     command: ["omarchy-audio-sink-availability"]
     stdout: StdioCollector {
       waitForEnd: true
-      onStreamFinished: root.updateSinkAvailability(text)
+      onStreamFinished: root.sinkAvailability = Model.parseSinkAvailability(text)
     }
   }
 
@@ -739,6 +726,7 @@ Panel {
     anchors.fill: parent
     bar: root.bar
     text: root.outputIcon()
+    symbol: root.outputSymbol()
     onPressed: function(b) {
       if (b === Qt.RightButton) root.toggleAllMuted()
       else root.toggle()
@@ -825,6 +813,7 @@ Panel {
               color: root.bar.foreground
               font.family: root.bar.fontFamily
               font.pixelSize: Style.font.display
+              font.letterSpacing: Style.tracking(Style.font.display)
               opacity: root.outputMuted ? 0.5 : 1.0
               anchors.left: parent.left
               anchors.verticalCenter: parent.verticalCenter
@@ -853,7 +842,7 @@ Panel {
             Column {
               id: heroLabels
               anchors.left: heroIcon.right
-              anchors.leftMargin: Style.space(14)
+              anchors.leftMargin: Style.heroTitleInset(heroIcon.width)
               anchors.right: parent.right
               anchors.rightMargin: powerSwitch.width + Style.space(12)
               anchors.verticalCenter: parent.verticalCenter
@@ -865,7 +854,8 @@ Panel {
                 color: root.bar.foreground
                 font.family: root.bar.fontFamily
                 font.pixelSize: Style.font.title
-                font.bold: true
+                font.letterSpacing: Style.tracking(Style.font.title)
+                font.weight: Font.DemiBold
                 elide: Text.ElideRight
                 width: parent.width
               }
@@ -876,12 +866,12 @@ Panel {
                 text: root.outputVolumeName(
                   outputSlider.dragging ? outputSlider.liveValue : root.outputVolume,
                   root.outputMuted
-                ).toUpperCase()
-                color: Qt.darker(root.bar.foreground, 1.4)
+                )
+                color: Style.secondaryInk(root.bar.foreground)
                 font.family: root.bar.fontFamily
                 font.pixelSize: Style.font.caption
-                font.bold: true
-                font.letterSpacing: 1.2
+                font.letterSpacing: Style.tracking(Style.font.caption)
+                font.weight: Font.DemiBold
                 elide: Text.ElideRight
                 width: parent.width
               }
@@ -914,10 +904,11 @@ Panel {
                 id: outputPercent
                 textFormat: Text.PlainText
                 text: Commons.I18n.formatNumber(Math.round((outputSlider.dragging ? outputSlider.liveValue : root.outputVolume) * 100)) + "%"
-                color: Qt.darker(root.bar.foreground, 1.4)
+                color: Style.secondaryInk(root.bar.foreground)
                 font.family: root.bar.fontFamily
                 font.pixelSize: Style.font.caption
-                font.bold: true
+                font.letterSpacing: Style.tracking(Style.font.caption)
+                font.weight: Font.DemiBold
                 anchors.right: parent.right
                 anchors.rightMargin: Style.space(6)
                 anchors.verticalCenter: parent.verticalCenter
@@ -1001,10 +992,11 @@ Panel {
                 id: microphonePercent
                 textFormat: Text.PlainText
                 text: root.inputLevelKnown ? Commons.I18n.formatNumber(Math.round((inputSlider.dragging ? inputSlider.liveValue : root.inputVolume) * 100)) + "%" : "–"
-                color: Qt.darker(root.bar.foreground, 1.4)
+                color: Style.secondaryInk(root.bar.foreground)
                 font.family: root.bar.fontFamily
                 font.pixelSize: Style.font.caption
-                font.bold: true
+                font.letterSpacing: Style.tracking(Style.font.caption)
+                font.weight: Font.DemiBold
                 anchors.right: parent.right
                 anchors.rightMargin: Style.space(6)
                 anchors.verticalCenter: parent.verticalCenter
@@ -1048,9 +1040,12 @@ Panel {
                   onRightClicked: root.toggleInputMute()
                 }
 
+                // Inset like the slider's track, so the meter starts and
+                // ends where the track does rather than under the knob's overhang.
                 Rectangle {
                   visible: root.inputLevelShown
-                  width: parent.width
+                  x: inputSlider.knobSize / 2
+                  width: parent.width - inputSlider.knobSize
                   height: Math.max(Style.space(5), Style.spacing.xs)
                   color: Util.alpha(root.bar.foreground, 0.18)
                   opacity: root.inputMuted ? 0.35 : 1.0
@@ -1154,6 +1149,7 @@ Panel {
         color: root.bar.foreground
         font.family: root.bar.fontFamily
         font.pixelSize: Style.font.title
+        font.letterSpacing: Style.tracking(Style.font.title)
         width: Style.space(22)
         horizontalAlignment: Text.AlignHCenter
         anchors.verticalCenter: parent.verticalCenter
@@ -1165,7 +1161,8 @@ Panel {
         color: root.bar.foreground
         font.family: root.bar.fontFamily
         font.pixelSize: Style.font.body
-        font.bold: sinkRow.isActive
+        font.letterSpacing: Style.tracking(Style.font.body)
+        font.weight: sinkRow.isActive ? Font.DemiBold : Font.Normal
         elide: Text.ElideRight
         width: parent.width - Style.space(22) - Style.space(8)
         anchors.verticalCenter: parent.verticalCenter
@@ -1215,6 +1212,7 @@ Panel {
         color: root.bar.foreground
         font.family: root.bar.fontFamily
         font.pixelSize: Style.font.title
+        font.letterSpacing: Style.tracking(Style.font.title)
         width: Style.space(22)
         horizontalAlignment: Text.AlignHCenter
         anchors.verticalCenter: parent.verticalCenter
@@ -1226,7 +1224,8 @@ Panel {
         color: root.bar.foreground
         font.family: root.bar.fontFamily
         font.pixelSize: Style.font.body
-        font.bold: sourceRow.isActive
+        font.letterSpacing: Style.tracking(Style.font.body)
+        font.weight: sourceRow.isActive ? Font.DemiBold : Font.Normal
         elide: Text.ElideRight
         width: parent.width - Style.space(22) - Style.space(8)
         anchors.verticalCenter: parent.verticalCenter
@@ -1287,6 +1286,7 @@ Panel {
           color: root.bar.foreground
           font.family: root.bar.fontFamily
           font.pixelSize: Style.font.title
+          font.letterSpacing: Style.tracking(Style.font.title)
           width: Style.space(22)
           horizontalAlignment: Text.AlignHCenter
           anchors.verticalCenter: parent.verticalCenter
@@ -1308,7 +1308,8 @@ Panel {
           color: root.bar.foreground
           font.family: root.bar.fontFamily
           font.pixelSize: Style.font.body
-          font.bold: streamRow.isActive
+          font.letterSpacing: Style.tracking(Style.font.body)
+          font.weight: streamRow.isActive ? Font.DemiBold : Font.Normal
           elide: Text.ElideRight
           width: parent.width - streamMuteIcon.width - streamPct.width - Style.space(16)
           anchors.verticalCenter: parent.verticalCenter
@@ -1318,10 +1319,11 @@ Panel {
           id: streamPct
           textFormat: Text.PlainText
           text: Commons.I18n.formatNumber(Math.round(streamRow.streamVolume * 100)) + "%"
-          color: Qt.darker(root.bar.foreground, 1.5)
+          color: Style.secondaryInk(root.bar.foreground)
           font.family: root.bar.fontFamily
           font.pixelSize: Style.font.caption
-          font.bold: true
+          font.letterSpacing: Style.tracking(Style.font.caption)
+          font.weight: Font.DemiBold
           width: Style.space(36)
           horizontalAlignment: Text.AlignRight
           anchors.verticalCenter: parent.verticalCenter

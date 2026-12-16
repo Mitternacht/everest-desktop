@@ -75,7 +75,8 @@ BorderSurface {
         color: root.foreground
         font.family: root.fontFamily
         font.pixelSize: root.titleSize
-        font.bold: true
+        font.letterSpacing: Style.tracking(root.titleSize)
+        font.weight: Font.DemiBold
         elide: Text.ElideRight
         width: parent.width
       }
@@ -84,9 +85,10 @@ BorderSurface {
         textFormat: Text.PlainText
         visible: root.description !== ""
         text: root.description
-        color: Qt.darker(root.foreground, 1.5)
+        color: Style.secondaryInk(root.foreground)
         font.family: root.fontFamily
         font.pixelSize: root.descriptionSize
+        font.letterSpacing: Style.tracking(root.descriptionSize)
         wrapMode: Text.WordWrap
         width: parent.width
       }

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "everest.settings",
+  "name": "System Settings",
+  "version": "0.1.0",
+  "author": "Everest Desktop",
+  "description": "One window for network, sound, display, appearance, Dock, input and battery settings",
+  "kinds": ["panel"],
+  "keepLoaded": true,
+  "entryPoints": { "panel": "Settings.qml" }
+}

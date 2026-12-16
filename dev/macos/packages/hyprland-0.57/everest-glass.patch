@@ -1,0 +1,243 @@
+diff --git i/src/config/values/ConfigValues.cpp w/src/config/values/ConfigValues.cpp
+index deabc8a..97dd277 100644
+--- i/src/config/values/ConfigValues.cpp
++++ w/src/config/values/ConfigValues.cpp
+@@ -288,6 +288,21 @@ std::vector<SP<IValue>> Values::getConfigValues() {
+         MS<Float>("decoration:blur:acrylic:aberration", "relative chromatic separation in the acrylic lens", 0.025F,
+                   {.min = 0, .max = 0.25, .refresh = Supplementary::REFRESH_BLUR_FB}),
+         MS<Color>("decoration:blur:acrylic:tint", "acrylic tint color. Alpha controls optical absorption.", 0x14EEF5FF, {.refresh = Supplementary::REFRESH_BLUR_FB}),
++        MS<Float>("decoration:blur:acrylic:dim", "how much acrylic darkens toward its tint over bright backdrops, for legibility", 0.F,
++                  {.min = 0, .max = 1, .refresh = Supplementary::REFRESH_BLUR_FB}),
++        // Everest: the clear acrylic a client can ask for per card.
++        MS<Float>("decoration:blur:acrylic:clear:refraction", "maximum clear acrylic lens displacement in pixels", 30.F,
++                  {.min = 0, .max = 48, .refresh = Supplementary::REFRESH_BLUR_FB}),
++        MS<Float>("decoration:blur:acrylic:clear:bulb", "width of the curved clear acrylic edge in pixels", 22.F,
++                  {.min = 4, .max = 256, .refresh = Supplementary::REFRESH_BLUR_FB}),
++        MS<Float>("decoration:blur:acrylic:clear:clarity", "amount of sharp backdrop transmitted through clear acrylic", 0.86F,
++                  {.min = 0, .max = 1, .refresh = Supplementary::REFRESH_BLUR_FB}),
++        MS<Float>("decoration:blur:acrylic:clear:aberration", "relative chromatic separation in the clear acrylic lens", 0.06F,
++                  {.min = 0, .max = 0.25, .refresh = Supplementary::REFRESH_BLUR_FB}),
++        MS<Color>("decoration:blur:acrylic:clear:tint", "clear acrylic tint color. Alpha controls optical absorption.", 0x0C0D1233,
++                  {.refresh = Supplementary::REFRESH_BLUR_FB}),
++        MS<Float>("decoration:blur:acrylic:clear:dim", "how much clear acrylic darkens toward its tint over bright backdrops", 0.4F,
++                  {.min = 0, .max = 1, .refresh = Supplementary::REFRESH_BLUR_FB}),
+ 
+         MS<Float>("decoration:blur:drops:speed", "animation speed for drops blur. 0 disables the animation. Enabling will significantly increase GPU usage.", 3.F,
+                   {.min = 0, .max = 10, .refresh = Supplementary::REFRESH_BLUR_FB}),
+diff --git i/src/ipc/s1/Commands.cpp w/src/ipc/s1/Commands.cpp
+index b79a34e..62f2d52 100644
+--- i/src/ipc/s1/Commands.cpp
++++ w/src/ipc/s1/Commands.cpp
+@@ -1343,7 +1343,7 @@ static std::string dispatchRequest(eHyprCtlOutputFormat format, std::string in)
+         const auto update = Render::LayerMaterial::parse(args);
+         if (!update)
+             return "invalid material shape: expected "
+-                   "namespace,monitor,x,y,width,height,radius,power[,clip]";
++                   "namespace,monitor,x,y,width,height,radius,power[,clip[,regular|clear]]";
+         const auto monitor = State::monitorState()->query().name(update->monitor).run();
+         // A clear must also work after an output disappears.
+         if (!monitor && update->shape.width != 0)
+diff --git i/src/render/ElementRenderer.cpp w/src/render/ElementRenderer.cpp
+index ed46d8b..6649907 100644
+--- i/src/render/ElementRenderer.cpp
++++ w/src/render/ElementRenderer.cpp
+@@ -548,6 +548,7 @@ void IElementRenderer::drawTex(CRenderContext& ctx, WP<CTexPassElement> element,
+                                 .box           = materialBox,
+                                 .radius        = sc<float>(projected->radius),
+                                 .roundingPower = sc<float>(projected->power),
++                                .clearGlass    = projected->glass == LayerMaterial::EGlass::CLEAR,
+                             };
+                             const bool centerScale = std::ranges::any_of(m_renderData.renderModif.modifs, [](const auto& modif) {
+                                 return modif.first == SRenderModifData::RMOD_TYPE_SCALECENTER;
+diff --git i/src/render/LayerMaterialShape.hpp w/src/render/LayerMaterialShape.hpp
+index 5f1ddbd..8cab9ca 100644
+--- i/src/render/LayerMaterialShape.hpp
++++ w/src/render/LayerMaterialShape.hpp
+@@ -13,9 +13,17 @@
+ // Opt-in client geometry, kept outside compositor classes to preserve their
+ // ABI. All access occurs on the compositor event/render thread.
+ namespace Render::LayerMaterial {
++    // Everest glass types: regular frosted acrylic, or clear acrylic that lets
++    // the sharp backdrop through and dims it over bright content.
++    enum class EGlass : unsigned char {
++        REGULAR = 0,
++        CLEAR   = 1,
++    };
++
+     struct SShape {
+         double x = 0, y = 0, width = 0, height = 0, radius = 0, power = 2;
+-        bool   clip = false;
++        bool   clip  = false;
++        EGlass glass = EGlass::REGULAR;
+     };
+ 
+     struct SUpdate {
+@@ -43,7 +51,7 @@ namespace Render::LayerMaterial {
+     inline std::optional<SUpdate> parse(std::string_view input) {
+         if (input.size() > 1024)
+             return std::nullopt;
+-        std::array<std::string_view, 9> fields;
++        std::array<std::string_view, 10> fields;
+         size_t count = 0;
+         while (true) {
+             if (count == fields.size())
+@@ -54,7 +62,8 @@ namespace Render::LayerMaterial {
+                 break;
+             input.remove_prefix(comma + 1);
+         }
+-        if ((count != 8 && count != 9) || (count == 9 && fields[8] != "0" && fields[8] != "1"))
++        // The optional glass type follows the clip flag, so it needs all ten fields.
++        if (count < 8 || (count >= 9 && fields[8] != "0" && fields[8] != "1") || (count == 10 && fields[9] != "regular" && fields[9] != "clear"))
+             return std::nullopt;
+         if (!validName(fields[0]) || !validName(fields[1]))
+             return std::nullopt;
+@@ -69,7 +78,10 @@ namespace Render::LayerMaterial {
+         if (std::abs(x) > 32768 || std::abs(y) > 32768 || width < 0 || height < 0 || width > 32768 || height > 32768 || radius < 0 || radius > 16384 || power < 1 || power > 16 ||
+             ((width == 0) != (height == 0)))
+             return std::nullopt;
+-        return SUpdate{std::string(fields[0]), std::string(fields[1]), {x, y, width, height, std::min(radius, std::min(width, height) / 2), power, count == 9 && fields[8] == "1"}};
++        return SUpdate{std::string(fields[0]),
++                       std::string(fields[1]),
++                       {x, y, width, height, std::min(radius, std::min(width, height) / 2), power, count >= 9 && fields[8] == "1",
++                        count == 10 && fields[9] == "clear" ? EGlass::CLEAR : EGlass::REGULAR}};
+     }
+ 
+     inline bool update(const SUpdate& value) {
+@@ -101,7 +113,7 @@ namespace Render::LayerMaterial {
+         if (logicalWidth <= 0 || logicalHeight <= 0 || box.width <= 0 || box.height <= 0)
+             return std::nullopt;
+         const double sx = box.width / logicalWidth, sy = box.height / logicalHeight;
+-        SShape       result{box.x + local.x * sx, box.y + local.y * sy, local.width * sx, local.height * sy, local.radius * std::min(sx, sy), local.power, local.clip};
++        SShape       result{box.x + local.x * sx, box.y + local.y * sy, local.width * sx, local.height * sy, local.radius * std::min(sx, sy), local.power, local.clip, local.glass};
+         if (!std::isfinite(result.x) || !std::isfinite(result.y) || !std::isfinite(result.width) || !std::isfinite(result.height) || !std::isfinite(result.radius))
+             return std::nullopt;
+         return result;
+@@ -147,7 +159,8 @@ namespace Render::LayerMaterial {
+                 out << ',';
+             first = false;
+             out << "{\"namespace\":\"" << key.first << "\",\"monitor\":\"" << key.second << "\",\"space\":\"layer-local-logical\",\"x\":" << shape.x << ",\"y\":" << shape.y
+-                << ",\"width\":" << shape.width << ",\"height\":" << shape.height << ",\"radius\":" << shape.radius << ",\"power\":" << shape.power << ",\"clip\":" << (shape.clip ? "true" : "false") << '}';
++                << ",\"width\":" << shape.width << ",\"height\":" << shape.height << ",\"radius\":" << shape.radius << ",\"power\":" << shape.power << ",\"clip\":" << (shape.clip ? "true" : "false")
++                << ",\"glass\":\"" << (shape.glass == EGlass::CLEAR ? "clear" : "regular") << "\"}";
+         }
+         out << ']';
+         return out.str();
+diff --git i/src/render/Shader.cpp w/src/render/Shader.cpp
+index 5a49d13..cca4641 100644
+--- i/src/render/Shader.cpp
++++ w/src/render/Shader.cpp
+@@ -270,6 +270,7 @@ void CShader::getUniformLocations() {
+     m_uniformLocations[SHADER_ACRYLIC_STRENGTH]            = getUniform("acrylicStrength");
+     m_uniformLocations[SHADER_ACRYLIC_TRANSFER_FUNCTION]   = getUniform("acrylicTransferFunction");
+     m_uniformLocations[SHADER_ACRYLIC_LUMINANCE_SCALE]     = getUniform("acrylicLuminanceScale");
++    m_uniformLocations[SHADER_ACRYLIC_DIM]                 = getUniform("acrylicDim");
+     m_uniformLocations[SHADER_AURORA_INTENSITY]            = getUniform("auroraIntensity");
+     m_uniformLocations[SHADER_AURORA_COLOR1]               = getUniform("auroraColor1");
+     m_uniformLocations[SHADER_AURORA_COLOR2]               = getUniform("auroraColor2");
+diff --git i/src/render/Shader.hpp w/src/render/Shader.hpp
+index 1d8feb9..8b44e62 100644
+--- i/src/render/Shader.hpp
++++ w/src/render/Shader.hpp
+@@ -151,6 +151,7 @@ enum eShaderUniform : uint8_t {
+     SHADER_ACRYLIC_STRENGTH,
+     SHADER_ACRYLIC_TRANSFER_FUNCTION,
+     SHADER_ACRYLIC_LUMINANCE_SCALE,
++    SHADER_ACRYLIC_DIM,
+     SHADER_AURORA_INTENSITY,
+     SHADER_AURORA_COLOR1,
+     SHADER_AURORA_COLOR2,
+diff --git i/src/render/blur/Provider.hpp w/src/render/blur/Provider.hpp
+index c65aec1..e1594f5 100644
+--- i/src/render/blur/Provider.hpp
++++ w/src/render/blur/Provider.hpp
+@@ -13,6 +13,8 @@ namespace Render {
+         CBox  box;
+         float radius        = 0.F;
+         float roundingPower = 2.F;
++        // Everest: draw this card with the clear acrylic settings.
++        bool clearGlass = false;
+     };
+ 
+     struct SBlurContext {
+diff --git i/src/render/gl/blur/Acrylic.cpp w/src/render/gl/blur/Acrylic.cpp
+index a9d68aa..997b592 100644
+--- i/src/render/gl/blur/Acrylic.cpp
++++ w/src/render/gl/blur/Acrylic.cpp
+@@ -57,7 +57,9 @@ SBlurMaterialRequirements CAcrylicBlurMaterial::requirements() const noexcept {
+ 
+ float CAcrylicBlurMaterial::sampleRadius() const {
+     static auto PACRYLICREFRACTION = CConfigValue<Config::FLOAT>("decoration:blur:acrylic:refraction");
+-    return acrylicSampleRadius(*PACRYLICREFRACTION);
++    static auto PCLEARREFRACTION   = CConfigValue<Config::FLOAT>("decoration:blur:acrylic:clear:refraction");
++    // A card may use either glass, so sample as far as the stronger lens bends.
++    return acrylicSampleRadius(std::max(*PACRYLICREFRACTION, *PCLEARREFRACTION));
+ }
+ 
+ void CAcrylicBlurMaterial::bindFinish(CRenderContext& ctx, WP<CShader> shader, const SBlurMaterialContext& context) const {
+@@ -75,8 +77,23 @@ void CAcrylicBlurMaterial::bindFinish(CRenderContext& ctx, WP<CShader> shader, c
+     static auto PACRYLICCLARITY    = CConfigValue<Config::FLOAT>("decoration:blur:acrylic:clarity");
+     static auto PACRYLICABERRATION = CConfigValue<Config::FLOAT>("decoration:blur:acrylic:aberration");
+     static auto PACRYLICTINT       = CConfigValue<Config::INTEGER>("decoration:blur:acrylic:tint");
++    static auto PACRYLICDIM        = CConfigValue<Config::FLOAT>("decoration:blur:acrylic:dim");
++    static auto PCLEARREFRACTION   = CConfigValue<Config::FLOAT>("decoration:blur:acrylic:clear:refraction");
++    static auto PCLEARBULB         = CConfigValue<Config::FLOAT>("decoration:blur:acrylic:clear:bulb");
++    static auto PCLEARCLARITY      = CConfigValue<Config::FLOAT>("decoration:blur:acrylic:clear:clarity");
++    static auto PCLEARABERRATION   = CConfigValue<Config::FLOAT>("decoration:blur:acrylic:clear:aberration");
++    static auto PCLEARTINT         = CConfigValue<Config::INTEGER>("decoration:blur:acrylic:clear:tint");
++    static auto PCLEARDIM          = CConfigValue<Config::FLOAT>("decoration:blur:acrylic:clear:dim");
+ 
+-    const auto  TINT            = CHyprColor(*PACRYLICTINT);
++    // Everest: a card that asked for clear glass gets the clear settings.
++    const bool  CLEAR      = context.blurContext.shape->clearGlass;
++    const float REFRACTION = CLEAR ? *PCLEARREFRACTION : *PACRYLICREFRACTION;
++    const float BULB       = CLEAR ? *PCLEARBULB : *PACRYLICBULB;
++    const float CLARITY    = CLEAR ? *PCLEARCLARITY : *PACRYLICCLARITY;
++    const float ABERRATION = CLEAR ? *PCLEARABERRATION : *PACRYLICABERRATION;
++    const float DIM        = CLEAR ? *PCLEARDIM : *PACRYLICDIM;
++
++    const auto  TINT            = CHyprColor(CLEAR ? *PCLEARTINT : *PACRYLICTINT);
+     const auto  TINT_ALPHA      = std::clamp(sc<float>(TINT.a), 0.F, 1.F);
+     const auto  TINT_DEPTH      = -std::log(std::max(1.F - TINT_ALPHA, 0.0001F));
+     const auto  LUMINANCE_SCALE = acrylicLuminanceScale(ctx);
+@@ -85,10 +102,11 @@ void CAcrylicBlurMaterial::bindFinish(CRenderContext& ctx, WP<CShader> shader, c
+     shader->setUniformFloat4(SHADER_ACRYLIC_EXTENT, sc<float>(extent.x), sc<float>(extent.y), sc<float>(extent.width), sc<float>(extent.height));
+     shader->setUniformFloat(SHADER_ACRYLIC_RADIUS, std::max(context.blurContext.shape->radius, 0.F));
+     shader->setUniformFloat(SHADER_ACRYLIC_ROUNDING_POWER, std::max(context.blurContext.shape->roundingPower, 1.F));
+-    shader->setUniformFloat(SHADER_ACRYLIC_REFRACTION, std::clamp(*PACRYLICREFRACTION, 0.F, MAX_ACRYLIC_REFRACTION));
+-    shader->setUniformFloat(SHADER_ACRYLIC_BULB, std::clamp(*PACRYLICBULB, MIN_ACRYLIC_BULB, MAX_ACRYLIC_BULB));
+-    shader->setUniformFloat(SHADER_ACRYLIC_CLARITY, std::clamp(*PACRYLICCLARITY, 0.F, 1.F));
+-    shader->setUniformFloat(SHADER_ACRYLIC_ABERRATION, std::clamp(*PACRYLICABERRATION, 0.F, 0.25F));
++    shader->setUniformFloat(SHADER_ACRYLIC_REFRACTION, std::clamp(REFRACTION, 0.F, MAX_ACRYLIC_REFRACTION));
++    shader->setUniformFloat(SHADER_ACRYLIC_BULB, std::clamp(BULB, MIN_ACRYLIC_BULB, MAX_ACRYLIC_BULB));
++    shader->setUniformFloat(SHADER_ACRYLIC_CLARITY, std::clamp(CLARITY, 0.F, 1.F));
++    shader->setUniformFloat(SHADER_ACRYLIC_ABERRATION, std::clamp(ABERRATION, 0.F, 0.25F));
++    shader->setUniformFloat(SHADER_ACRYLIC_DIM, std::clamp(DIM, 0.F, 1.F));
+     shader->setUniformFloat4(SHADER_ACRYLIC_TINT, srgbToLinear(sc<float>(TINT.r)) * LUMINANCE_SCALE, srgbToLinear(sc<float>(TINT.g)) * LUMINANCE_SCALE,
+                              srgbToLinear(sc<float>(TINT.b)) * LUMINANCE_SCALE, TINT_DEPTH);
+     shader->setUniformFloat(SHADER_ACRYLIC_STRENGTH, std::clamp(context.strength, 0.F, 1.F));
+diff --git i/src/render/shaders/glsl/acrylicfinish.frag w/src/render/shaders/glsl/acrylicfinish.frag
+index f0f8ffc..a4178c5 100644
+--- i/src/render/shaders/glsl/acrylicfinish.frag
++++ w/src/render/shaders/glsl/acrylicfinish.frag
+@@ -20,6 +20,7 @@ uniform vec4 acrylicTint;
+ uniform float acrylicStrength;
+ uniform int acrylicTransferFunction;
+ uniform float acrylicLuminanceScale;
++uniform float acrylicDim;
+ uniform float noise;
+ uniform float brightness;
+ 
+@@ -194,6 +195,13 @@ vec4 applyAcrylic(vec4 blurred) {
+     float transmission = exp(-acrylicTint.a * effect * thickness);
+     acrylicLinear = acrylicLinear * transmission + tintLinear * (1.0 - transmission);
+ 
++    // Everest: over a bright backdrop the glass darkens toward its tint so what
++    // sits on it stays readable. Most in the clear core, least on the lens rim,
++    // and before the highlights so the rim keeps its light.
++    float dimLuma = clamp(dot(acrylicLinear, vec3(0.2126, 0.7152, 0.0722)) / max(acrylicLuminanceScale, 0.001), 0.0, 1.0);
++    float dim = clamp(acrylicDim, 0.0, 1.0) * effect * smoothstep(0.12, 0.9, dimLuma) * mix(0.55, 1.0, clarityCore);
++    acrylicLinear = mix(acrylicLinear, tintLinear, dim);
++
+     vec3 surfaceNormal = normalize(vec3(outward * curvature * 2.15, 1.0));
+     const vec2 LIGHT_DIRECTION = vec2(-0.451219, 0.892413);
+     vec3 light = normalize(vec3(LIGHT_DIRECTION, 0.72));

@@ -89,6 +89,11 @@ Item {
   implicitWidth: Style.spacing.searchableDropdownWidth
   implicitHeight: showLabel && label !== "" ? rowHeight + Style.spacing.huge : rowHeight
 
+  PointerMoveGate {
+    id: pointerGate
+    referenceItem: resultList
+  }
+
   Column {
     anchors.fill: parent
     spacing: Style.spacing.labelGap
@@ -97,10 +102,10 @@ Item {
       textFormat: Text.PlainText
       visible: root.showLabel && root.label !== ""
       text: root.label
-      color: Qt.darker(root.foreground, 1.4)
+      color: Style.secondaryInk(root.foreground)
       font.family: root.fontFamily
       font.pixelSize: Style.font.caption
-      font.bold: true
+      font.weight: Font.DemiBold
     }
 
     BorderSurface {
@@ -141,7 +146,7 @@ Item {
         anchors.leftMargin: trigger.borderLeft + Style.spacing.controlPaddingX
         anchors.rightMargin: trigger.borderRight + Style.spacing.md
         text: root.currentLabel() || root.triggerLabel || root.placeholderText
-        color: (root.currentLabel() || root.triggerLabel) ? root.foreground : Qt.darker(root.foreground, 1.5)
+        color: (root.currentLabel() || root.triggerLabel) ? root.foreground : Style.secondaryInk(root.foreground)
         font.family: root.fontFamily
         font.pixelSize: Style.font.body
         elide: Text.ElideRight
@@ -193,6 +198,7 @@ Item {
         }
 
         onOpened: {
+          pointerGate.reset()
           searchField.text = ""
           root.recomputeFiltered()
           Qt.callLater(function() { searchField.forceActiveFocus() })
@@ -218,6 +224,7 @@ Item {
               font.pixelSize: Style.font.body
 
               onTextChanged: {
+                pointerGate.reset()
                 root.recomputeFiltered()
                 if (resultList.count > 0) resultList.currentIndex = 0
               }
@@ -227,6 +234,7 @@ Item {
                   popup.close(); event.accepted = true
                 } else if (event.key === Qt.Key_Down) {
                   if (resultList.count > 0) {
+                    pointerGate.reset()
                     resultList.currentIndex = 0
                     resultList.forceActiveFocus()
                   }
@@ -257,7 +265,7 @@ Item {
               anchors.centerIn: parent
               visible: resultList.count === 0
               text: root.emptyText
-              color: Qt.darker(root.foreground, 1.6)
+              color: Style.secondaryInk(root.foreground)
               font.family: root.fontFamily
               font.pixelSize: Style.font.body
             }
@@ -280,6 +288,12 @@ Item {
                 popup.close()
               }
 
+              WheelScroll {
+                flickable: resultList
+                stepHeight: root.popupRowHeight
+                gate: pointerGate
+              }
+
               Keys.priority: Keys.BeforeItem
               Keys.onPressed: function(event) {
                 if (event.key === Qt.Key_Escape) {
@@ -288,6 +302,7 @@ Item {
                   if (resultList.currentIndex >= resultList.count - 1) {
                     event.accepted = true; return
                   }
+                  pointerGate.reset()
                   resultList.currentIndex = resultList.currentIndex + 1
                   event.accepted = true
                 } else if (event.key === Qt.Key_Up || event.text === "k") {
@@ -295,6 +310,7 @@ Item {
                     searchField.forceActiveFocus()
                     event.accepted = true; return
                   }
+                  pointerGate.reset()
                   resultList.currentIndex = resultList.currentIndex - 1
                   event.accepted = true
                 } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
@@ -303,6 +319,7 @@ Item {
               }
 
               delegate: Rectangle {
+                id: resultRow
                 required property var modelData
                 required property int index
                 width: resultList.width
@@ -333,7 +350,7 @@ Item {
                     textFormat: Text.PlainText
                     visible: text !== ""
                     text: root.optionDescription(modelData)
-                    color: Qt.darker(root.foreground, 1.5)
+                    color: Style.secondaryInk(root.foreground)
                     font.family: root.fontFamily
                     font.pixelSize: Style.font.caption
                     elide: Text.ElideRight
@@ -345,8 +362,14 @@ Item {
                   anchors.fill: parent
                   hoverEnabled: true
                   cursorShape: Qt.PointingHandCursor
-                  onPositionChanged: resultList.currentIndex = parent.index
-                  onClicked: resultList.selectCurrent()
+                  onPositionChanged: function(mouse) {
+                    if (pointerGate.moved(resultRow, mouse))
+                      resultList.currentIndex = resultRow.index
+                  }
+                  onClicked: {
+                    resultList.currentIndex = resultRow.index
+                    resultList.selectCurrent()
+                  }
                 }
               }
             }

@@ -1,0 +1,12 @@
+--- a/src/overview_controller.cpp
++++ b/src/overview_controller.cpp
+@@ -5307,7 +5307,8 @@ bool OverviewController::shouldSuppressHyprbarsPassElement(IPassElement* element)
+         return false;
+ 
+     const auto* const passName = element->passName();
+-    if (!passName || std::string_view(passName) != HYPRBARS_PASS_ELEMENT_NAME)
++    if (!passName || (std::string_view(passName) != HYPRBARS_PASS_ELEMENT_NAME &&
++                      std::string_view(passName) != "COmarchyFloatingBarPassElement"))
+         return false;
+ 
+     const auto monitor = g_pHyprRenderer->m_renderData.pMonitor.lock();

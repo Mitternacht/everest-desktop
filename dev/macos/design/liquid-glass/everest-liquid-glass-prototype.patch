@@ -1,0 +1,543 @@
+From d3bbc1e34e78932371e21b4b018f42d4e6311ba9 Mon Sep 17 00:00:00 2001
+From: Mitternacht <101470426+Mitternacht@users.noreply.github.com>
+Date: Fri, 4 Dec 2026 02:06:55 +0100
+Subject: [PATCH] Everest liquid glass prototype: reduced-resolution backdrop
+ pyramid and one lens pass per card
+
+decoration:blur:acrylic:liquid runs the acrylic variant from a half/quarter
+resolution dual Kawase pyramid with a single full-resolution finish over the
+card's damage (SDF bezel lens, frost, tint, two-sided rim, fresnel glow).
+EVEREST_GLASS_TIMING=1 logs GPU time per glass call (GL_TIME_ELAPSED_EXT).
+Research prototype, not a release patch.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/config/values/ConfigValues.cpp         |   3 +
+ src/render/OpenGL.hpp                      |   1 +
+ src/render/Shader.cpp                      |   1 +
+ src/render/Shader.hpp                      |   1 +
+ src/render/gl/blur/Acrylic.cpp             | 273 +++++++++++++++++++++
+ src/render/gl/blur/Acrylic.hpp             |  11 +
+ src/render/gl/blur/Kawase.hpp              |   2 +-
+ src/render/shaders/glsl/acrylicfinish.frag | 117 ++++++++-
+ 8 files changed, 405 insertions(+), 4 deletions(-)
+
+diff --git a/src/config/values/ConfigValues.cpp b/src/config/values/ConfigValues.cpp
+index c8b027a..c8834d3 100644
+--- a/src/config/values/ConfigValues.cpp
++++ b/src/config/values/ConfigValues.cpp
+@@ -292,6 +292,9 @@ std::vector<SP<IValue>> Values::getConfigValues() {
+                   {.min = 0, .max = 1, .refresh = Supplementary::REFRESH_BLUR_FB}),
+         MS<Int>("decoration:blur:acrylic:lens", "acrylic rim profile: smooth (hand-tuned curve) or glass (a thick glass rim refracting by Snell's law)", 0,
+                 {.map = OptionMap{{"smooth", 0}, {"glass", 1}}, .refresh = Supplementary::REFRESH_BLUR_FB}),
++        // Everest: liquid glass, a reduced-resolution backdrop pyramid and a single lens pass per card.
++        MS<Bool>("decoration:blur:acrylic:liquid", "render acrylic as Everest liquid glass from a reduced-resolution backdrop", false,
++                 {.refresh = Supplementary::REFRESH_BLUR_FB}),
+         // Everest: the clear acrylic a client can ask for per card.
+         MS<Float>("decoration:blur:acrylic:clear:refraction", "maximum clear acrylic lens displacement in pixels", 30.F,
+                   {.min = 0, .max = 48, .refresh = Supplementary::REFRESH_BLUR_FB}),
+diff --git a/src/render/OpenGL.hpp b/src/render/OpenGL.hpp
+index ffaa353..0fd098d 100644
+--- a/src/render/OpenGL.hpp
++++ b/src/render/OpenGL.hpp
+@@ -370,6 +370,7 @@ namespace Render::GL {
+         friend class CPreBlurElement;
+         friend class CSurfacePassElement;
+         friend class CDualKawaseBlurProvider;
++        friend class CAcrylicBlurProvider; // Everest liquid glass
+     };
+ 
+     inline UP<CHyprOpenGLImpl> g_pHyprOpenGL;
+diff --git a/src/render/Shader.cpp b/src/render/Shader.cpp
+index 80b4519..47d5f28 100644
+--- a/src/render/Shader.cpp
++++ b/src/render/Shader.cpp
+@@ -273,6 +273,7 @@ void CShader::getUniformLocations() {
+     m_uniformLocations[SHADER_ACRYLIC_DIM]                 = getUniform("acrylicDim");
+     m_uniformLocations[SHADER_ACRYLIC_IOR]                 = getUniform("acrylicIor");
+     m_uniformLocations[SHADER_ACRYLIC_LENS_NORM]           = getUniform("acrylicLensNorm");
++    m_uniformLocations[SHADER_ACRYLIC_LIQUID]              = getUniform("acrylicLiquid");
+     m_uniformLocations[SHADER_AURORA_INTENSITY]            = getUniform("auroraIntensity");
+     m_uniformLocations[SHADER_AURORA_COLOR1]               = getUniform("auroraColor1");
+     m_uniformLocations[SHADER_AURORA_COLOR2]               = getUniform("auroraColor2");
+diff --git a/src/render/Shader.hpp b/src/render/Shader.hpp
+index a888038..adc2b3c 100644
+--- a/src/render/Shader.hpp
++++ b/src/render/Shader.hpp
+@@ -154,6 +154,7 @@ enum eShaderUniform : uint8_t {
+     SHADER_ACRYLIC_DIM,
+     SHADER_ACRYLIC_IOR,
+     SHADER_ACRYLIC_LENS_NORM,
++    SHADER_ACRYLIC_LIQUID,
+     SHADER_AURORA_INTENSITY,
+     SHADER_AURORA_COLOR1,
+     SHADER_AURORA_COLOR2,
+diff --git a/src/render/gl/blur/Acrylic.cpp b/src/render/gl/blur/Acrylic.cpp
+index a5cc5fe..56688b5 100644
+--- a/src/render/gl/blur/Acrylic.cpp
++++ b/src/render/gl/blur/Acrylic.cpp
+@@ -6,6 +6,16 @@
+ #include "../../../config/ConfigValue.hpp"
+ #include "../../../helpers/Color.hpp"
+ #include "../../../helpers/cm/ColorManagement.hpp"
++#include "../../../debug/log/Logger.hpp"
++#include "../../OpenGL.hpp"
++
++#include <GLES2/gl2ext.h>
++#include <chrono>
++#include <cstdlib>
++#include <cstring>
++#include <cstdio>
++#include <string>
++#include <format>
+ 
+ #include <algorithm>
+ #include <cmath>
+@@ -90,6 +100,10 @@ float CAcrylicBlurMaterial::sampleRadius() const {
+ 
+ void CAcrylicBlurMaterial::bindFinish(CRenderContext& ctx, WP<CShader> shader, const SBlurMaterialContext& context) const {
+     shader->setUniformInt(SHADER_ACRYLIC_ENABLED, 0);
++    // Everest: the liquid pipeline hands the finish reduced-resolution levels,
++    // with or without a card shape.
++    static auto PLIQUIDPIPELINE = CConfigValue<Config::INTEGER>("decoration:blur:acrylic:liquid");
++    shader->setUniformInt(SHADER_ACRYLIC_LIQUID, *PLIQUIDPIPELINE ? 1 : 0);
+ 
+     if (!context.blurContext.shape)
+         return;
+@@ -148,3 +162,262 @@ void CAcrylicBlurMaterial::bindFinish(CRenderContext& ctx, WP<CShader> shader, c
+ float Render::GL::acrylicDamageRadius(int64_t size, int64_t passes, float refraction) {
+     return dualKawaseDamageRadius(size, passes) + acrylicSampleRadius(refraction);
+ }
++
++// ---------------------------------------------------------------------------
++// Everest GPU timing: EVEREST_GLASS_TIMING=1 measures every glass blur on the
++// GPU with GL_TIME_ELAPSED_EXT queries (read back a few frames later, never
++// stalling) and logs a summary every two seconds.
++namespace {
++    struct SEverestGlassTimer {
++        static constexpr int RING = 128;
++        bool                 checked = false, enabled = false;
++        GLuint               queries[RING] = {};
++        double               pixels[RING]  = {};
++        bool                 carded[RING]  = {};
++        int                  head = 0, tail = 0;
++        bool                 active = false;
++        uint64_t             ns = 0, calls = 0, cardNs = 0, cardCalls = 0;
++        double               outPixels = 0, cardPixels = 0;
++        std::chrono::steady_clock::time_point last = std::chrono::steady_clock::now();
++        FILE*                file = nullptr;
++
++        void                 init() {
++            checked                = true;
++            const char* env        = getenv("EVEREST_GLASS_TIMING");
++            const char* extensions = rc<const char*>(glGetString(GL_EXTENSIONS));
++            enabled                = env && *env == '1' && extensions && strstr(extensions, "GL_EXT_disjoint_timer_query");
++            if (enabled) {
++                glGenQueries(RING, queries);
++                const char* path = getenv("EVEREST_GLASS_TIMING_FILE");
++                std::string fallback = std::string(getenv("XDG_RUNTIME_DIR") ? getenv("XDG_RUNTIME_DIR") : "/tmp") + "/everest-glass-gpu.log";
++                file = fopen(path ? path : fallback.c_str(), "a");
++            }
++        }
++
++        void harvest() {
++            while (tail != head) {
++                GLuint available = 0;
++                glGetQueryObjectuiv(queries[tail], GL_QUERY_RESULT_AVAILABLE, &available);
++                if (!available)
++                    break;
++                GLuint elapsed = 0;
++                glGetQueryObjectuiv(queries[tail], GL_QUERY_RESULT, &elapsed);
++                ns += elapsed;
++                outPixels += pixels[tail];
++                ++calls;
++                if (carded[tail]) {
++                    cardNs += elapsed;
++                    cardPixels += pixels[tail];
++                    ++cardCalls;
++                }
++                tail = (tail + 1) % RING;
++            }
++        }
++
++        void begin() {
++            if (!checked)
++                init();
++            if (!enabled)
++                return;
++            harvest();
++            if ((head + 1) % RING == tail)
++                return;
++            glBeginQuery(GL_TIME_ELAPSED_EXT, queries[head]);
++            active = true;
++        }
++
++        void end(const CRegion& damage, bool liquid, bool card) {
++            if (!active)
++                return;
++            glEndQuery(GL_TIME_ELAPSED_EXT);
++            active        = false;
++            double area   = 0;
++            damage.forEachRect([&](const auto& r) { area += sc<double>(r.x2 - r.x1) * (r.y2 - r.y1); });
++            pixels[head]  = area;
++            carded[head]  = card;
++            head          = (head + 1) % RING;
++            const auto now = std::chrono::steady_clock::now();
++            const auto secs = std::chrono::duration<double>(now - last).count();
++            if (secs >= 2.0 && calls > 0) {
++                if (file) {
++                    fprintf(file, "pipeline %s all: calls/s %.1f ms/call %.4f gpu-ms/s %.3f Mpx/call %.4f | cards: calls/s %.1f ms/call %.4f gpu-ms/s %.3f Mpx/call %.4f\n",
++                            liquid ? "liquid" : "acrylic", calls / secs, ns / 1e6 / calls, ns / 1e6 / secs, outPixels / 1e6 / calls, cardCalls / secs,
++                            cardCalls ? cardNs / 1e6 / cardCalls : 0.0, cardNs / 1e6 / secs, cardCalls ? cardPixels / 1e6 / cardCalls : 0.0);
++                    fflush(file);
++                }
++                ns = calls = cardNs = cardCalls = 0;
++                outPixels = cardPixels = 0;
++                last       = now;
++            }
++        }
++    };
++
++    SEverestGlassTimer g_everestGlassTimer;
++}
++
++static int liquidLevels() {
++    static auto PBLURPASSES = CConfigValue<Config::INTEGER>("decoration:blur:passes");
++    return std::clamp<int>(*PBLURPASSES, 2, 5);
++}
++
++// The pyramid's own reach (each level spreads a few of its texels) plus the lens.
++float CAcrylicBlurProvider::liquidReach() const {
++    float reach = 0.F;
++    for (int level = 1; level <= liquidLevels(); ++level)
++        reach += 3.F * sc<float>(1 << level);
++    return reach + m_material->sampleRadius();
++}
++
++void CAcrylicBlurProvider::expandDamage(CRegion& damage, float multiplier) const {
++    static auto PLIQUID = CConfigValue<Config::INTEGER>("decoration:blur:acrylic:liquid");
++    if (*PLIQUID)
++        damage.expand(liquidReach() * multiplier);
++    else
++        CDualKawaseBlurProvider::expandDamage(damage, multiplier);
++}
++
++SP<CGLFramebuffer> CAcrylicBlurProvider::blurGL(CRenderContext& ctx, SP<CGLFramebuffer> source, float strength, const CRegion& originalDamage, const SBlurContext& context) {
++    static auto PLIQUID = CConfigValue<Config::INTEGER>("decoration:blur:acrylic:liquid");
++    const bool  LIQUID  = *PLIQUID;
++    g_everestGlassTimer.begin();
++    auto result = LIQUID ? liquidBlurGL(ctx, source, strength, originalDamage, context) : CDualKawaseBlurProvider::blurGL(ctx, source, strength, originalDamage, context);
++    g_everestGlassTimer.end(originalDamage, LIQUID, context.shape.has_value());
++    // Everest timing: describe the first calls, so the log shows what each blur covers.
++    static int described = 0;
++    if (g_everestGlassTimer.file && described < 40) {
++        ++described;
++        const auto extents = originalDamage.copy().getExtents();
++        fprintf(g_everestGlassTimer.file, "call damage %.0fx%.0f+%.0f+%.0f rects %zu shape %s\n", extents.width, extents.height, extents.x, extents.y, originalDamage.copy().getRects().size(),
++                context.shape ? std::format("{:.0f}x{:.0f}+{:.0f}+{:.0f}", context.shape->box.width, context.shape->box.height, context.shape->box.x, context.shape->box.y).c_str() : "none");
++        fflush(g_everestGlassTimer.file);
++    }
++    return result;
++}
++
++// Everest liquid glass. Levels follow Hyprland's same-size work buffer
++// convention: level n lives in the top-left 1/2^n of a full-size buffer.
++//   level 1 (half resolution) <- the scene, kept as the clear layer
++//   levels 2..N               <- dual Kawase down
++//   level 2                   <- dual Kawase up, the frosted layer
++//   output                    <- one finish pass over the card's damage
++// No full-resolution prepare pass and no full-resolution up pass.
++SP<CGLFramebuffer> CAcrylicBlurProvider::liquidBlurGL(CRenderContext& ctx, SP<CGLFramebuffer> source, float strength, const CRegion& originalDamage, const SBlurContext& context) {
++    const bool skipCM = !m_impl.m_cmSupported || !g_pHyprRenderer->workBufferImageDescription(ctx)->needsCM(getDefaultImageDescription());
++    // The prototype keeps colour management to the full pipeline.
++    if (!skipCM)
++        return CDualKawaseBlurProvider::blurGL(ctx, source, strength, originalDamage, context);
++
++    auto&             renderData  = ctx.m_data;
++    const auto        BLENDBEFORE = m_impl.m_blend;
++    const CScopeGuard restoreBlend([&] { m_impl.blend(BLENDBEFORE); });
++    m_impl.blend(false);
++    m_impl.setCapStatus(GL_STENCIL_TEST, false);
++
++    const CBox  MONITORBOX = {0, 0, renderData.pMonitor->m_transformedSize.x, renderData.pMonitor->m_transformedSize.y};
++    const auto& glMatrix   = g_pHyprRenderer->projectBoxToTarget(ctx, MONITORBOX);
++
++    static auto PVIBRANCY         = CConfigValue<Config::FLOAT>("decoration:blur:vibrancy");
++    static auto PVIBRANCYDARKNESS = CConfigValue<Config::FLOAT>("decoration:blur:vibrancy_darkness");
++    static auto PNOISE            = CConfigValue<Config::FLOAT>("decoration:blur:noise");
++    static auto PBRIGHTNESS       = CConfigValue<Config::FLOAT>("decoration:blur:brightness");
++    const int   LEVELS            = liquidLevels();
++    // Tap distance in texels of each level: small, so no level skips detail.
++    const float RADIUS = 1.25F * std::clamp(strength, 0.F, 1.F);
++
++    CRegion                    outputDamage{originalDamage};
++    const SBlurMaterialContext materialContext{
++        .blurContext  = context,
++        .outputDamage = outputDamage,
++        .strength     = strength,
++    };
++    m_material->prepareForFrame(ctx, materialContext);
++
++    CRegion workingDamage{outputDamage};
++    workingDamage.expand(liquidReach());
++
++    const auto PCLEAR = dynamicPointerCast<CGLFramebuffer>(g_pHyprRenderer->getWorkBuffer(ctx));
++    const auto PA     = dynamicPointerCast<CGLFramebuffer>(g_pHyprRenderer->getWorkBuffer(ctx));
++    const auto PB     = dynamicPointerCast<CGLFramebuffer>(g_pHyprRenderer->getWorkBuffer(ctx));
++    if (!PCLEAR || !PA || !PB)
++        return nullptr;
++
++    auto pass = [&](const SP<CGLFramebuffer>& target, const SP<ITexture>& input, bool down, int targetLevel) {
++        target->bind();
++        m_impl.setActiveTexture(GL_TEXTURE0);
++        input->bind();
++        input->setTexParameter(GL_TEXTURE_MIN_FILTER, GL_LINEAR);
++
++        const auto shader = m_impl.useShader(m_impl.getShaderVariant(down ? SH_FRAG_BLUR1 : SH_FRAG_BLUR2));
++        shader->setUniformMatrix3fv(SHADER_PROJ, 1, GL_TRUE, glMatrix.getMatrix());
++        shader->setUniformFloat(SHADER_RADIUS, RADIUS);
++        if (down) {
++            shader->setUniformFloat2(SHADER_HALFPIXEL, 0.5f / (renderData.pMonitor->m_transformedSize.x / 2.f), 0.5f / (renderData.pMonitor->m_transformedSize.y / 2.f));
++            shader->setUniformInt(SHADER_PASSES, LEVELS);
++            shader->setUniformFloat(SHADER_VIBRANCY, *PVIBRANCY);
++            shader->setUniformFloat(SHADER_VIBRANCY_DARKNESS, *PVIBRANCYDARKNESS);
++        } else
++            shader->setUniformFloat2(SHADER_HALFPIXEL, 0.5f / (renderData.pMonitor->m_transformedSize.x * 2.f), 0.5f / (renderData.pMonitor->m_transformedSize.y * 2.f));
++        shader->setUniformInt(SHADER_TEX, 0);
++
++        glBindVertexArray(shader->getUniformLocation(SHADER_SHADER_VAO));
++        CRegion damage = workingDamage.copy().scale(1.f / (1 << targetLevel));
++        damage.forEachRect([this, &ctx](const auto& RECT) {
++            m_impl.scissor(ctx, &RECT, false);
++            glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
++        });
++        glBindVertexArray(0);
++    };
++
++    PCLEAR->bind();
++    PCLEAR->clearAfterInvalidation();
++    PA->bind();
++    PA->clearAfterInvalidation();
++
++    // Down: the scene to level 1 (kept), then levels 2..N in A and B.
++    pass(PCLEAR, source->getTexture(), true, 1);
++    SP<CGLFramebuffer> current = PCLEAR;
++    SP<CGLFramebuffer> next    = PA;
++    for (int level = 2; level <= LEVELS; ++level) {
++        pass(next, current->getTexture(), true, level);
++        current = next;
++        next    = current == PA ? PB : PA;
++    }
++    // Up: back to level 2, the frosted layer.
++    for (int level = LEVELS - 1; level >= 2; --level) {
++        pass(next, current->getTexture(), false, level);
++        current = next;
++        next    = current == PA ? PB : PA;
++    }
++    if (LEVELS == 2) // level 2 is already in A; the output goes to B
++        next = PB;
++
++    // Finish: the lens over the card's own damage, at full resolution.
++    next->bind();
++    m_impl.setActiveTexture(GL_TEXTURE0);
++    auto frosted = current->getTexture();
++    frosted->bind();
++    frosted->setTexParameter(GL_TEXTURE_MIN_FILTER, GL_LINEAR);
++    m_impl.setActiveTexture(GL_TEXTURE1);
++    auto clearTex = PCLEAR->getTexture();
++    clearTex->bind();
++    clearTex->setTexParameter(GL_TEXTURE_MIN_FILTER, GL_LINEAR);
++    m_impl.setActiveTexture(GL_TEXTURE0);
++
++    const auto shader = m_impl.useShader(m_impl.getShaderVariant(SH_FRAG_ACRYLICFINISH));
++    shader->setUniformMatrix3fv(SHADER_PROJ, 1, GL_TRUE, glMatrix.getMatrix());
++    shader->setUniformFloat(SHADER_NOISE, *PNOISE);
++    shader->setUniformFloat(SHADER_BRIGHTNESS, *PBRIGHTNESS);
++    shader->setUniformInt(SHADER_TEX, 0);
++    shader->setUniformInt(SHADER_SHARP_TEX, 1);
++    m_material->bindFinish(ctx, shader, materialContext);
++
++    glBindVertexArray(shader->getUniformLocation(SHADER_SHADER_VAO));
++    outputDamage.forEachRect([this, &ctx](const auto& RECT) {
++        m_impl.scissor(ctx, &RECT, false);
++        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
++    });
++    glBindVertexArray(0);
++
++    next->getTexture()->unbind();
++    return next;
++}
+diff --git a/src/render/gl/blur/Acrylic.hpp b/src/render/gl/blur/Acrylic.hpp
+index 51eafe4..a8dba5b 100644
+--- a/src/render/gl/blur/Acrylic.hpp
++++ b/src/render/gl/blur/Acrylic.hpp
+@@ -14,6 +14,17 @@ namespace Render::GL {
+     class CAcrylicBlurProvider final : public CDualKawaseBlurProvider {
+       public:
+         explicit CAcrylicBlurProvider(CHyprOpenGLImpl& impl);
++
++        void expandDamage(CRegion& damage, float multiplier = 1.F) const override;
++
++      protected:
++        SP<CGLFramebuffer> blurGL(CRenderContext& ctx, SP<CGLFramebuffer> source, float strength, const CRegion& originalDamage, const SBlurContext& context) override;
++
++      private:
++        // Everest liquid glass: a reduced-resolution backdrop pyramid and one
++        // finish pass at full resolution over the card's damage only.
++        SP<CGLFramebuffer> liquidBlurGL(CRenderContext& ctx, SP<CGLFramebuffer> source, float strength, const CRegion& originalDamage, const SBlurContext& context);
++        float              liquidReach() const;
+     };
+ 
+     float acrylicDamageRadius(int64_t size, int64_t passes, float refraction);
+diff --git a/src/render/gl/blur/Kawase.hpp b/src/render/gl/blur/Kawase.hpp
+index bf700f5..b26e8d3 100644
+--- a/src/render/gl/blur/Kawase.hpp
++++ b/src/render/gl/blur/Kawase.hpp
+@@ -19,7 +19,7 @@ namespace Render::GL {
+       protected:
+         SP<CGLFramebuffer> blurGL(CRenderContext& ctx, SP<CGLFramebuffer> source, float strength, const CRegion& originalDamage, const SBlurContext& context) override;
+ 
+-      private:
++      protected:
+         float               damageRadius() const;
+ 
+         CHyprOpenGLImpl&    m_impl;
+diff --git a/src/render/shaders/glsl/acrylicfinish.frag b/src/render/shaders/glsl/acrylicfinish.frag
+index f163cd0..b033c97 100644
+--- a/src/render/shaders/glsl/acrylicfinish.frag
++++ b/src/render/shaders/glsl/acrylicfinish.frag
+@@ -23,6 +23,7 @@ uniform float acrylicLuminanceScale;
+ uniform float acrylicDim;
+ uniform float acrylicIor;
+ uniform float acrylicLensNorm;
++uniform int acrylicLiquid;
+ uniform float noise;
+ uniform float brightness;
+ 
+@@ -296,10 +297,120 @@ vec4 applyAcrylic(vec4 blurred) {
+     return mix(blurred, acrylic, shape);
+ }
+ 
++// ---------------------------------------------------------------------------
++// Everest liquid glass (acrylicLiquid = 1). The provider hands this pass a
++// reduced-resolution backdrop instead of a full one: `sharpTex` holds level 1
++// (half resolution, lightly softened, the clear layer) in its top-left half and
++// `tex` holds level 2 (quarter resolution, frosted) in its top-left quarter.
++// One pass draws the whole material: a rounded-box SDF and its gradient; a
++// convex bezel that pulls the backdrop inward like thick glass (quarter-circle
++// displacement); frost, tint and dimming; a thin two-sided specular rim; and a
++// Fresnel glow inside the bezel. Interior pixels read two texels, bezel pixels
++// four. Settings: refraction = shift at the edge in pixels, bulb = bezel width,
++// clarity = clear share, aberration = rim colour split, tint and dim as before.
++const vec2  LIQUID_LIGHT = vec2(-0.6, 0.8);   // toward the light, gl_FragCoord space
++const float LIQUID_RIM = 0.55;                // specular line strength
++const float LIQUID_RIM_DEPTH = 1.0;           // its distance inside the edge, px
++const float LIQUID_RIM_WIDTH = 1.15;          // its half width, px
++const float LIQUID_GLOW = 0.06;               // bezel fresnel glow
++
++float liquidSDF(vec2 p, vec2 h, float r, float power, out vec2 grad) {
++    vec2 q = abs(p) - h + r;
++    vec2 m = max(q, 0.0);
++    if (m.x > 0.0 && m.y > 0.0) {
++        vec2 n = m / max(r, 0.0001);
++        float len = r * pow(pow(n.x, power) + pow(n.y, power), 1.0 / power);
++        grad = normalize(pow(n, vec2(power - 1.0))) * sign(p);
++        return len - r;
++    }
++    grad = q.x > q.y ? vec2(sign(p.x), 0.0) : vec2(0.0, sign(p.y));
++    return max(q.x, q.y) - r;
++}
++
++vec3 liquidFetch(sampler2D t, vec2 uv, float scale) {
++    vec2 halfTexel = 0.5 / vec2(textureSize(t, 0));
++    vec4 c = texture(t, clamp(uv * scale, halfTexel, vec2(scale) - halfTexel));
++    return c.rgb / max(c.a, 0.001);
++}
++
++vec4 applyLiquid() {
++    vec2 halfSize = acrylicExtent.zw * 0.5;
++    vec2 p = gl_FragCoord.xy - acrylicExtent.xy - halfSize;
++    float power = clamp(acrylicRoundingPower, 1.0, 10.0);
++    float minHalf = min(halfSize.x, halfSize.y);
++    float r = clamp(acrylicRadius, 0.0, minHalf);
++    float effect = clamp(acrylicStrength, 0.0, 1.0);
++
++    vec2 edgeNormal;
++    float d = liquidSDF(p, halfSize, r, power, edgeNormal);
++    float aa = max(fwidth(d), 0.5);
++    float shape = clamp(0.5 - d / aa, 0.0, 1.0);
++
++    vec2 dx = dFdx(v_texcoord);
++    vec2 dy = dFdy(v_texcoord);
++
++    // The bezel is at most two thirds of the half short side; its normal comes
++    // from a corner at least as round as the bezel, so it never creases.
++    float bezel = min(max(acrylicBulb, 1.0), minHalf * 0.66);
++    vec2 n = edgeNormal;
++    if (bezel > r) {
++        float unused = liquidSDF(p, halfSize, min(bezel, minHalf), power, n);
++    }
++    float inside = max(-d, 0.0);
++    float s = clamp(1.0 - inside / bezel, 0.0, 1.0);          // 1 at the edge
++    float circle = 1.0 - sqrt(max(1.0 - s * s, 0.0));
++    vec2 shiftPx = -n * circle * max(acrylicRefraction, 0.0) * effect;
++    vec2 uv = v_texcoord + shiftPx.x * dx + shiftPx.y * dy;
++
++    vec3 clear = liquidFetch(sharpTex, uv, 0.5);
++    vec3 frosted = liquidFetch(tex, uv, 0.25);
++    float dispersion = clamp(acrylicAberration, 0.0, 0.25) * 4.0;
++    if (s > 0.0 && dispersion > 0.001) {
++        vec2 spread = (shiftPx.x * dx + shiftPx.y * dy) * dispersion;
++        clear.r = liquidFetch(sharpTex, uv + spread, 0.5).r;
++        clear.b = liquidFetch(sharpTex, uv - spread, 0.5).b;
++    }
++
++    float frost = 1.0 - clamp(acrylicClarity, 0.0, 1.0);
++    vec3 encoded = mix(clear, frosted, frost) * max(brightness, 1.0);
++    vec3 lin = toLinearRGB(encoded, acrylicTransferFunction);
++    vec3 frostedLin = toLinearRGB(frosted, acrylicTransferFunction);
++    float scale = max(acrylicLuminanceScale, 0.001);
++    float lum = clamp(dot(frostedLin, vec3(0.2126, 0.7152, 0.0722)) / scale, 0.0, 1.0);
++
++    // Tint by absorption, then dim toward the tint over bright backdrops.
++    float transmission = exp(-acrylicTint.a * effect);
++    lin = lin * transmission + acrylicTint.rgb * (1.0 - transmission);
++    float dim = clamp(acrylicDim, 0.0, 1.0) * effect * smoothstep(0.12, 0.85, lum);
++    lin = mix(lin, acrylicTint.rgb, dim);
++
++    // Light: a specular line just inside the edge, bright where the edge faces
++    // the light, fainter on the opposite edge, a little all round; and Fresnel
++    // brightening across the steep bezel.
++    float facing = dot(n, LIQUID_LIGHT);
++    float lit = facing > 0.0 ? facing * facing : 0.0;
++    float far = facing < 0.0 ? facing * facing : 0.0;
++    float lineOffset = (inside - LIQUID_RIM_DEPTH) / LIQUID_RIM_WIDTH;
++    float line = exp(-lineOffset * lineOffset);
++    float spec = LIQUID_RIM * line * (0.1 + 1.0 * lit + 0.75 * far);
++    float fres = LIQUID_GLOW * s * s * s * (0.55 + 0.45 * abs(facing));
++    lin += vec3(scale) * (spec + fres) * effect * (1.0 - 0.45 * lum);
++
++    vec4 glass = fromLinear(vec4(max(lin, vec3(0.0)), 1.0), acrylicTransferFunction);
++    // Outside the card the surface's own alpha clips the blur; show the clear layer.
++    vec4 outside = vec4(liquidFetch(sharpTex, v_texcoord, 0.5), 1.0);
++    return mix(outside, glass, shape);
++}
++
+ void main() {
+-    vec4 color = texture(tex, v_texcoord);
+-    if (acrylicEnabled != 0)
+-        color = applyAcrylic(color);
++    vec4 color;
++    if (acrylicLiquid != 0)
++        color = acrylicEnabled != 0 ? applyLiquid() : vec4(liquidFetch(tex, v_texcoord, 0.25), 1.0);
++    else {
++        color = texture(tex, v_texcoord);
++        if (acrylicEnabled != 0)
++            color = applyAcrylic(color);
++    }
+ 
+     fragColor = blurFinish(color, v_texcoord, noise, brightness
+ #if USE_CM
+-- 
+2.56.0
+

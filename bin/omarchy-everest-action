@@ -1,0 +1,54 @@
+#!/usr/bin/python3
+# omarchy:summary=Run an Everest window, Space, Dock or panel action and print its JSON result
+# omarchy:args=list | <action> ['<json-args>']
+# omarchy:examples=omarchy everest action list | omarchy everest action windows.list | omarchy everest action windows.tile '{"region": "left"}' | omarchy everest action panels.open '{"panel": "omarchy.audio"}'
+"""Run one everest_actions action and print its result envelope as JSON.
+
+docs/everest-actions.md describes every action. The compositor answers window
+and Space actions, the shell answers app, Dock, panel and notification ones,
+and window screenshots and typing run here. Exits 0 when the action ran, 1
+when it answered with an error, and 2 on a usage error.
+"""
+
+import json
+import os
+import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.join(os.environ["OMARCHY_PATH"], "default", "everest"))
+from everest_actions import Desktop  # noqa: E402
+
+USAGE = "Usage: omarchy-everest-action list | <action> ['<json-args>']"
+
+
+def main(argv):
+  if not argv or argv[0] in ("-h", "--help"):
+    print(USAGE)
+    print("\nActions:")
+    for action in Desktop().catalog["actions"]:
+      print(f"  {action['name']:<24} {action['summary']}")
+    return 0 if argv else 2
+
+  if argv[0] == "list":
+    print(json.dumps(Desktop().catalog, indent=2))
+    return 0
+
+  if len(argv) > 2:
+    print(USAGE, file=sys.stderr)
+    return 2
+
+  args = {}
+  if len(argv) == 2:
+    try:
+      args = json.loads(argv[1])
+    except json.JSONDecodeError as error:
+      print(f"The arguments are not JSON: {error}", file=sys.stderr)
+      return 2
+
+  answer = Desktop().run(argv[0], args)
+  print(json.dumps(answer, indent=2, ensure_ascii=False))
+  return 0 if answer.get("ok") else 1
+
+
+if __name__ == "__main__":
+  sys.exit(main(sys.argv[1:]))

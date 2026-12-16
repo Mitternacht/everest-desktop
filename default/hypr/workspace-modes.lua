@@ -11,9 +11,12 @@
 -- plugged in performs, none of which a table on this side would do.
 --
 -- Every window on a floating workspace also carries a second tag, whether the
--- mode floated it or it was floating already. Titlebars, shadows, and full
--- opacity follow that tag, so a dialog on a floating workspace can be dragged by
--- its titlebar too, and a window carried out to a tiled one loses it.
+-- mode floated it or it was floating already. Shadows and full opacity follow
+-- that tag, so a window carried out to a tiled workspace loses them.
+--
+-- Titlebars are not tied to the mode: every floating window gets one, on any
+-- workspace, so a dialog or a window floated with Super + T can be dragged by
+-- it too.
 
 require("default.hypr.helpers")
 local paths = require("default.hypr.paths")
@@ -23,7 +26,15 @@ local WORKSPACE_TAG = "omarchy-floating-workspace"
 local OPENED_TAG = "omarchy-mode-opened"
 local OPEN_RULE = "omarchy-floating-open-"
 local LAST_WORKSPACE = 2147483647
-local TITLEBARS = "/usr/lib/omarchy-hyprland-titlebars/titlebars.so"
+local native_prefix = _G.omarchy_macos_desktop == true and (os.getenv("OMARCHY_MACOS_PREFIX") or "") or ""
+local TITLEBARS = native_prefix .. "/usr/lib/omarchy-hyprland-titlebars/titlebars.so"
+local TITLEBAR_TAG = "omarchy-titlebar"
+-- The macOS desktop draws a taller titlebar, as on a Mac.
+local TITLEBAR_HEIGHT = _G.omarchy_macos_desktop == true and 34 or 30
+local CASCADE_STEP = 36
+local CASCADE_SLOTS = 4
+local IN_PLACE_INSET = 10
+local LONE_SHARE = 0.8
 
 local M = {}
 
@@ -89,15 +100,17 @@ local function anything_floats()
   return false
 end
 
--- A window the mode floats opens at a comfortable size in the middle of its
--- monitor, each one stepped from the last so a workspace floated all at once does
--- not leave every window stacked exactly on the one beneath it.
-local function place(window)
-  local monitor = window.monitor
-  if not monitor or not monitor.width then
-    return
-  end
+-- How far a cascaded window sits from the centre of its monitor, each one a
+-- step down and to the right of the last. A step clears the titlebar of the
+-- window beneath. The cascade starts at the centre and only goes down: a step
+-- up would lift the titlebar under the bar on a short screen.
+local function cascade_offset()
+  return cascade * CASCADE_STEP
+end
 
+-- The part of a monitor windows have to themselves, in the layout's own
+-- coordinates.
+local function usable_area(monitor)
   local width = math.floor(monitor.width / monitor.scale)
   local height = math.floor(monitor.height / monitor.scale)
 
@@ -106,19 +119,62 @@ local function place(window)
   end
 
   local reserved = monitor.reserved or {}
-  width = width - (reserved.left or 0) - (reserved.right or 0)
-  height = height - (reserved.top or 0) - (reserved.bottom or 0)
+  return {
+    x = (monitor.x or 0) + (reserved.left or 0),
+    y = (monitor.y or 0) + (reserved.top or 0),
+    width = width - (reserved.left or 0) - (reserved.right or 0),
+    height = height - (reserved.top or 0) - (reserved.bottom or 0),
+  }
+end
+
+-- A workspace floated with windows on it keeps its arrangement: each window
+-- comes loose where it was tiled, drawn in a little and lowered to make room
+-- for its titlebar, so nothing lands on top of anything else.
+--
+-- That only holds for a window sharing the screen. One that had nearly all of
+-- it -- alone, as a full column, or just carried in to a workspace where
+-- nothing else is tiled -- and one not wholly in view take a comfortable size
+-- in the middle instead, stepped from the last so they do not stack exactly on
+-- each other.
+local function place(window, spot)
+  local monitor = window.monitor
+  if not monitor or not monitor.width then
+    return
+  end
+
+  local area = usable_area(monitor)
+  local in_view = spot.x >= area.x and spot.x + spot.width <= area.x + area.width
+    and spot.y >= area.y and spot.y + spot.height <= area.y + area.height
+  local fills = spot.width > area.width * LONE_SHARE and spot.height > area.height * LONE_SHARE
+
+  if in_view and not fills then
+    local titlebar = hl.plugin and hl.plugin.hyprbars and TITLEBAR_HEIGHT or 0
+    hl.dispatch(hl.dsp.window.resize({
+      x = spot.width - IN_PLACE_INSET * 2,
+      y = spot.height - IN_PLACE_INSET * 2 - titlebar,
+      relative = false,
+      window = window,
+    }))
+    hl.dispatch(hl.dsp.window.move({
+      x = spot.x + IN_PLACE_INSET,
+      y = spot.y + IN_PLACE_INSET + titlebar,
+      relative = false,
+      window = window,
+    }))
+    return
+  end
 
   hl.dispatch(hl.dsp.window.resize({
-    x = math.min(1100, math.floor(width * 0.64)),
-    y = math.min(760, math.floor(height * 0.68)),
+    x = math.min(1100, math.floor(area.width * 0.64)),
+    y = math.min(760, math.floor(area.height * 0.68)),
     relative = false,
     window = window,
   }))
   hl.dispatch(hl.dsp.window.center({ window = window }))
 
-  cascade = (cascade + 1) % 5
-  hl.dispatch(hl.dsp.window.move({ x = cascade * 24 - 48, y = cascade * 24 - 48, relative = true, window = window }))
+  local step = cascade_offset()
+  hl.dispatch(hl.dsp.window.move({ x = step, y = step, relative = true, window = window }))
+  cascade = (cascade + 1) % CASCADE_SLOTS
 end
 
 -- A window already floating on its own account -- an app with a float rule of
@@ -127,7 +183,9 @@ end
 --
 -- Every tiled window is claimed before any of them is floated: floating one
 -- member of a group floats the rest, and a single pass would then find those
--- already floating and leave them to be stranded when the mode ends.
+-- already floating and leave them to be stranded when the mode ends. Each
+-- one's tiled spot is read then too, as the rest of the workspace is laid out
+-- again each time a window leaves it.
 local function float_for_mode(windows)
   local claiming = {}
 
@@ -136,13 +194,16 @@ local function float_for_mode(windows)
 
     if not window.floating and (window.fullscreen or 0) == 0 then
       set_claimed(window, true)
-      table.insert(claiming, window)
+      table.insert(claiming, {
+        window = window,
+        spot = { x = window.at.x, y = window.at.y, width = window.size.x, height = window.size.y },
+      })
     end
   end
 
-  for _, window in ipairs(claiming) do
-    set_floating(window, true)
-    place(window)
+  for _, claim in ipairs(claiming) do
+    set_floating(claim.window, true)
+    place(claim.window, claim.spot)
   end
 end
 
@@ -202,7 +263,7 @@ local OPEN_WIDTH = "min(1100,monitor_w*0.64)"
 local OPEN_HEIGHT = "min(760,monitor_h*0.68)"
 
 local function open_position()
-  local step = cascade * 24 - 48
+  local step = cascade_offset()
   return string.format("(monitor_w-%s)/2+(%d) (monitor_h-%s)/2+(%d)", OPEN_WIDTH, step, OPEN_HEIGHT, step)
 end
 
@@ -239,7 +300,9 @@ end
 -- size the mode gives it, so it pops in from its own middle the way a tiled
 -- window does, instead of opening tiled and shrinking into place. Modal
 -- dialogs, and apps with float rules of their own, float on their own account
--- and are left to it, at their own size and outside the mode's claim.
+-- and are left to it, at their own size and outside the mode's claim. So are
+-- windows Hyprland floats before it reads any rule: dialogs with a parent, as
+-- GTK 3 opens them without saying they are modal, and fixed-size windows.
 local function sync_open_rules()
   local ranges = floating_ranges()
 
@@ -247,7 +310,7 @@ local function sync_open_rules()
     hl.window_rule({
       name = OPEN_RULE .. i,
       enabled = true,
-      match = not_floating_on_their_own({ workspace = string.format("r[%d-%d]", range[1], range[2]), modal = false }),
+      match = not_floating_on_their_own({ workspace = string.format("r[%d-%d]", range[1], range[2]), modal = false, float = false }),
       float = true,
       size = OPEN_WIDTH .. " " .. OPEN_HEIGHT,
       move = open_position(),
@@ -269,24 +332,25 @@ o.floating_apps_changed = sync_open_rules
 -- A rule's tag leaves with the rule, so a window the open rule floated is
 -- claimed for good as it opens, and the mode tiles it again when it ends. A
 -- rule's tags are listed with a trailing "*", and a strict tag query passes
--- them over, so the window's own list is read.
+-- them over, so the window's own list is read. The rule stops matching once it
+-- has floated the window, and Hyprland drops its tag before window.open, so
+-- the claim is made on window.open_early, while the tag is still there.
 local function claim_opened(window)
-  for _, tag in ipairs(window.tags or {}) do
-    if tag == OPENED_TAG or tag == OPENED_TAG .. "*" then
-      set_claimed(window, true)
-      -- The next window the rule opens steps on from this one.
-      cascade = (cascade + 1) % 5
-      sync_open_rules()
-      return
-    end
+  if o.has_tag(window, OPENED_TAG) then
+    set_claimed(window, true)
+    -- The next window the rule opens steps on from this one.
+    cascade = (cascade + 1) % CASCADE_SLOTS
+    sync_open_rules()
   end
 end
 
 -- A maximized window has a floating workspace to itself until another one
 -- opens there, which brings it back to its own size so the two can share it.
+-- On the macOS desktop a zoomed window stays zoomed, as on a Mac: whatever
+-- opens, a save dialog or a picture-in-picture video, floats above it.
 local function unmaximize_others(window)
   local id = window.workspace and window.workspace.id
-  if not floating_workspace(id) then
+  if _G.omarchy_macos_desktop == true or not floating_workspace(id) then
     return
   end
 
@@ -317,24 +381,6 @@ local function arrange(windows, workspace)
   float_for_mode(floating)
 end
 
--- Overlapping windows are placed with the pointer, so a floating workspace
--- focuses on click rather than on hover. Every other workspace keeps the user's
--- own setting.
-local input = {}
-
-local function update_input()
-  local workspace = hl.get_active_workspace()
-  local active = workspace ~= nil and floating_workspace(workspace.id)
-
-  if active == input.floating then
-    return
-  end
-
-  input.floating = active
-
-  hl.config({ input = { follow_mouse = active and 0 or input.follow_mouse } })
-end
-
 -- Windows arrive by opening and by being carried in, and a window rule only ever
 -- fires for the first. One carried back out gives up the floating the mode gave
 -- it rather than staying floating somewhere that tiles.
@@ -345,10 +391,9 @@ local function watch()
 
   watching = true
 
-  input.follow_mouse = hl.get_config("input.follow_mouse")
+  hl.on("window.open_early", claim_opened)
 
   hl.on("window.open", function(window)
-    claim_opened(window)
     unmaximize_others(window)
     arrange({ window })
   end)
@@ -368,9 +413,6 @@ local function watch()
       arrange({ window })
     end, { type = "oneshot", timeout = 1 })
   end)
-
-  hl.on("workspace.active", update_input)
-  hl.on("monitor.focused", update_input)
 end
 
 function o.workspace_mode(spec)
@@ -407,7 +449,12 @@ function o.workspace_mode(spec)
 
   arrange(hl.get_workspace_windows(workspace))
   sync_open_rules()
-  update_input()
+end
+
+-- Whether a workspace has a mode of its own, kept by its id. Full-screen
+-- Spaces (default.hypr.macos-windows) never move such a workspace along.
+function M.has_mode(id)
+  return modes[tostring(id)] ~= nil
 end
 
 local function theme_colors()
@@ -443,9 +490,13 @@ local function theme_colors()
   }
 end
 
--- Titlebars come from omarchy-hyprland-titlebars, loaded once something floats.
+-- Titlebars come from omarchy-hyprland-titlebars, loaded on every config load.
 -- The plugin reloads the config once it is in, which is the pass that finds its
 -- options here. Its options reset on every load, so it draws nothing until enabled.
+--
+-- The plugin draws a bar only on a floating window with its tag, and every
+-- window carries the tag, so tiling a window takes its titlebar away and
+-- floating it brings it back.
 local function titlebars_installed()
   local file = io.open(TITLEBARS, "r")
   if not file then
@@ -455,10 +506,16 @@ local function titlebars_installed()
   return true
 end
 
+-- The plugin appends every add_button call to the list it cleared before this
+-- load, and each load runs in a fresh Lua state. The macOS profile applies the
+-- modes a second time after seeding its floating default, so set up once.
+local titlebars_set_up = false
+
 local function titlebars()
-  if not titlebars_installed() then
+  if titlebars_set_up or not titlebars_installed() then
     return
   end
+  titlebars_set_up = true
 
   hl.plugin.load(TITLEBARS)
 
@@ -468,58 +525,115 @@ local function titlebars()
 
   local colors = theme_colors()
   local window = [[window = "address:%WINDOW%"]]
+  local has_app_icon = hl.get_config("plugin.hyprbars.bar_app_icon") ~= nil
+  local macos = _G.omarchy_macos_desktop == true
+
+  if macos then
+    -- Files owns a GTK headerbar with the profile's left traffic lights.
+    -- Register this dynamic effect only after the matching plugin is loaded.
+    hl.window_rule({ name = "macos-nautilus-csd", match = { class = "^org\\.gnome\\.Nautilus$" }, ["hyprbars:no_bar"] = true })
+  end
 
   hl.config({
     plugin = {
       hyprbars = {
         enabled = true,
-        workspace_tag = WORKSPACE_TAG,
-        bar_height = 30,
+        workspace_tag = TITLEBAR_TAG,
+        bar_height = TITLEBAR_HEIGHT,
         bar_color = colors.titlebar,
         col = { text = colors.foreground },
-        bar_text_font = "monospace",
-        bar_text_size = 12,
+        bar_text_font = macos and "Adwaita Sans" or "monospace",
+        bar_text_size = macos and 13 or 12,
         bar_text_weight = "normal",
-        bar_text_align = "left",
-        bar_buttons_alignment = "right",
+        bar_text_align = macos and "center" or "left",
+        -- A Mac titlebar names the window in the middle, without an app icon.
+        bar_title_enabled = macos or not has_app_icon,
+        -- During an upgrade the loaded plugin can predate this option.
+        bar_app_icon = (has_app_icon or nil) and not macos,
+        bar_buttons_alignment = macos and "left" or "right",
         bar_part_of_window = true,
         bar_precedence_over_border = true,
-        bar_padding = 10,
+        bar_padding = macos and 14 or 10,
         bar_button_padding = 8,
-        button_rounding = 0,
-        icon_on_hover = false,
-        inactive_button_color = colors.titlebar,
+        button_rounding = macos and 6 or 0,
+        icon_on_hover = macos,
         on_double_click = "hyprctl dispatch 'hl.dsp.window.fullscreen({ mode = \"maximized\", action = \"toggle\", " .. window .. " })'",
       },
     },
   })
 
-  for _, button in ipairs({
-    { icon = "×", action = "hyprctl dispatch 'hl.dsp.window.close({ " .. window .. " })'" },
-    { icon = "□", action = "hyprctl dispatch 'hl.dsp.window.fullscreen({ mode = \"maximized\", action = \"toggle\", " .. window .. " })'" },
+  -- Traffic lights dim to grey in a window that isn't focused. Only plugin
+  -- builds that still have the option take it.
+  if macos and hl.get_config("plugin.hyprbars.inactive_button_color") ~= nil then
+    hl.config({ plugin = { hyprbars = { inactive_button_color = "rgba(9a9a9a80)" } } })
+  end
+
+  -- Let a client's own yellow button use the same Dock policy as Super+M. Only
+  -- the profile's titlebars build registers the option; setting it on another
+  -- build is an unknown config key, while asking for it is just nil.
+  if macos and hl.get_config("plugin.hyprbars.handle_client_minimize") ~= nil then
+    hl.config({ plugin = { hyprbars = { handle_client_minimize = true } } })
+  end
+
+  hl.window_rule({ match = { class = ".*" }, tag = "+" .. TITLEBAR_TAG })
+
+  -- A titlebar over an app's own frame would be a second header, and overlays
+  -- meant to sit on top of everything else stay bare. A Chromium browser drops
+  -- its frame when set to use the system title bar, and asks the compositor
+  -- for one instead, so its titlebar follows what it asks for: the tab strip
+  -- alone gives only its empty end to drag the window by.
+  hl.window_rule({ match = { class = o.self_framed_apps }, ["hyprbars:no_bar"] = true })
+  hl.window_rule({ match = { class = o.chromium_browsers }, ["hyprbars:no_bar"] = "csd" })
+  hl.window_rule({ match = { tag = "pip" }, ["hyprbars:no_bar"] = true })
+  hl.window_rule({ match = { class = "^WebcamOverlay-(small|medium|large)$" }, ["hyprbars:no_bar"] = true })
+  hl.window_rule({ match = { class = "^Hermes$", title = "^Hermes HUD$" }, ["hyprbars:no_bar"] = true })
+
+  -- The titlebars draw each shape themselves, in one frame with one stroke. The
+  -- icon is the text a plugin from before the shapes shows in its place. A
+  -- button has no face of its own: one in the bar's color is a second layer of
+  -- it, which shows as a box wherever the window isn't fully opaque.
+  local buttons = {
+    { icon = "×", shape = "close", action = "hyprctl dispatch 'hl.dsp.window.close({ " .. window .. " })'" },
+    -- Tiling takes the titlebar away, so Super + T is the way back.
+    { icon = "◫", shape = "tile", action = "omarchy-hyprland-window-tile %WINDOW%" },
+    { icon = "□", shape = "maximize", action = "hyprctl dispatch 'hl.dsp.window.fullscreen({ mode = \"maximized\", action = \"toggle\", " .. window .. " })'" },
     -- Minimized windows wait in the dock, which brings them back.
-    { icon = "−", action = "omarchy-hyprland-window-minimize %WINDOW%" },
-  }) do
+    { icon = "−", shape = "minimize", action = "omarchy-hyprland-window-minimize %WINDOW%" },
+  }
+
+  if macos then
+    -- Left-aligned buttons are rendered in insertion order, as traffic lights
+    -- with a face of their own. Keep a double click on the titlebar for
+    -- maximize; the green button enters fullscreen.
+    buttons = {
+      { icon = "×", shape = "close", color = "rgb(ff5f57)", action = "hyprctl dispatch 'hl.dsp.window.close({ " .. window .. " })'" },
+      { icon = "−", shape = "minimize", color = "rgb(febc2e)", action = "omarchy-hyprland-window-minimize %WINDOW%" },
+      -- Resting on it opens the window menu (shell/plugins/window-menu);
+      -- builds without the menu field ignore it.
+      { icon = "+", shape = "maximize", color = "rgb(28c840)", menu = "window", action = "hyprctl dispatch 'hl.dsp.window.fullscreen({ mode = \"fullscreen\", action = \"toggle\", " .. window .. " })'" },
+    }
+  end
+
+  for _, button in ipairs(buttons) do
     hl.plugin.hyprbars.add_button({
-      bg_color = colors.titlebar,
-      fg_color = colors.foreground,
-      size = 20,
+      bg_color = button.color or "rgba(00000000)",
+      fg_color = macos and "rgba(000000aa)" or colors.foreground,
+      size = macos and 12 or 20,
       icon = button.icon,
+      shape = button.shape,
+      menu = button.menu,
       action = button.action,
     })
   end
 end
 
--- Hyprland unloads a plugin the config stops asking for, and bringing this one
--- back costs a cascade of reloads, so once in it stays asked for all session.
-local function titlebars_loaded()
-  for _, plugin in ipairs(hl.get_loaded_plugins and hl.get_loaded_plugins() or {}) do
-    if plugin.name == "hyprbars" then
-      return true
-    end
+-- The mode a workspace has: "floating", or the tiled layout it was given, or
+-- nil when it follows Hyprland's own default layout.
+function M.mode(id)
+  if floating_workspace(id) then
+    return "floating"
   end
-
-  return false
+  return modes[tostring(id)] or default_mode
 end
 
 -- Runs once every saved mode has loaded. A reload is a fresh start on this side
@@ -537,20 +651,19 @@ function M.apply()
 
   if watching then
     arrange(hl.get_windows())
-    update_input()
   end
 
   if anything_floats() then
     set_up_floating()
-  elseif titlebars_loaded() and titlebars_installed() then
-    hl.plugin.load(TITLEBARS)
   end
+
+  titlebars()
 end
 
--- What floating workspaces need on top of the rest of the config: shadows,
--- opaque windows, and titlebars. Run while the config loads when something
--- floats already, and otherwise the moment a workspace starts floating, so
--- Super + L brings titlebars without reloading Hyprland.
+-- What floating workspaces need on top of the rest of the config: shadows and
+-- opaque windows. Run while the config loads when something floats already,
+-- and otherwise the moment a workspace starts floating, so Super + L brings
+-- them without reloading Hyprland.
 set_up_floating = function()
   if floating_ready then
     return
@@ -559,15 +672,19 @@ set_up_floating = function()
 
   -- Overlapping windows need depth to tell apart, and a translucent window over
   -- another is hard to read.
-  if not hl.get_config("decoration.shadow.enabled") then
+  if not hl.get_config("decoration.shadow.enabled") and not (_G.omarchy_macos_desktop == true and hl.get_config("animations.enabled") == false) then
     hl.config({ decoration = { shadow = { enabled = true, range = 16, render_power = 3, color = "rgba(00000035)" } } })
     o.window(".*", { no_shadow = true })
     o.window({ tag = WORKSPACE_TAG }, { no_shadow = false })
   end
 
-  o.window({ tag = WORKSPACE_TAG }, { opacity = "1.0 override 1.0 override" })
-
-  titlebars()
+  -- Glassy windows are see-through everywhere, floating workspaces included.
+  local glassy = io.open(paths.state_home .. "/omarchy/toggles/hypr/window-glassy.lua", "r")
+  if glassy then
+    glassy:close()
+  else
+    o.window({ tag = WORKSPACE_TAG }, { opacity = "1.0 override 1.0 override" })
+  end
 end
 
 return M

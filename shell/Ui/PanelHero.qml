@@ -20,7 +20,7 @@ Item {
   // space itself, so callers never do the geometry.
   property Component trailingControl: null
 
-  readonly property color dim: Qt.darker(foreground, 1.4)
+  readonly property color dim: Style.secondaryInk(foreground)
   readonly property real trailingInset: trailingLoader.item && trailingLoader.item.visible ? trailingLoader.width + Style.space(12) : 0
 
   width: parent ? parent.width : implicitWidth
@@ -37,7 +37,7 @@ Item {
   Column {
     id: heroLabels
     anchors.left: iconLoader.right
-    anchors.leftMargin: Style.space(14)
+    anchors.leftMargin: Style.heroTitleInset(iconLoader.width)
     anchors.right: parent.right
     anchors.rightMargin: root.trailingInset
     anchors.verticalCenter: parent.verticalCenter
@@ -56,7 +56,8 @@ Item {
         color: root.foreground
         font.family: root.fontFamily
         font.pixelSize: Style.font.title
-        font.bold: true
+        font.letterSpacing: Style.tracking(Style.font.title)
+        font.weight: Font.DemiBold
         elide: Text.ElideRight
       }
 
@@ -83,7 +84,8 @@ Item {
           color: root.dim
           font.family: root.fontFamily
           font.pixelSize: Style.font.body
-          font.bold: true
+          font.letterSpacing: Style.tracking(Style.font.body)
+          font.weight: Font.DemiBold
         }
       }
     }
@@ -92,13 +94,13 @@ Item {
       id: metaText
       textFormat: Text.PlainText
       width: parent.width
-      text: root.meta.toUpperCase()
+      text: root.meta
       visible: text !== ""
       color: root.dim
       font.family: root.fontFamily
       font.pixelSize: Style.font.caption
-      font.bold: true
-      font.letterSpacing: 1.2
+      font.letterSpacing: Style.tracking(Style.font.caption)
+      font.weight: Font.DemiBold
       elide: Text.ElideRight
     }
   }

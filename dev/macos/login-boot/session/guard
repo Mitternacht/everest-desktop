@@ -1,0 +1,14 @@
+# Sourced only by the Everest session's entrypoints; not a system environment hook.
+if (( EUID == 0 )) || (( EUID != @@UID@@ )) || [[ $(id -un) != "@@USER@@" ]]; then
+  echo "This Everest session was set up for the @@USER@@ account only." >&2
+  exit 1
+fi
+for everest_root in "@@PREFIX@@" "@@SESSION@@"; do
+  # Everything run below comes from these two trees. Only root may change them.
+  if [[ $(stat -c %u "$everest_root") != "0" ]] || (( 8#$(stat -c %a "$everest_root") & 8#022 )) || [[ -w $everest_root ]]; then
+    echo "Install $everest_root as root-owned files before starting Everest." >&2
+    exit 1
+  fi
+done
+unset everest_root
+source "@@SESSION@@/environment"

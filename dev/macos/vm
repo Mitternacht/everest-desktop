@@ -1,0 +1,4 @@
+#!/bin/bash
+# Persistent, isolated VM for the macOS desktop development profile.
+set -euo pipefail
+exec python3 "$(dirname -- "${BASH_SOURCE[0]}")/vm.py" "$@"

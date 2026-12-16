@@ -14,8 +14,9 @@ Item {
   property string badge: ""             // "home", "tracked" or ""
   property real moonPhase: 0.5
   property color foreground: Commons.Color.foreground
-  property color dim: Qt.darker(foreground, 1.55)
-  property color fainter: Qt.darker(foreground, 2.1)
+  property color dim: Style.secondaryInk(foreground)
+  property color fainter: Style.secondaryInk(foreground)
+  property color accent: Commons.Color.accent
   property color daylightMarker
   property string fontFamily: Style.font.family
 
@@ -92,7 +93,7 @@ Item {
         text: root.badge === "home" ? Commons.I18n.t("elsewhen.badgeHome")
           : root.badge === "tracked" ? Commons.I18n.t("elsewhen.badgeTracked") : ""
         visible: root.has && text !== ""
-        color: Commons.Color.accent
+        color: root.accent
         font.family: root.fontFamily
         font.pixelSize: Style.font.caption
       }
@@ -106,7 +107,7 @@ Item {
       Text {
         textFormat: Text.PlainText
         text: root.has ? root.city[1] : ""
-        color: offsetHover.hovered ? root.dim : root.fainter
+        color: offsetHover.hovered ? root.foreground : root.fainter
         font.family: root.fontFamily
         font.pixelSize: Style.font.caption
       }

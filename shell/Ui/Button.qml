@@ -109,7 +109,7 @@ BorderSurface {
   // Keyed on the text, not the Texts' visible: a hidden button (a width probe)
   // reports its children invisible too, which would collapse it to padding.
   readonly property real _iconRoom: root.iconText !== "" ? iconGlyph.implicitWidth + (root.text !== "" ? row.spacing : 0) : 0
-  readonly property real _contentNaturalWidth: _iconRoom + (root.text !== "" ? label.implicitWidth : 0)
+  readonly property real _contentNaturalWidth: _iconRoom + (root.text !== "" ? Math.max(normalLabelMeasure.implicitWidth, selectedLabelMeasure.implicitWidth) : 0)
   // A translated label can outgrow a button laid out at a fixed width (a
   // grid of equal pills): it first spends half the padding, then shrinks to
   // fit, and elides only when even the smallest size does not.
@@ -164,11 +164,37 @@ BorderSurface {
       color: root.tooltipForeground
       font.family: root.fontFamily
       font.pixelSize: Style.font.bodySmall
+      font.letterSpacing: Style.tracking(Style.font.bodySmall)
       leftPadding: Border.left(root._tooltipBorderSpec) + Style.spacing.controlPaddingX
       rightPadding: Border.right(root._tooltipBorderSpec) + Style.spacing.controlPaddingX
       topPadding: Border.top(root._tooltipBorderSpec) + Style.spacing.controlPaddingY
       bottomPadding: Border.bottom(root._tooltipBorderSpec) + Style.spacing.controlPaddingY
     }
+  }
+
+  // Selection makes the label bold. Reserve both natural widths so a
+  // proportional font cannot resize the button or its neighbors on selection.
+  // Real Text measurements retain the label's multiline and fallback shaping.
+  Text {
+    id: normalLabelMeasure
+    visible: false
+    textFormat: Text.PlainText
+    text: root.text
+    font.family: root.fontFamily
+    font.pixelSize: root.fontSize
+    font.letterSpacing: Style.tracking(root.fontSize)
+    font.weight: false ? Font.DemiBold : Font.Normal
+  }
+
+  Text {
+    id: selectedLabelMeasure
+    visible: false
+    textFormat: Text.PlainText
+    text: root.text
+    font.family: root.fontFamily
+    font.pixelSize: root.fontSize
+    font.letterSpacing: Style.tracking(root.fontSize)
+    font.weight: Font.DemiBold
   }
 
   Row {
@@ -208,7 +234,8 @@ BorderSurface {
       color: root.selected ? root._selectedColor : root.foreground
       font.family: root.fontFamily
       font.pixelSize: root.fontSize
-      font.bold: root.selected
+      font.letterSpacing: Style.tracking(root.fontSize)
+      font.weight: root.selected ? Font.DemiBold : Font.Normal
       width: Math.max(0, Math.min(implicitWidth, root._labelRoom))
       fontSizeMode: Text.HorizontalFit
       minimumPixelSize: Math.round(root.fontSize * 0.75)

@@ -1,0 +1,32 @@
+{
+  "asset": "Everest Nocturne",
+  "created": "2026-11-02",
+  "method": "image_gen built-in tool; original generated wallpaper, not a photograph or UI screenshot",
+  "source_generation": "/home/midnight/.codex/generated_images/01a19d1b-8019-7d00-a396-34d908a876f4/exec-755d302b-7eb3-4f98-8e70-81ab8da7b898.png",
+  "workspace_assets": [
+    "themes/everest/backgrounds/00-nocturne.png",
+    "themes/everest-dark/backgrounds/00-nocturne.png"
+  ],
+  "native_dimensions": [
+    1672,
+    941
+  ],
+  "sha256": "6ecdddd03f3f77fa6c508ff7c85b6864fe8a28e16d9ec8a58fe20ae68c174ff3",
+  "prompt": "nocturne.prompt.txt",
+  "visual_reference_only": [
+    "https://www.raycast.com/blog/the-new-raycast",
+    "https://www.raycast.com/uploads/blog-new-raycast/app.png",
+    "https://manual.raycast.com/new-in-v2",
+    "https://fz1sd71lwhbqy6sh.public.blob.vercel-storage.com/raycast/images/app/new-in-v2/mac-newinv2-hero.jpg"
+  ],
+  "asset_policy": "Raycast UI images informed material hierarchy only and are not bundled. Original SVG family is in packages/everest-icons/artwork under MIT; no Apple or Raycast artwork is copied.",
+  "sampled_wallpaper_colors": [
+    "#081818",
+    "#081828",
+    "#182838",
+    "#283848",
+    "#384858",
+    "#485868"
+  ],
+  "palette_derivation": "Deepen the sampled blue/slate shadows to neutral graphite for legible surfaces; use snow highlights for chalk/ice and a restrained copper ridge tone for secondary alpenglow accents."
+}

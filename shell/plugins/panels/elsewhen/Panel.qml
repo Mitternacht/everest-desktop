@@ -1,5 +1,4 @@
 import QtQuick
-import Quickshell
 import Quickshell.Io
 import qs.Commons
 import qs.Commons as Commons
@@ -114,8 +113,11 @@ Panel {
   implicitHeight: button.implicitHeight
 
   readonly property color foreground: bar ? bar.foreground : Commons.Color.foreground
-  readonly property color dim: Qt.darker(foreground, 1.55)
-  readonly property color fainter: Qt.darker(foreground, 2.1)
+  readonly property color dim: Style.secondaryInk(foreground)
+  readonly property color fainter: Style.secondaryInk(foreground)
+  // Colored text, lightened or deepened as far as the card's background asks
+  // (Style.legibleInk).
+  readonly property color accentInk: Style.legibleInk(Commons.Color.accent, foreground, panel.glassCard)
   // A literal gold: several themes' "yellow" is not yellow.
   readonly property color daylightMarker: "#E5C736"
   readonly property string fontFamily: bar ? bar.fontFamily : Style.font.family
@@ -1118,7 +1120,10 @@ Panel {
             width: parent.width
             caption: root.hereLine
             // Accent while scrubbed, so a shifted time is never taken for now.
-            captionColor: root.scrubMinutes !== 0 ? Commons.Color.accent : root.dim
+            // Full ink: the arc's glyphs are drawn rotated one by one, and at 1x
+            // that softens them past what the dimmed grey can spare (4.46:1 on dark
+            // glass over a white page).
+            captionColor: root.scrubMinutes !== 0 ? root.accentInk : root.foreground
             // Away from home it brings the globe back; at home it asks where here is.
             captionClickable: root.focusIndex >= 0 || (root.localZone !== "" && !root.globeMode)
             foreground: root.foreground
@@ -1237,8 +1242,8 @@ Panel {
             // its data never lands mid-animation.
             Loader {
               id: globeLoader
-              active: root.globeEnabled && (root.globeMode || root.zoom > 0 || hero.iconHovered)
-              visible: root.zoom > 0
+              active: root.globeEnabled && (root.globeMode || root.zoom > 0 || (root.opened && hero.iconHovered))
+              visible: root.zoom > 0 && panel.visible
               opacity: root.bigGlobeOpacity
               width: parent.width
               height: root.globeStageHeight
@@ -1269,6 +1274,7 @@ Panel {
                 item.foreground = Qt.binding(function() { return root.foreground })
                 item.dim = Qt.binding(function() { return root.dim })
                 item.fainter = Qt.binding(function() { return root.fainter })
+                item.accent = Qt.binding(function() { return root.accentInk })
                 item.daylightMarker = Qt.binding(function() { return root.daylightMarker })
                 item.moonPhase = Qt.binding(function() { return root.moonPhase })
                 item.fontFamily = Qt.binding(function() { return root.fontFamily })

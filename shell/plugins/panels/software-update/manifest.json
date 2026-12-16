@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "everest.software-update",
+  "name": "Software Update",
+  "version": "0.1.0",
+  "author": "Everest Desktop",
+  "description": "Pending updates, the last update and the restore points to fall back on. Summon with: omarchy-shell shell summon everest.software-update",
+  "kinds": ["panel"],
+  "entryPoints": { "panel": "Panel.qml" }
+}

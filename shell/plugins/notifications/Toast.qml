@@ -25,7 +25,9 @@ Item {
   property bool hovered: false
   property bool selected: false              // the keyboard's card
   property double now: Date.now()
-  property real cardWidth: Style.space(380)
+  property real baseWidth: Style.space(380)
+  property real minWidth: Style.space(160)
+  property real maxWidth: Style.space(560)
   property var actions: []                   // what the sender put on the wire
 
   // The pointer in the deck's coordinates: the deck owns hover, so cards and
@@ -76,6 +78,7 @@ Item {
   readonly property color accentColor: critical ? Commons.Color.urgent
                                                : (row.urgency === 0 ? dimColor : Commons.Color.notifications.countdown)
   readonly property bool hasBody: String(row.body || "").length > 0
+  readonly property string ageText: ago()
   readonly property bool redacted: Store.redacted(row)
   // Omarchy's own toasts and bare notify-send calls name no source worth a
   // letter, and a summary that opens with its own glyph already has its mark.
@@ -172,7 +175,26 @@ Item {
     }
   }
 
-  width: cardWidth
+  // Single-line toasts without action buttons hug their text (within
+  // [minWidth, maxWidth]); body and button cards keep the standard column.
+  // At rest, single-line toasts omit the right-side stamp/close slot so left
+  // and right padding stay even, expanding smoothly on hover for the close mark.
+  readonly property bool dynamicWidth: !hasBody && allDeeds.length === 0
+  readonly property bool rightSideReserved: !dynamicWidth || hovered || ageText.length > 0
+  readonly property real naturalWidth: Math.ceil(
+    plate.contentLeftInset + plate.contentRightInset
+    + Style.space(12) * 2
+    + (thumb.visible ? thumb.width + layout.spacing : 0)
+    + titleProbe.implicitWidth + 1
+    + (titleMarks.visible ? titleMarks.width + Style.space(7) : 0)
+    + (rightSideReserved ? rightSide.width + Style.space(8) : 0)
+  )
+  readonly property real targetWidth: dynamicWidth
+      ? Math.min(maxWidth, Math.max(minWidth, naturalWidth))
+      : baseWidth
+  property real drawnWidth: targetWidth
+
+  width: drawnWidth > 0 ? drawnWidth : targetWidth
   height: body.height
 
   LayoutMirroring.enabled: Commons.I18n.rightToLeft
@@ -217,6 +239,29 @@ Item {
   // card is at opacity 0 and costs no drawing; `enabled` refuses the pointer.
   enabled: !place.hidden && !place.leaving
 
+  // Over the profile's glass the card has light on its edge and a shadow in
+  // place of an outline.
+  readonly property bool glass: {
+    var shell = scene ? scene.shell : null
+    return !Style.reduceMotion && !!shell && !!shell.shellConfig && !!shell.shellConfig.materials
+      && shell.shellConfig.materials.layerGeometry === true
+  }
+
+  // Liquid glass: the compositor draws this card as one shape of the deck's
+  // glass, with its lens, rim light and shadow. The card then draws no rim or
+  // shadow of its own, and keeps only a trace of its fill.
+  property bool liquid: false
+  readonly property color plateFill: {
+    var theme = Commons.Color.notifications.background
+    return liquid ? Util.alpha(theme, theme.a * 0.35) : theme
+  }
+
+  CardShadow {
+    anchors.fill: plate
+    visible: card.glass && !card.liquid
+    radius: plate.radius
+  }
+
   // BorderSurface keeps gradients and per-side border widths; content below is
   // inset by those exact widths.
   BorderSurface {
@@ -224,9 +269,11 @@ Item {
     width: body.width
     height: body.height
     radius: Style.cornerRadius
-    color: Commons.Color.notifications.background
-    borderSpec: Border.surfaceSpec("notifications", "border", Commons.Color.notifications.border,
-                                   Math.max(1, Style.space(2)))
+    color: card.plateFill
+    borderSpec: card.glass ? Border.none()
+      : Border.surfaceSpec("notifications", "border", Commons.Color.notifications.border, Math.max(1, Style.space(2)))
+
+    GlassRim { anchors.fill: parent; visible: card.glass && !card.liquid; radius: parent.radius }
   }
 
   // The keyboard's card is tinted with the theme's hover fill, buttons and all.
@@ -242,14 +289,18 @@ Item {
     id: body
     width: parent.width
     height: card.drawnHeight
+    clip: true
 
     Row {
       id: layout
       // Top-anchored: centred content would slide up as the card grows.
-      anchors { left: parent.left; right: parent.right; top: parent.top
+      // Always measure at targetWidth so cards collapsed behind a wider or
+      // narrower front card keep a stable wrapped height across deck motion.
+      anchors { left: parent.left; top: parent.top
                 leftMargin: plate.contentLeftInset + Style.space(12)
-                rightMargin: plate.contentRightInset + Style.space(12)
                 topMargin: plate.contentTopInset + card.contentPaddingY }
+      width: Math.max(1, card.targetWidth
+             - plate.contentLeftInset - plate.contentRightInset - Style.space(12) * 2)
       spacing: thumb.compact ? Style.space(8) : Style.space(12)
 
       // The sender's image, else the icon resolved for its source, else the
@@ -270,7 +321,20 @@ Item {
 
         function entryIcon(icon) {
           var value = String(icon || "")
-          return value.charAt(0) === "/" ? Util.fileUrl(value) : value ? Quickshell.iconPath(value, true) : ""
+          if (value.charAt(0) === "/") return Util.fileUrl(value)
+          if (!value) return ""
+          var library = card.scene && card.scene.shell ? card.scene.shell.appLibrary : null
+          var indexed = library && library.iconIndex && Object.prototype.hasOwnProperty.call(library.iconIndex, value)
+            ? library.iconIndex[value] : ""
+          // User icon sets (Papercraft/Arcade) override Qt's cached themed lookup
+          // and carry ?theme= so they redraw live on theme switches.
+          if (indexed && library.userIconsPath && indexed.indexOf(library.userIconsPath) === 0)
+            return library.iconSource(value)
+          var themed = Quickshell.iconPath(value, true)
+          if (themed) return themed
+          // Qt can keep missing an installed icon; the app library's index
+          // refreshes on app changes and keeps these icons available live.
+          return indexed ? library.iconSource(value) : ""
         }
 
         // Only what the sender handed over and what is installed for its source:
@@ -292,7 +356,7 @@ Item {
           var appsRevision = DesktopEntries.applications.values.length
           var want = Icons.candidates(card.row)
           var found = [sent,
-            firstOf(want.themed, function(name) { return Quickshell.iconPath(name, true) }),
+            firstOf(want.themed, function(name) { return thumb.entryIcon(name) }),
             firstOf(want.entries, function(name) {
               var entry = DesktopEntries.heuristicLookup(name)
               return entry ? thumb.entryIcon(entry.icon) : ""
@@ -319,6 +383,7 @@ Item {
             color: card.dimColor
             font.family: Style.font.family
             font.pixelSize: Style.font.body
+            font.letterSpacing: Style.tracking(Style.font.body)
             font.weight: Font.DemiBold
           }
         }
@@ -391,17 +456,30 @@ Item {
             id: title
             anchors.left: parent.left
             anchors.verticalCenter: parent.verticalCenter
-            width: Math.max(1, parent.width - rightSide.width
-                   - (titleMarks.visible ? titleMarks.width + Style.space(7) : 0)
-                   - Style.space(8))
+            width: Math.max(1, parent.width
+                   - (card.rightSideReserved ? rightSide.width + Style.space(8) : 0)
+                   - (titleMarks.visible ? titleMarks.width + Style.space(7) : 0))
             text: card.redacted ? I18n.t("notifications.redactedSummary") : String(card.row.summary || "")
             color: Commons.Color.notifications.text
             font.family: "Liberation Sans"
             font.pixelSize: Style.font.title
-            font.bold: true
+            font.letterSpacing: Style.tracking(Style.font.title)
+            font.weight: Font.DemiBold
             wrapMode: Text.Wrap
             maximumLineCount: card.bodyOpen ? 8 : 3
             elide: Text.ElideRight
+          }
+
+          // Unwrapped measure of the headline so a single-line card can size
+          // itself to its words without feeding back into title.width. Text
+          // (not TextMetrics) shapes fallback glyphs like Nerd Font arrows at
+          // their real advance.
+          Text {
+            id: titleProbe
+            visible: false
+            textFormat: Text.PlainText
+            text: title.text
+            font: title.font
           }
 
           Row {
@@ -425,6 +503,7 @@ Item {
                 opacity: 0.9
                 font.family: Style.font.family
                 font.pixelSize: Style.font.body
+                font.letterSpacing: Style.tracking(Style.font.body)
               }
             }
           }
@@ -446,12 +525,13 @@ Item {
                 textFormat: Text.PlainText
                 id: stamp
                 anchors.centerIn: parent
-                text: card.ago()
+                text: card.ageText
                 color: card.dimColor
                 opacity: card.hovered ? 0 : 1
                 visible: opacity > 0.01
                 font.family: Style.font.family
                 font.pixelSize: Style.font.bodySmall
+                font.letterSpacing: Style.tracking(Style.font.bodySmall)
                 Behavior on opacity { NumberAnimation { duration: card.fade; easing.type: Easing.InOutQuad } }
               }
 
@@ -474,6 +554,7 @@ Item {
                   text: "✕"
                   color: shut.hot ? Commons.Color.notifications.text : card.dimColor
                   font.pixelSize: Math.round(Style.font.caption * 1.44)
+                  font.letterSpacing: Style.tracking(Math.round(Style.font.caption * 1.44))
                 }
 
                 MouseArea {
@@ -491,6 +572,7 @@ Item {
           id: metrics
           font.family: "Liberation Sans"
           font.pixelSize: Style.font.title
+          font.letterSpacing: Style.tracking(Style.font.title)
         }
 
         // StyledText, not RichText: it covers the tags Markup lets through,
@@ -509,6 +591,7 @@ Item {
           linkColor: Commons.Color.notifications.countdown
           font.family: "Liberation Sans"
           font.pixelSize: Style.font.title
+          font.letterSpacing: Style.tracking(Style.font.title)
           wrapMode: Text.Wrap
           maximumLineCount: card.bodyLines
           elide: Text.ElideRight

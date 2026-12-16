@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Controls
 import Quickshell
-import Quickshell.Io
 import Quickshell.Bluetooth
 import Quickshell.Services.Pipewire
 import qs.Ui
@@ -18,7 +17,7 @@ Panel {
   manageIpc: false
 
   // Address -> "connecting" | "disconnecting" | "forgetting".
-  // The actual Bluetooth sequencing lives in bin/omarchy-bluetooth-device;
+  // The actual Bluetooth sequencing lives in bin/omarchy-bluetooth;
   // this map only keeps the panel responsive while BlueZ catches up.
   property var pendingActions: ({})
 
@@ -265,7 +264,7 @@ Panel {
   }
 
   function deviceCommand(action, address) {
-    return ["omarchy-bluetooth-device", action, address]
+    return ["omarchy-bluetooth", action, "--", address]
   }
 
   function runDeviceAction(device, action, pending) {
@@ -284,6 +283,8 @@ Panel {
     if (!device || !device.address) return
     if (!device.connected) return
     setPendingAction(device.address, "disconnecting")
+    // Keep the native D-Bus disconnect so devices on a secondary adapter drop
+    // too, alongside the CLI call on the default controller.
     if (device.disconnect) device.disconnect()
     Quickshell.execDetached(deviceCommand("disconnect", device.address))
   }
@@ -398,7 +399,7 @@ Panel {
   }
 
   // 'x' forgets remembered devices. For connected devices this first
-  // disconnects, then removes the BlueZ pairing record via omarchy-bluetooth-device.
+  // disconnects, then removes the BlueZ pairing record via omarchy-bluetooth.
   function deleteSelected() {
     if (focusSection !== "known" && focusSection !== "connected") return
     var dev = deviceAt(focusSection, selectedIndex)
@@ -626,16 +627,17 @@ Panel {
   }
 
   // Not adapter.enabled: that writes BlueZ's Powered, which nothing persists, so
-  // the adapter came back on at the next boot. omarchy-bluetooth-power moves the
-  // rfkill soft block instead, which systemd-rfkill restores across reboots.
-  // Powered still follows the block, so the switch and icon read it as before.
+  // the adapter came back on at the next boot. omarchy-bluetooth delegates power
+  // changes to omarchy-bluetooth-power, moving the rfkill soft block so
+  // systemd-rfkill restores it across reboots. Powered still follows the block,
+  // so the switch and icon read it as before.
   //
   // Asking for a direction rather than a toggle: the helper runs detached and the
   // switch only moves once BlueZ catches up, so a second click inside that window
   // would re-read the old state and undo the first.
   function toggleBluetooth() {
     if (!adapter) return
-    Quickshell.execDetached(["omarchy-bluetooth-power", adapter.enabled ? "off" : "on"])
+    Quickshell.execDetached(["omarchy-bluetooth", adapter.enabled ? "off" : "on"])
   }
 
   ShellIpc {
@@ -708,6 +710,7 @@ Panel {
             color: root.bar.foreground
             font.family: root.bar.fontFamily
             font.pixelSize: Style.font.display
+            font.letterSpacing: Style.tracking(Style.font.display)
             opacity: root.adapter && root.adapter.enabled ? 1.0 : 0.5
           }
 
@@ -734,7 +737,7 @@ Panel {
           Column {
             id: heroLabels
             anchors.left: heroIcon.right
-            anchors.leftMargin: Style.space(14)
+            anchors.leftMargin: Style.heroTitleInset(heroIcon.width)
             anchors.right: parent.right
             anchors.rightMargin: powerSwitch.visible ? powerSwitch.width + Style.space(12) : 0
             anchors.verticalCenter: parent.verticalCenter
@@ -746,7 +749,8 @@ Panel {
               color: root.bar.foreground
               font.family: root.bar.fontFamily
               font.pixelSize: Style.font.title
-              font.bold: true
+              font.letterSpacing: Style.tracking(Style.font.title)
+              font.weight: Font.DemiBold
               elide: Text.ElideRight
               width: parent.width
             }
@@ -754,12 +758,12 @@ Panel {
             Text {
               id: heroStatus
               textFormat: Text.PlainText
-              text: root.heroStatusText.toUpperCase()
-              color: Qt.darker(root.bar.foreground, 1.4)
+              text: root.heroStatusText
+              color: Style.secondaryInk(root.bar.foreground)
               font.family: root.bar.fontFamily
               font.pixelSize: Style.font.caption
-              font.bold: true
-              font.letterSpacing: 1.2
+              font.letterSpacing: Style.tracking(Style.font.caption)
+              font.weight: Font.DemiBold
               elide: Text.ElideRight
               width: parent.width
             }
@@ -776,12 +780,13 @@ Panel {
           id: connectedList
           visible: root.connectedDevices.length > 0
           width: parent.width
-          spacing: Style.space(10)
+          spacing: Style.space(4)
 
           PanelSectionHeader {
             text: Commons.I18n.t("bluetooth.connected")
             foreground: root.bar.foreground
             fontFamily: root.bar.fontFamily
+            bottomPadding: Style.space(6)
           }
 
           Repeater {
@@ -811,8 +816,11 @@ Panel {
           id: deviceListView
           width: parent.width
           height: Math.min(contentHeight, Style.space(400))
-          spacing: Style.space(10)
+          spacing: Style.space(4)
           clip: true
+          // Rows past either end fade out instead of being cut off (Ui/EdgeFade).
+          layer.enabled: deviceListView.contentHeight > deviceListView.height
+          layer.effect: EdgeFade { list: deviceListView }
           boundsBehavior: Flickable.StopAtBounds
           interactive: contentHeight > height
 
@@ -827,8 +835,10 @@ Panel {
           // under the call. Network's list is stable enough not to need this.
           onCurrentIndexChanged: if (currentIndex >= 0) Qt.callLater(keepCurrentVisible)
           function keepCurrentVisible() {
-            if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
+            if (currentIndex >= 0) Style.showListRow(deviceListView, currentIndex, !deviceListHover.hovered)
           }
+
+          HoverHandler { id: deviceListHover }
 
           delegate: Item {
             required property var modelData
@@ -842,6 +852,8 @@ Panel {
               id: delegateColumn
               width: parent.width
               spacing: Style.space(10)
+              // Rows sit close; a section break keeps the wider gap.
+              topPadding: index > 0 && sectionTitle !== "" ? Style.space(6) : 0
 
               PanelSeparator {
                 visible: index > 0 && sectionTitle !== ""
@@ -874,9 +886,10 @@ Panel {
           text: !root.adapter ? Commons.I18n.t("bluetooth.noBluetoothAdapter")
               : !root.adapter.enabled ? Commons.I18n.t("bluetooth.turnOnToScan")
               : Commons.I18n.t("bluetooth.scanning")
-          color: Qt.darker(root.bar.foreground, 1.5)
+          color: Style.secondaryInk(root.bar.foreground)
           font.family: root.bar.fontFamily
           font.pixelSize: Style.font.bodySmall
+          font.letterSpacing: Style.tracking(Style.font.bodySmall)
           wrapMode: Text.WordWrap
           width: parent.width
         }
@@ -929,7 +942,7 @@ Panel {
     readonly property color statusColor: {
       if (isConnected) return root.bar.foreground
       if (action !== "" || devState === 3 || dev.pairing === true) return root.bar.foreground
-      return Qt.darker(root.bar.foreground, 1.5)
+      return Style.secondaryInk(root.bar.foreground)
     }
 
     implicitHeight: rowContent.implicitHeight + Style.spacing.rowPaddingX
@@ -983,6 +996,7 @@ Panel {
         color: row.statusColor
         font.family: root.bar.fontFamily
         font.pixelSize: Style.font.heading
+        font.letterSpacing: Style.tracking(Style.font.heading)
         anchors.left: parent.left
         anchors.verticalCenter: parent.verticalCenter
       }
@@ -1002,6 +1016,7 @@ Panel {
           color: root.bar.foreground
           font.family: root.bar.fontFamily
           font.pixelSize: Style.font.body
+          font.letterSpacing: Style.tracking(Style.font.body)
           elide: Text.ElideRight
           width: parent.width
         }
@@ -1012,6 +1027,7 @@ Panel {
           color: row.statusColor
           font.family: root.bar.fontFamily
           font.pixelSize: Style.font.caption
+          font.letterSpacing: Style.tracking(Style.font.caption)
           elide: Text.ElideRight
           width: parent.width
         }

@@ -1,0 +1,178 @@
+# Everest Summit: near-black glass chrome, hairline edges, glacier focus, alpenglow kept for brand moments.
+# Geometry stays fixed when font size changes; display scaling remains compositor-owned.
+[bar]
+# A clear bar lifts its text with a soft shadow and draws status as thin symbols.
+text-shadow-alpha = 0.55
+symbols = "thin"
+background = "#121316"
+background-alpha = 0.0
+text = "#ECEDEF"
+active = "#FF8F70"
+scale-with-font = false
+size-horizontal = 28
+size-vertical = 32
+
+[hyprland]
+active-border = "#FFFFFF"
+active-border-foreground = "#ECEDEF"
+
+[controls]
+normal-color = "#ECEDEF"
+normal-fill-alpha = 0.05
+normal-border = "#FFFFFF"
+normal-border-width = 0
+normal-border-alpha = 0.08
+hover-cursor-color = "#ECEDEF"
+hover-cursor-fill-alpha = 0.09
+hover-cursor-border = "#FFFFFF"
+hover-cursor-border-width = 0
+hover-cursor-border-alpha = 0.10
+focus-color = "#6CB6FF"
+focus-fill-alpha = 0.10
+focus-border = "#6CB6FF"
+focus-border-width = 2
+focus-border-alpha = 0.55
+selected-color = "#6CB6FF"
+selected-fill-alpha = 0.18
+selected-border = "#6CB6FF"
+selected-border-width = 0
+selected-border-alpha = 0.0
+pressed-fill-alpha = 0.14
+selection-fill-alpha = 0.24
+
+[spacing]
+scale = 1.0
+scale-with-font = false
+control-gap = 8
+control-padding-x = 12
+control-padding-y = 7
+input-padding-y = 8
+control-height = 32
+popup-row-height = 32
+row-gap = 8
+row-padding-x = 12
+label-gap = 4
+panel-gap = 12
+panel-padding = 16
+popup-padding = 12
+
+[font]
+base-size = 13
+# Apple's macOS scale: 26, 22, 17, 15, 13, 12, 11 and 10.
+large-title = 26
+title-1 = 22
+title-2 = 17
+title-3 = 15
+headline = 13
+callout = 12
+subheadline = 11
+footnote = 10
+caption = 11
+body-small = 12
+body = 13
+subtitle = 13
+title = 15
+heading = 17
+display = 22
+display-large = 26
+icon-small = 13
+icon = 16
+icon-large = 20
+
+[popups]
+background = "#0E0F13"
+background-alpha = 0.30
+text = "#ECEDEF"
+border = "#FFFFFF"
+border-alpha = 0.16
+border-width = 1
+
+[tooltip]
+background = "#121316"
+background-alpha = 0.62
+text = "#ECEDEF"
+border = "#FFFFFF"
+border-alpha = 0.10
+
+[notifications]
+background = "#0E0F13"
+background-alpha = 0.24
+text = "#ECEDEF"
+border = "#FFFFFF"
+border-alpha = 0.16
+border-width = 1
+countdown = "#6CB6FF"
+
+[launcher]
+background = "#0E0F13"
+background-alpha = 0.30
+text = "#ECEDEF"
+border = "#FFFFFF"
+border-alpha = 0.16
+scrim = "#000000"
+scrim-alpha = 0.16
+selected-background = "#FFFFFF"
+selected-background-alpha = 0.09
+selected-text = "#ECEDEF"
+selected-border = "#6CB6FF"
+selected-border-alpha = 0.0
+
+[menu]
+background = "#0E0F13"
+background-alpha = 0.30
+text = "#ECEDEF"
+border = "#FFFFFF"
+border-alpha = 0.16
+scrim = "#000000"
+scrim-alpha = 0.16
+selected-background = "#FFFFFF"
+selected-background-alpha = 0.09
+selected-text = "#ECEDEF"
+selected-border = "#6CB6FF"
+selected-border-alpha = 0.0
+
+[polkit]
+background = "#121316"
+background-alpha = 0.96
+text = "#ECEDEF"
+text-error = "#FF6B6B"
+border = "#FFFFFF"
+border-error = "#FF6B6B"
+border-alpha = 0.10
+scrim = "#000000"
+scrim-alpha = 0.40
+accent = "#6CB6FF"
+
+[lock]
+background = "#121316"
+background-alpha = 0.72
+text = "#ECEDEF"
+placeholder = "#8E9096"
+text-error = "#FF6B6B"
+border = "#FFFFFF"
+border-active = "#6CB6FF"
+border-error = "#FF6B6B"
+border-alpha = 0.14
+selection = "#6CB6FF"
+selection-alpha = 0.22
+
+[image-picker]
+text = "#ECEDEF"
+selected-border = "#6CB6FF"
+selected-border-alpha = 1.0
+unselected-border = "#ECEDEF"
+unselected-border-alpha = 0.20
+
+# Liquid glass: the compositor's acrylic is the glass; cards add almost no fill
+# of their own, and GlassRim only the light on their upper left edge.
+[glass]
+tint = "#0E0F13"
+highlight = "#FFFFFF"
+panel-alpha = 0.04
+# The Dock's frost: white over native glass.
+dock-top-alpha = 0.045
+dock-bottom-alpha = 0.025
+alpenglow = "#FF8F70"
+# Fill for controls that are on: deep enough for a white glyph.
+active = "#2F80ED"
+

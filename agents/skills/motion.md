@@ -15,15 +15,25 @@ Every animation needs a reason: it shows where something came from or went, it c
 
 - Every duration goes through `Style.duration(ms)`. It returns 0 when `omarchy toggle animations` has turned Hyprland's animations off, which is how the shell honours reduced motion. A bare `duration: 150` keeps animating after that, so don't write one; `test/shell.d/motion-test.sh` fails on it. A looping animation also needs `running: ... && !Style.reduceMotion`, or its zero-length steps spin the CPU.
 - Movement and entrances use `Style.easeOut`, a strong ease-out (`cubic-bezier(0.23, 1, 0.32, 1)`) passed as `easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut`. Plain fades may use `Easing.OutCubic`, and hover colour changes `Easing.InOutQuad`.
-- Never an ease-in curve on UI: it starts slowest at the moment the eye is on it. No overshoot or bounce.
+- Never an ease-in curve on UI: it starts slowest at the moment the eye is on it. No overshoot or bounce, except in the shape of liquid glass (below).
 - Never `Easing.Linear` except for constant motion such as a spinner.
 
 ## Durations
 
-- UI motion stays under 300ms. Entrances take 180–250ms.
+- UI motion stays under 300ms. Entrances take 180–250ms. The shape of liquid glass may settle for longer (below).
 - Whatever leaves goes faster than it came, about two thirds of the time: panels open in 180ms and close in 120ms, notifications arrive in 250ms and leave in 200ms.
 - Text fading out under something fading in takes half the time of the fade in, or the two texts show at once.
 - Press feedback is 160ms.
+
+## Liquid glass
+
+The shape of liquid glass is the one thing that breaks the two rules above, on purpose. Glass moves like a drop: it grows out of the thing it belongs to (a panel out of its bar icon, a menu out of the Dock), runs a little past its rest shape and settles in a wobble or two, which takes longer than 300ms.
+
+- Only the glass geometry the shell publishes does this: a shape's `grow` from its `originRect`, a group's `merge`. It rides `LiquidSpring` (`shell/Ui/LiquidSpring.qml`), whose defaults are the house wobble; override them per surface only where a surface needs it, and never write a spring by hand.
+- Everything on the glass keeps every other rule in this file. Text, icons, controls and rows do not overshoot, do not ride the wobble and are done in under 300ms. Nothing is readable outside its glass while the glass is still small.
+- The surface is usable at once: the glass is within a tenth of its rest shape in about 200ms and still in about half a second. The far edge runs past by a few percent of its travel, with one or two rebounds, each much smaller than the last.
+- The way out does not wobble. It is damped hard, fades as it goes and is gone in 250ms or less.
+- With animations off the shell publishes no glass geometry, so none of this runs.
 
 ## Patterns already in the shell
 

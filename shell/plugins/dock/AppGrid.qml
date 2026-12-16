@@ -1,5 +1,4 @@
 import QtQuick
-import Quickshell
 import Quickshell.Wayland
 import qs.Commons
 import qs.Commons as Commons
@@ -13,6 +12,18 @@ Item {
   property var dock: null
 
   property bool opened: false
+  // Over the profile's glass the grid is a card of it, like Spotlight: the
+  // compositor draws the glass, so there is no scrim, fill or outline. With
+  // blur off (Low Power Mode) there is no glass, and the grid is a solid card.
+  readonly property bool glass: {
+    var shell = dock ? dock.shell : null
+    return Style.glassDrawn && !!shell && !!shell.shellConfig && !!shell.shellConfig.materials
+      && shell.shellConfig.materials.layerGeometry === true
+  }
+  readonly property real cardRadius: glass ? Style.space(24) : Style.cornerRadius
+  // Secondary text stays readable where the glass sits over a bright window,
+  // and on the solid card (Style.secondaryOpacity).
+  readonly property real secondaryOpacity: Style.secondaryOpacity(glass, 0.58)
   // While an app is dragged out toward the dock, the grid steps aside so the
   // dock shows through, and the app's icon follows the pointer. The grid keeps
   // the pointer for as long as the button is held, and tells the dock where it
@@ -31,10 +42,11 @@ Item {
 
   readonly property int iconSize: Math.round(56 * Style.fontScale)
   readonly property int labelHeight: Math.ceil(labelMetrics.height) * 2
+  readonly property int versionHeight: Math.ceil(versionMetrics.height)
   readonly property int cellGutter: Style.spacing.sm
   readonly property int cellPadding: Style.spacing.lg
   readonly property int cellWidth: Math.round(iconSize * 2.2)
-  readonly property int cellHeight: cellPadding * 2 + iconSize + Style.spacing.md + labelHeight
+  readonly property int cellHeight: cellPadding * 2 + iconSize + Style.spacing.md + labelHeight + Style.spacing.xs + versionHeight
   readonly property int maxColumns: 7
   readonly property int visibleRows: 4
   readonly property int borderWidth: Math.max(1, Style.space(2))
@@ -53,7 +65,10 @@ Item {
 
   function open() {
     root.selectedIndex = 0
-    if (root.appLibrary) root.appLibrary.refreshIcons()
+    if (root.appLibrary) {
+      root.appLibrary.refreshIcons()
+      root.appLibrary.refreshVersions()
+    }
     // The cells from last time are reused when nothing changed, so the grid
     // opens with its icons already drawn.
     if (root.appsStale || root.filterText !== "" || root.apps.length === 0) {
@@ -106,7 +121,9 @@ Item {
   function confirmUninstall() {
     var entry = root.uninstallEntry
     root.uninstallEntry = null
-    root.close()
+    // The grid stays open: the app drops out of it once it is gone, and only
+    // an uninstall that needs a terminal closes it.
+    Qt.callLater(function() { keyCatcher.forceActiveFocus() })
     if (entry && root.appLibrary) root.appLibrary.remove(entry.id, root.appLibrary.entryName(entry))
   }
 
@@ -126,6 +143,14 @@ Item {
     root.apps = rows.map(function(row) { return row.entry })
     root.selectedIndex = Math.max(0, Math.min(root.selectedIndex, root.apps.length - 1))
     grid.positionViewAtBeginning()
+  }
+
+  // Apps came or went while the grid is open: keep the user where they were.
+  function refresh() {
+    var position = grid.contentY
+    root.rebuild()
+    grid.forceLayout()
+    grid.contentY = Math.max(0, Math.min(position, grid.contentHeight - grid.height))
   }
 
   function setFilter(text) {
@@ -152,6 +177,14 @@ Item {
     id: labelMetrics
     font.family: Style.font.menuFamily
     font.pixelSize: Style.font.body
+    font.letterSpacing: Style.tracking(Style.font.body)
+  }
+
+  FontMetrics {
+    id: versionMetrics
+    font.family: Style.font.menuFamily
+    font.pixelSize: Style.font.caption
+    font.letterSpacing: Style.tracking(Style.font.caption)
   }
 
   // Apps installed or removed while the grid is closed are picked up when it
@@ -161,8 +194,11 @@ Item {
   Connections {
     target: root.appLibrary
     function onAppsChanged() {
-      if (root.opened) root.rebuild()
+      if (root.opened) root.refresh()
       else root.appsStale = true
+    }
+    function onRemovalNeedsTerminal() {
+      if (root.opened) root.close()
     }
   }
 
@@ -172,7 +208,7 @@ Item {
     WlrLayershell.namespace: "omarchy-dock-apps"
     Rectangle {
       anchors.fill: parent
-      color: Commons.Color.menu.scrim
+      color: root.glass ? "transparent" : Commons.Color.menu.scrim
       opacity: root.dragging ? 0 : 1
 
       Behavior on opacity {
@@ -190,16 +226,48 @@ Item {
       }
     }
 
+    // The right-click menu paints into this layer outside the card, so blur is
+    // unrestricted while it is open. Liquid glass blurs nothing outside its
+    // shape, so there the clip always holds and the menu stands on a fill and
+    // an edge of its own. The glass leaves with the card when an app is
+    // dragged out toward the dock.
+    LayerMaterial {
+      id: cardMaterial
+      layerWindow: panel
+      regionItem: card
+      shell: root.dock ? root.dock.shell : null
+      radius: card.radius
+      clipToRegion: cardMaterial.liquidAvailable || !root.menuEntry
+      strength: card.opacity
+      active: root.opened
+    }
+
+    // Liquid glass brings its own rim, hairline and shadow from the compositor.
+    CardShadow {
+      anchors.fill: card
+      visible: root.glass && !cardMaterial.liquid
+      casts: false
+      radius: card.radius
+      opacity: card.opacity
+    }
+
     BorderSurface {
       id: card
       width: root.cardWidth
       height: root.cardHeight
       anchors.centerIn: parent
-      radius: Style.cornerRadius
-      color: Commons.Color.menu.background
-      borderSpec: Border.surfaceSpec("menu", "border", Commons.Color.menu.border, root.borderWidth)
+      radius: root.cardRadius
+      color: root.glass
+        ? Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), Commons.Color.pickAlpha("glass.panel-alpha", Commons.Color.menu.background.a))
+        : Style.surfaceFill(Commons.Color.menu.background, Style.glassDrawn)
+      borderSpec: root.glass ? Border.none() : Border.surfaceSpec("menu", "border", Commons.Color.menu.border, root.borderWidth)
       padding: root.contentMargin
       opacity: root.dragging ? 0 : 1
+
+      // On whether liquid glass is available rather than drawn right now: it
+      // is drawn whenever the grid is open, and the rim is not built and
+      // thrown away again on every open.
+      Loader { anchors.fill: parent; active: root.glass && !cardMaterial.liquidAvailable; sourceComponent: GlassRim { radius: card.radius } }
 
       Behavior on opacity {
         id: cardFade
@@ -282,8 +350,8 @@ Item {
           x: root.cellGutter
           width: parent.width - root.cellGutter * 2
           height: root.headerHeight
-          radius: Style.cornerRadius
-          color: Util.alpha(Commons.Color.menu.text, 0.06)
+          radius: root.glass ? height / 2 : Style.cornerRadius
+          color: Util.alpha(Commons.Color.menu.text, root.glass ? 0.09 : 0.06)
 
           Text {
             anchors.left: parent.left
@@ -294,9 +362,10 @@ Item {
             textFormat: Text.PlainText
             text: root.filterText || Commons.I18n.t("dock.searchApps")
             color: Commons.Color.menu.text
-            opacity: root.filterText ? 1 : 0.58
+            opacity: root.filterText ? 1 : root.secondaryOpacity
             font.family: Style.font.menuFamily
             font.pixelSize: Style.font.heading
+            font.letterSpacing: Style.tracking(Style.font.heading)
             elide: Text.ElideRight
           }
         }
@@ -307,12 +376,23 @@ Item {
 
           GridView {
             id: grid
+            objectName: "appGrid"
             anchors.fill: parent
             model: root.apps
             clip: true
             cellWidth: root.cellWidth
             cellHeight: root.cellHeight
             boundsBehavior: Flickable.StopAtBounds
+
+            // Mouse wheels keep the grid's own scrolling.
+            WheelHandler {
+              acceptedDevices: PointerDevice.TouchPad
+              target: null
+              onWheel: function(event) {
+                var bottom = grid.originY + Math.max(0, grid.contentHeight - grid.height)
+                grid.contentY = Math.max(grid.originY, Math.min(bottom, grid.contentY - event.pixelDelta.y * Style.touchpadScrollFactor))
+              }
+            }
 
             delegate: Item {
               id: cell
@@ -363,10 +443,31 @@ Item {
                 color: cell.selected ? Commons.Color.menu.selectedText : Commons.Color.menu.text
                 font.family: Style.font.menuFamily
                 font.pixelSize: Style.font.body
+                font.letterSpacing: Style.tracking(Style.font.body)
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignTop
                 wrapMode: Text.Wrap
                 maximumLineCount: 2
+                elide: Text.ElideRight
+              }
+
+              // The focused app reveals its version beneath its name.
+              Text {
+                anchors.top: label.bottom
+                anchors.topMargin: Style.spacing.xs * 2
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: label.width
+                visible: cell.selected
+                textFormat: Text.PlainText
+                text: root.appLibrary ? root.appLibrary.version(cell.modelData) : ""
+                color: Commons.Color.menu.text
+                // Shown on the selected cell only: on glass that fill lifts the
+                // glass behind it, and the version takes full ink.
+                opacity: root.glass ? 1 : root.secondaryOpacity
+                font.family: Style.font.menuFamily
+                font.pixelSize: Style.font.caption
+                font.letterSpacing: Style.tracking(Style.font.caption)
+                horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideRight
               }
 
@@ -377,7 +478,7 @@ Item {
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
                 // The grid would otherwise take a dragging press for a scroll.
                 preventStealing: true
-                onContainsMouseChanged: if (containsMouse && !root.dragging) root.selectedIndex = cell.index
+                onContainsMouseChanged: if (containsMouse && !root.dragging && !root.menuEntry) root.selectedIndex = cell.index
                 onPressed: function(event) {
                   cell.moved = false
                   cell.pressPoint = Qt.point(event.x, event.y)
@@ -393,11 +494,15 @@ Item {
                 onCanceled: if (root.dragging) root.close()
                 onClicked: function(event) {
                   if (cell.moved) return
+                  root.selectedIndex = cell.index
                   if (event.button === Qt.RightButton) {
                     root.openMenu(cell.modelData, cell.mapToItem(panel.contentItem, event.x, event.y))
                     return
                   }
-                  root.menuEntry = null
+                  if (root.menuEntry) {
+                    root.menuEntry = null
+                    return
+                  }
                   root.launch(cell.index)
                 }
               }
@@ -410,9 +515,10 @@ Item {
             textFormat: Text.PlainText
             text: Commons.I18n.t("dock.noAppsMatch").arg(root.filterText)
             color: Commons.Color.menu.text
-            opacity: 0.7
+            opacity: Style.secondaryOpacity(root.glass, 0.7)
             font.family: Style.font.menuFamily
             font.pixelSize: Style.font.title
+            font.letterSpacing: Style.tracking(Style.font.title)
           }
         }
       }
@@ -434,6 +540,7 @@ Item {
     // Right-click on an app: open it, or keep it in the dock or take it out.
     BorderSurface {
       id: menu
+      objectName: "appGridMenu"
 
       readonly property var entry: root.menuEntry
       readonly property bool pinned: !!entry && !!root.dock && root.dock.isPinned(String(entry.id || ""))
@@ -447,9 +554,25 @@ Item {
         : Math.min(root.menuPoint.x, panel.width - width - Style.gapsOut)
       y: Math.min(root.menuPoint.y, panel.height - height - Style.gapsOut)
       radius: Style.cornerRadius
-      color: Commons.Color.popups.background
-      borderSpec: Border.surfaceSpec("popups", "border", Commons.Color.popups.border, Style.normalBorderWidth)
+      // It is no shape of the card's liquid glass: past the card's edge
+      // nothing is blurred behind it, and over the card the grid shows
+      // through. Its rows need a fill at least this strong there, and it
+      // keeps its hairline and rim.
+      color: cardMaterial.liquid
+        ? Util.alpha(Commons.Color.popups.background, Math.max(Commons.Color.popups.background.a, 0.6))
+        : Style.surfaceFill(Commons.Color.popups.background, false)
+      borderSpec: root.glass ? Border.none()
+        : Border.surfaceSpec("popups", "border", Commons.Color.popups.border, Style.normalBorderWidth)
       padding: Style.spacing.sm
+
+      CardShadow { anchors.fill: parent; z: -1; visible: root.glass; casts: false; radius: parent.radius }
+      GlassRim { anchors.fill: parent; visible: root.glass; radius: parent.radius }
+
+      MouseArea {
+        anchors.fill: parent
+        hoverEnabled: true
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+      }
 
       Column {
         id: menuColumn
@@ -504,6 +627,7 @@ Item {
       color: Commons.Color.popups.text
       font.family: Style.font.family
       font.pixelSize: Style.font.body
+      font.letterSpacing: Style.tracking(Style.font.body)
     }
 
     MouseArea {

@@ -17,18 +17,51 @@ COLORS_FILE="$THEME_DIR/colors.toml"
 # legacy light.mode marker beside it, or background luminance for user themes.
 mode=$(omarchy-theme-color --file "$COLORS_FILE" mode)
 
+current_dconf=$(dconf dump /org/gnome/desktop/interface/ 2>/dev/null || true)
+set_if_changed() {
+  local key="$1" value="$2"
+
+  [[ $'\n'$current_dconf$'\n' == *$'\n'"$key='$value'"$'\n'* ]] && return 0
+  gsettings set org.gnome.desktop.interface "$key" "$value"
+}
+
 if [[ $mode == "light" ]]; then
-  gsettings set org.gnome.desktop.interface color-scheme "prefer-light"
-  gsettings set org.gnome.desktop.interface gtk-theme "Adwaita"
+  gtk_theme="Adwaita"
 else
-  gsettings set org.gnome.desktop.interface color-scheme "prefer-dark"
-  gsettings set org.gnome.desktop.interface gtk-theme "Adwaita-dark"
+  mode="dark"
+  gtk_theme="Adwaita-dark"
 fi
 
-# Change gnome icon theme color
-GNOME_ICONS_THEME=$HOME/.local/state/omarchy/current/theme/icons.theme
-if [[ -f $GNOME_ICONS_THEME ]]; then
-  gsettings set org.gnome.desktop.interface icon-theme "$(<$GNOME_ICONS_THEME)"
-else
-  gsettings set org.gnome.desktop.interface icon-theme "Yaru-blue"
+# Every theme uses the Adwaita icons, which GTK brings along. The Everest
+# profile below draws its own.
+icon_theme="Adwaita"
+
+# This data-only opt-in belongs to the separate experimental profile. Themes
+# cannot name executable hooks or arbitrary GTK imports through this policy.
+toolkit_profile="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/everest-toolkit"
+if [[ -f $toolkit_profile && $(<"$toolkit_profile") == "enabled" ]]; then
+  toolkit_mode="stock-$mode"
+  theme_name=$(cat "$HOME/.local/state/omarchy/current/theme.name" 2>/dev/null || true)
+  case "$theme_name" in
+    everest)
+      toolkit_mode="light"
+      mode="light"
+      gtk_theme="Everest-Light"
+      ;;
+    everest-dark)
+      toolkit_mode="dark"
+      mode="dark"
+      gtk_theme="Everest-Dark"
+      ;;
+  esac
+  python3 "$OMARCHY_PATH/default/gtk/everest-toolkit.py" "$toolkit_mode" || exit 1
+  set_if_changed font-name "Adwaita Sans 10"
+  gsettings set org.gnome.desktop.wm.preferences button-layout "close,minimize,maximize:"
+  if [[ -f $THEME_DIR/icons.theme ]]; then
+    icon_theme=$(<"$THEME_DIR/icons.theme")
+  fi
 fi
+
+set_if_changed color-scheme "prefer-$mode"
+set_if_changed gtk-theme "$gtk_theme"
+set_if_changed icon-theme "$icon_theme"

@@ -1,0 +1,211 @@
+diff --git i/hyprtester/plugin/src/main.cpp w/hyprtester/plugin/src/main.cpp
+index c130af9..3ac73a8 100644
+--- i/hyprtester/plugin/src/main.cpp
++++ w/hyprtester/plugin/src/main.cpp
+@@ -174,9 +174,10 @@ static SDispatchResult pressAlt(std::string in) {
+ }
+ 
+ static SDispatchResult simulateGesture(std::string in) {
+-    CVarList data(in);
++    CVarList   data(in);
++    const bool cancelled = data.size() > 2 && data[2] == "1";
+ 
+-    uint32_t fingers = 3;
++    uint32_t   fingers = 3;
+     try {
+         fingers = std::stoul(data[1]);
+     } catch (...) { return {.success = false}; }
+@@ -184,19 +185,19 @@ static SDispatchResult simulateGesture(std::string in) {
+     if (data[0] == "down") {
+         g_pTrackpadGestures->gestureBegin(IPointer::SSwipeBeginEvent{});
+         g_pTrackpadGestures->gestureUpdate(IPointer::SSwipeUpdateEvent{.fingers = fingers, .delta = {0, 300}});
+-        g_pTrackpadGestures->gestureEnd(IPointer::SSwipeEndEvent{});
++        g_pTrackpadGestures->gestureEnd(IPointer::SSwipeEndEvent{.cancelled = cancelled});
+     } else if (data[0] == "up") {
+         g_pTrackpadGestures->gestureBegin(IPointer::SSwipeBeginEvent{});
+         g_pTrackpadGestures->gestureUpdate(IPointer::SSwipeUpdateEvent{.fingers = fingers, .delta = {0, -300}});
+-        g_pTrackpadGestures->gestureEnd(IPointer::SSwipeEndEvent{});
++        g_pTrackpadGestures->gestureEnd(IPointer::SSwipeEndEvent{.cancelled = cancelled});
+     } else if (data[0] == "left") {
+         g_pTrackpadGestures->gestureBegin(IPointer::SSwipeBeginEvent{});
+         g_pTrackpadGestures->gestureUpdate(IPointer::SSwipeUpdateEvent{.fingers = fingers, .delta = {-300, 0}});
+-        g_pTrackpadGestures->gestureEnd(IPointer::SSwipeEndEvent{});
++        g_pTrackpadGestures->gestureEnd(IPointer::SSwipeEndEvent{.cancelled = cancelled});
+     } else {
+         g_pTrackpadGestures->gestureBegin(IPointer::SSwipeBeginEvent{});
+         g_pTrackpadGestures->gestureUpdate(IPointer::SSwipeUpdateEvent{.fingers = fingers, .delta = {300, 0}});
+-        g_pTrackpadGestures->gestureEnd(IPointer::SSwipeEndEvent{});
++        g_pTrackpadGestures->gestureEnd(IPointer::SSwipeEndEvent{.cancelled = cancelled});
+     }
+ 
+     return {.success = true};
+@@ -653,7 +654,8 @@ static int luaAlt(lua_State* L) {
+ static int luaGesture(lua_State* L) {
+     const auto direction = std::string{luaL_checkstring(L, 1)};
+     const auto fingers   = (int)luaL_optinteger(L, 2, 3);
+-    return luaResult(L, ::simulateGesture(std::format("{},{}", direction, fingers)));
++    const bool cancelled = lua_toboolean(L, 3);
++    return luaResult(L, ::simulateGesture(std::format("{},{},{}", direction, fingers, cancelled ? 1 : 0)));
+ }
+ 
+ static int luaPinchUpdate(lua_State* L) {
+diff --git i/hyprtester/src/tests/main/gestures.cpp w/hyprtester/src/tests/main/gestures.cpp
+index b0c095a..0516bd0 100644
+--- i/hyprtester/src/tests/main/gestures.cpp
++++ w/hyprtester/src/tests/main/gestures.cpp
+@@ -182,6 +182,56 @@ TEST_CASE(live_gesture_callbacks) {
+     EXPECT_CONTAINS(evalLua("hl.gesture({ fingers = 8, direction = 'up', action = {} })"), "must define at least one of start, update, end, or finish");
+ }
+ 
++TEST_CASE(cancelled_workspace_swipe) {
++    OK(evalLua(R"(
++        __cancelledWorkspaceSwipe = {
++            workspace = hl.get_active_workspace().id,
++            gestures = {
++                workspace_swipe_distance = hl.get_config('gestures.workspace_swipe_distance'),
++                workspace_swipe_invert = hl.get_config('gestures.workspace_swipe_invert'),
++                workspace_swipe_create_new = hl.get_config('gestures.workspace_swipe_create_new'),
++                workspace_swipe_forever = hl.get_config('gestures.workspace_swipe_forever'),
++                workspace_swipe_use_r = hl.get_config('gestures.workspace_swipe_use_r'),
++                workspace_swipe_min_speed_to_force = hl.get_config('gestures.workspace_swipe_min_speed_to_force'),
++            },
++        }
++        hl.config({ gestures = {
++            workspace_swipe_distance = 300,
++            workspace_swipe_invert = false,
++            workspace_swipe_create_new = false,
++            workspace_swipe_forever = false,
++            workspace_swipe_use_r = true,
++            workspace_swipe_min_speed_to_force = 1,
++        } })
++        local monitor = hl.get_active_monitor().name
++        __cancelledWorkspaceSwipe.first_rule = hl.workspace_rule({ workspace = '9001', monitor = monitor, persistent = true })
++        __cancelledWorkspaceSwipe.second_rule = hl.workspace_rule({ workspace = '9002', monitor = monitor, persistent = true })
++        hl.dispatch(hl.dsp.focus({ workspace = '9002' }))
++        hl.dispatch(hl.dsp.focus({ workspace = '9001' }))
++        hl.gesture({ fingers = 9, direction = 'horizontal', action = 'workspace' })
++    )"));
++
++    // A full-distance, fast swipe would otherwise commit. Backend cancellation
++    // must return to its origin in both directions, regardless of thresholds.
++    OK(evalLua("hl.plugin.test.gesture('right', 9, true)"));
++    EXPECT_CONTAINS(getFromSocket("/activeworkspace"), "ID 9001 (9001)");
++    OK(evalLua("hl.plugin.test.gesture('right', 9)"));
++    EXPECT_CONTAINS(getFromSocket("/activeworkspace"), "ID 9002 (9002)");
++    OK(evalLua("hl.plugin.test.gesture('left', 9, true)"));
++    EXPECT_CONTAINS(getFromSocket("/activeworkspace"), "ID 9002 (9002)");
++    OK(evalLua("hl.plugin.test.gesture('left', 9)"));
++    EXPECT_CONTAINS(getFromSocket("/activeworkspace"), "ID 9001 (9001)");
++
++    OK(evalLua(R"(
++        hl.gesture({ fingers = 9, direction = 'horizontal', action = 'unset' })
++        hl.config({ gestures = __cancelledWorkspaceSwipe.gestures })
++        hl.dispatch(hl.dsp.focus({ workspace = tostring(__cancelledWorkspaceSwipe.workspace) }))
++        __cancelledWorkspaceSwipe.first_rule:set_enabled(false)
++        __cancelledWorkspaceSwipe.second_rule:set_enabled(false)
++        __cancelledWorkspaceSwipe = nil
++    )"));
++}
++
+ // TODO: decompose this into multiple test cases
+ TEST_CASE(gestures) {
+     Tests::spawnKitty();
+diff --git i/src/managers/input/UnifiedWorkspaceSwipeGesture.cpp w/src/managers/input/UnifiedWorkspaceSwipeGesture.cpp
+index f58c186..4476132 100644
+--- i/src/managers/input/UnifiedWorkspaceSwipeGesture.cpp
++++ w/src/managers/input/UnifiedWorkspaceSwipeGesture.cpp
+@@ -298,12 +298,40 @@ void CUnifiedWorkspaceSwipeGesture::end() {
+         pSwitchedTo = PWORKSPACER;
+     }
+ 
++    finish(pSwitchedTo, PWORKSPACEL, PWORKSPACER);
++}
++
++void CUnifiedWorkspaceSwipeGesture::cancel() {
++    if (!isGestureInProgress())
++        return;
++
++    static auto PSWIPEUSER    = CConfigValue<Config::INTEGER>("gestures:workspace_swipe_use_r");
++    static auto PWORKSPACEGAP = CConfigValue<Config::INTEGER>("general:gaps_workspaces");
++
++    const auto  left     = State::workspaceState()->query().id(getWorkspaceIDNameFromString(*PSWIPEUSER ? "r-1" : "m-1").id).run();
++    const auto  right    = State::workspaceState()->query().id(getWorkspaceIDNameFromString(*PSWIPEUSER ? "r+1" : "m+1").id).run();
++    const auto  style    = m_workspaceBegin->m_renderOffset->getStyle();
++    const bool  vertical = style == "slidevert" || style.starts_with("slidefadevert");
++    const auto  distance = vertical ? Vector2D{0.0, m_monitor->m_size.y + *PWORKSPACEGAP} : Vector2D{m_monitor->m_size.x + *PWORKSPACEGAP, 0.0};
++
++    // Preserve current render offsets so cancellation settles smoothly back to
++    // the origin. Distance and velocity thresholds only apply to normal ends.
++    if (m_delta < 0 && left)
++        *left->m_renderOffset = -distance;
++    else if (m_delta >= 0 && right)
++        *right->m_renderOffset = distance;
++    *m_workspaceBegin->m_renderOffset = Vector2D{};
++
++    finish(m_workspaceBegin, left, right);
++}
++
++void CUnifiedWorkspaceSwipeGesture::finish(PHLWORKSPACE switchedTo, PHLWORKSPACE left, PHLWORKSPACE right) {
+     g_pHyprRenderer->damageMonitor(m_monitor.lock());
+ 
+-    if (PWORKSPACEL)
+-        PWORKSPACEL->m_forceRendering = false;
+-    if (PWORKSPACER)
+-        PWORKSPACER->m_forceRendering = false;
++    if (left)
++        left->m_forceRendering = false;
++    if (right)
++        right->m_forceRendering = false;
+     m_workspaceBegin->m_forceRendering = false;
+ 
+     m_workspaceBegin   = nullptr;
+@@ -312,12 +340,12 @@ void CUnifiedWorkspaceSwipeGesture::end() {
+     g_pInputManager->refocus();
+ 
+     // apply alpha
+-    if (pSwitchedTo) {
+-        const auto FSWINDOW         = Fullscreen::controller()->getFullscreenWindow(pSwitchedTo);
++    if (switchedTo) {
++        const auto FSWINDOW         = Fullscreen::controller()->getFullscreenWindow(switchedTo);
+         const auto FS_MODE_INTERNAL = FSWINDOW ? Fullscreen::controller()->getFullscreenModes(FSWINDOW).internal : Fullscreen::FSMODE_NONE;
+         const bool HIDE             = FS_MODE_INTERNAL == Fullscreen::FSMODE_FULLSCREEN &&
+             (!FSWINDOW || !Fullscreen::controller()->layoutManagedFS(FSWINDOW) ||
+-             (pSwitchedTo->m_space && pSwitchedTo->m_space->algorithm() && Fullscreen::controller()->hasFullscreen(pSwitchedTo, true)));
++             (switchedTo->m_space && switchedTo->m_space->algorithm() && Fullscreen::controller()->hasFullscreen(switchedTo, true)));
+ 
+         for (auto const& ls : Desktop::focusState()->monitor()->m_layerSurfaceLayers[2]) {
+             *ls->alpha()[Desktop::View::LS_ALPHA_FADE] = HIDE ? 0.F : 1.F;
+diff --git i/src/managers/input/UnifiedWorkspaceSwipeGesture.hpp w/src/managers/input/UnifiedWorkspaceSwipeGesture.hpp
+index 4dbb6c5..d39eb60 100644
+--- i/src/managers/input/UnifiedWorkspaceSwipeGesture.hpp
++++ w/src/managers/input/UnifiedWorkspaceSwipeGesture.hpp
+@@ -8,10 +8,13 @@ class CUnifiedWorkspaceSwipeGesture {
+     void begin();
+     void update(double delta);
+     void end();
++    void cancel();
+ 
+     bool isGestureInProgress();
+ 
+   private:
++    void          finish(PHLWORKSPACE switchedTo, PHLWORKSPACE left, PHLWORKSPACE right);
++
+     PHLWORKSPACE  m_workspaceBegin = nullptr;
+     PHLMONITORREF m_monitor;
+ 
+diff --git i/src/managers/input/trackpad/gestures/WorkspaceSwipeGesture.cpp w/src/managers/input/trackpad/gestures/WorkspaceSwipeGesture.cpp
+index f807e77..9c249b6 100644
+--- i/src/managers/input/trackpad/gestures/WorkspaceSwipeGesture.cpp
++++ w/src/managers/input/trackpad/gestures/WorkspaceSwipeGesture.cpp
+@@ -43,7 +43,10 @@ void CWorkspaceSwipeGesture::end(const ITrackpadGesture::STrackpadGestureEnd& e)
+     if (!g_pUnifiedWorkspaceSwipe->isGestureInProgress())
+         return;
+ 
+-    g_pUnifiedWorkspaceSwipe->end();
++    if ((e.swipe && e.swipe->cancelled) || (e.pinch && e.pinch->cancelled))
++        g_pUnifiedWorkspaceSwipe->cancel();
++    else
++        g_pUnifiedWorkspaceSwipe->end();
+ }
+ 
+ bool CWorkspaceSwipeGesture::isDirectionSensitive() {

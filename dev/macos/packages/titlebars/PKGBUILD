@@ -1,0 +1,46 @@
+# Reproducible fallback for the signed 0.2.2-2 package already in Omarchy stable.
+# Build in the development environment, against the exact guest baseline.
+pkgname=omarchy-hyprland-titlebars
+pkgver=0.2.2
+pkgrel=2
+pkgdesc="Titlebars for Omarchy's experimental floating desktop"
+arch=('x86_64' 'aarch64')
+url='https://github.com/omacom/omarchy-hyprland-titlebars'
+license=('BSD-3-Clause' 'MIT')
+_commit=379ff910fcce9f0cc9b41f9a87c527997076a417
+_hyprland_pkgver=${MACOS_HYPRLAND_PKGVER:-0.56.2-4}
+case $_hyprland_pkgver in
+  0.56.2-4) ;;
+  0.56.2-4.1) pkgrel=2.1 ;;
+  *)
+    printf 'Unsupported MACOS_HYPRLAND_PKGVER: %s\n' "$_hyprland_pkgver" >&2
+    return 1
+    ;;
+esac
+_hyprland_commit=efb50993780079460b0cbed1363e2166a2de1d9f
+depends=('glibc' 'libgcc' 'libstdc++' 'hyprlang' 'hyprutils' "hyprland=$_hyprland_pkgver")
+makedepends=('cmake' 'pkgconf')
+options=('!lto' '!debug')
+source=("$pkgname-$_commit.tar.gz::$url/archive/$_commit.tar.gz")
+sha256sums=('a453ae6b0a39f75e9a559a0258746e7df24a9432d5571ce505501cd0a333aa72')
+
+build() {
+  local installed headers_commit
+  installed=$(pacman -Q hyprland) || return 1
+  headers_commit=$(sed -n 's/^#define GIT_COMMIT_HASH *"\([^"]*\)".*/\1/p' /usr/include/hyprland/src/version.h)
+  if [[ $installed != "hyprland $_hyprland_pkgver" ]] || [[ $(pkg-config --modversion hyprland) != "0.56.2" ]] || [[ $headers_commit != "$_hyprland_commit" ]]; then
+    printf 'Build requires hyprland %s and its matching development headers.\n' "$_hyprland_pkgver" >&2
+    return 1
+  fi
+
+  cmake -S "$pkgname-$_commit" -B build \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX=/usr
+  cmake --build build --parallel 2
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install build
+  install -Dm644 "$pkgname-$_commit/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 "$pkgname-$_commit/LICENSE.MIT" "$pkgdir/usr/share/licenses/$pkgname/LICENSE.MIT"
+}

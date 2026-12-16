@@ -137,12 +137,11 @@ PanelWindow {
         Text {
           textFormat: Text.PlainText
           visible: root.title !== ""
-          text: root.title.toUpperCase()
+          text: root.title
           color: root.onScrimDim
           font.family: root.fontFamily
           font.pixelSize: Style.font.caption
-          font.bold: true
-          font.letterSpacing: 2
+          font.weight: Font.DemiBold
           Layout.fillWidth: true
           horizontalAlignment: Text.AlignHCenter
         }
@@ -382,7 +381,7 @@ PanelWindow {
         color: root.onScrim
         font.family: root.fontFamily
         font.pixelSize: Style.font.display
-        font.bold: true
+        font.weight: Font.DemiBold
       }
 
       Text {
@@ -405,8 +404,7 @@ PanelWindow {
       color: root.onScrimDim
       font.family: root.fontFamily
       font.pixelSize: Style.font.caption
-      font.bold: true
-      font.letterSpacing: 1.5
+      font.weight: Font.DemiBold
     }
   }
 }

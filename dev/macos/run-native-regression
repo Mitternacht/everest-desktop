@@ -1,0 +1,65 @@
+#!/bin/bash
+# Run the cancellation regression in a separate headless VM compositor.
+set -euo pipefail
+
+if [[ $(systemd-detect-virt) != "kvm" && $(systemd-detect-virt) != "qemu" ]]; then
+  echo "Native desktop regression runs only in the QEMU/KVM development guest." >&2
+  exit 1
+fi
+if (( EUID == 0 )); then
+  echo "Run the regression as the desktop user." >&2
+  exit 1
+fi
+
+profile=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+source_dir=$(realpath "${MACOS_HYPRLAND_SOURCE:-$profile/packages/hyprland/src/Hyprland-0.56.2}")
+binary=$(realpath "${1:-/usr/bin/Hyprland}")
+runner="$source_dir/build-regression/hyprtester/hyprtester"
+plugin="$source_dir/hyprtester/plugin/hyprtestplugin.so"
+
+for executable in "$binary" "$runner" "$plugin"; do
+  if [[ ! -x $executable ]]; then
+    printf 'Missing regression binary: %s\n' "$executable" >&2
+    exit 1
+  fi
+done
+
+# Keep below the UNIX socket path limit once Hyprland adds its long instance id.
+runtime=$(mktemp -d /tmp/hy.XXXXXX)
+chmod 700 "$runtime"
+allocator_display=${MACOS_ALLOCATOR_DISPLAY:-}
+if [[ -z $allocator_display || $allocator_display != /* || ! -S $allocator_display ]]; then
+  echo "Set MACOS_ALLOCATOR_DISPLAY to the absolute VM Wayland socket used only for allocator discovery." >&2
+  exit 1
+fi
+cleanup() {
+  # The upstream runner handles ordinary cleanup. Also reap its own compositor
+  # if startup or the timeout ends before it reaches that path. A fresh runtime
+  # directory and matching process environment exclude the active desktop.
+  python3 - "$runtime" <<'PY'
+import os
+from pathlib import Path
+import signal
+import sys
+
+runtime = Path(sys.argv[1])
+for lock in runtime.glob('hypr/*/hyprland.lock'):
+    try:
+        pid = int(lock.read_text().splitlines()[0])
+        environment = Path(f'/proc/{pid}/environ').read_bytes().split(b'\0')
+        if b'XDG_RUNTIME_DIR=' + os.fsencode(runtime) in environment:
+            os.kill(pid, signal.SIGTERM)
+    except (OSError, ValueError, IndexError):
+        pass
+PY
+}
+trap cleanup EXIT
+
+printf 'Compositor under test: %s\nRuntime artifacts: %s\n' "$binary" "$runtime"
+"$binary" --version
+cd "$source_dir/hyprtester"
+timeout --kill-after=5s 90s env -u HYPRLAND_INSTANCE_SIGNATURE \
+  XDG_RUNTIME_DIR="$runtime" HYPRLAND_NO_SD_VARS=1 HYPRLAND_NO_SD_NOTIFY=1 \
+  WAYLAND_DISPLAY="$allocator_display" \
+  "$runner" --binary "$binary" --config "$source_dir/hyprtester/test.lua" \
+  --plugin "$plugin" cancelled_workspace_swipe

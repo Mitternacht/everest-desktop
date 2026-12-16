@@ -11,14 +11,13 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 import Quickshell.Services.Notifications
 import qs.Commons
-import qs.Commons as Commons
+import qs.Ui
 
 import "Store.js" as Store
 import "Security.js" as Security
 import "Layout.js" as Layout
 import "Markup.js" as Markup
 import "Delivery.js" as Delivery
-import "Icons.js" as Icons
 
 Item {
   id: service
@@ -61,6 +60,80 @@ Item {
   // Persisted: nothing on screen says the desktop is quiet, so a reload must not lift it.
   function saveQuiet() { saveSoon("quiet") }
 
+  // ------------------------------------------------- notification center
+  //
+  // The Notification Center (shell/plugins/panels/notification-center) reads
+  // the cards on screen and the history; it owns no store of its own. While it
+  // is open the deck steps aside and its cards stop counting down, so what the
+  // center lists is still live (with the sender's buttons) when it closes.
+  readonly property ListModel cards: toasts
+  property var centerHolders: []
+  readonly property bool centerOpen: centerHolders.length > 0
+
+  function setCenterOpen(holder, open) {
+    var rest = centerHolders.filter(function(item) { return item !== holder })
+    if (open) rest.push(holder)
+    if (rest.length !== centerHolders.length || open !== (centerHolders.indexOf(holder) >= 0))
+      centerHolders = rest
+  }
+
+  // Cleared from the center: a card on screen closes at its sender, and a
+  // stored one leaves history. Neither comes back through the history replay.
+  function clearFromCenter(keys) {
+    var wanted = (keys || []).map(String)
+    var live = wanted.filter(function(key) { return !!service.liveKeys[key] })
+    if (live.length) closeToasts(live, "cleared", true)
+    forgetHistory(wanted)
+    return wanted.length
+  }
+
+  function forgetHistory(keys) {
+    var drop = Object.create(null)
+    for (var i = 0; i < (keys || []).length; i++) drop[String(keys[i])] = true
+    var kept = historyEntries.filter(function(entry) { return !drop[entry.key] })
+    if (kept.length === historyEntries.length) return
+    historyEntries = kept
+    saveSoon("history")
+  }
+
+  function storedEntry(key) {
+    for (var i = 0; i < historyEntries.length; i++)
+      if (historyEntries[i].key === key) return historyEntries[i]
+    return null
+  }
+
+  // A stored entry's click, as activate() would have run it on the card: the
+  // Omarchy --exec command, else the sender's window, site or app. The
+  // sender's own buttons went with its card. Done, it leaves the center.
+  function activateStored(key) {
+    var entry = storedEntry(String(key || ""))
+    if (!entry) return false
+    var row = Store.restored(entry)
+    var argv = Security.parseExecArgv(row.execArgv)
+    if (argv) {
+      Util.execArgv(argv)
+    } else {
+      var win = windowForPid(row.senderPid) || windowForSource(row.source)
+      if (win) focusWindow(win)
+      else if (Markup.hostname(row.source))
+        Security.openExternalUrl("https://" + Markup.hostname(row.source) + "/")
+      else if (String(row.link || "")) Security.openExternalUrl(String(row.link))
+      else if (String(row.app || "")) Util.execArgv(["omarchy-hyprland-focus-app", String(row.app)])
+    }
+    forgetHistory([entry.key])
+    return true
+  }
+
+  // An --action button on a stored entry runs like it would have on the card.
+  function runStoredAction(key, index) {
+    var entry = storedEntry(String(key || ""))
+    var actions = Security.parseExecActions(entry ? entry.execActions : "")
+    if (!actions || index < 0 || index >= actions.length) return false
+    Util.execArgv(actions[index].argv)
+    forgetHistory([entry.key])
+    return true
+  }
+
   readonly property int gap: Style.space(6)
 
   // ------------------------------------------------------------- the bar
@@ -75,12 +148,15 @@ Item {
     return Delivery.deckMargins(barPosition, Delivery.barThickness(barRef, screenName, defaultBarSize), Style.gapsOut)
   }
   readonly property int notificationWidth: Style.space(380)
+  readonly property int maxNotificationWidth: Style.space(560)
 
   // ---------------------------------------------------- fullscreen windows
   //
   // Hyprland refuses direct scanout while any overlay-layer surface exists on
   // a monitor, so an idle canvas makes fullscreen games composite each frame.
-  // It steps aside under a fullscreen window until a card arrives.
+  // It steps aside under a fullscreen window. Ordinary notifications are
+  // silenced there (`quietReason`), so it maps only for cards that get
+  // through quiet.
   // Bumped after Hyprland's window snapshot refreshes, so fullscreenOn() re-evaluates.
   property int hyprRevision: 0
 
@@ -103,7 +179,22 @@ Item {
     for (var s = 0; s < Quickshell.screens.length; s++)
       if (String(Quickshell.screens[s].name) === name) screen = Quickshell.screens[s]
     var monitor = screen ? Hyprland.monitorFor(screen) : null
-    var workspace = monitor ? monitor.activeWorkspace : null
+    if (!monitor) return false
+    // A special workspace covers the active workspace beneath it, so check
+    // only the visible workspace's windows (mirroring BarModel.fullscreenOn).
+    var special = monitor.lastIpcObject ? monitor.lastIpcObject.specialWorkspace : null
+    var specialName = special && special.name ? String(special.name) : ""
+    if (specialName) {
+      var all = Hyprland.toplevels ? Hyprland.toplevels.values : []
+      for (var t = 0; t < all.length; t++) {
+        var toplevel = all[t]
+        if (!toplevel || !toplevel.workspace || toplevel.workspace.name !== specialName) continue
+        var topIpc = toplevel.lastIpcObject || {}
+        if ((Number(topIpc.fullscreen) & 2) !== 0) return true
+      }
+      return false
+    }
+    var workspace = monitor.activeWorkspace
     if (!workspace || !workspace.hasFullscreen) return false
     var windows = workspace.toplevels ? workspace.toplevels.values : []
     for (var i = 0; i < windows.length; i++) {
@@ -119,8 +210,12 @@ Item {
     target: Hyprland
     function onRawEvent(event) {
       switch (event.name) {
+      case "urgent":
+        service.raiseUrgent(String(event.data || ""))
+        break
       case "fullscreen": case "openwindow": case "closewindow": case "movewindowv2":
       case "activewindowv2": case "workspacev2": case "focusedmonv2": case "changefloatingmode":
+      case "activespecial": case "activespecialv2":
         hyprRefresh.restart()
       }
     }
@@ -129,7 +224,7 @@ Item {
   Timer {
     id: hyprRefresh
     interval: 100
-    onTriggered: { Hyprland.refreshToplevels(); hyprSettle.restart() }
+    onTriggered: { Hyprland.refreshMonitors(); Hyprland.refreshWorkspaces(); Hyprland.refreshToplevels(); hyprSettle.restart() }
   }
   Timer {
     id: hyprSettle
@@ -212,6 +307,7 @@ Item {
   property real hoverY: -1
 
   property var heights: ({})       // key -> measured card height
+  property var widths: ({})        // key -> measured card width
   property int layoutRevision: 0
   // Cards that arrived since the deck last opened or closed. Once still, they
   // settle into their measured height at once (a late icon, a re-wrap) instead
@@ -414,21 +510,28 @@ Item {
     return true
   }
 
-  // Fed target heights, never mid-animation ones, so layout moves on events.
-  function noteHeight(key, h) {
-    if (Math.abs((heights[key] || 0) - h) < 0.5) return
+  // Fed target sizes, never mid-animation ones, so layout moves on events.
+  function noteSize(key, w, h) {
+    var dw = Math.abs((widths[key] || 0) - w) >= 0.5
+    var dh = Math.abs((heights[key] || 0) - h) >= 0.5
+    if (!dw && !dh) return
     // Measured while it is being inserted: the arrival's own move follows.
     if (key === arriving) {
-      heights[key] = h
+      if (dw) widths[key] = w
+      if (dh) heights[key] = h
       return
     }
     if (fresh[key] && !expanded && !sceneRun.running) {
-      heights[key] = h
+      if (dw) widths[key] = w
+      if (dh) heights[key] = h
       land()
     } else {
-      commit(function() { service.heights[key] = h })
+      commit(function() {
+        if (dw) service.widths[key] = w
+        if (dh) service.heights[key] = h
+      })
     }
-    if (key === keyboardKey) keepSelectionInReach()
+    if (dh && key === keyboardKey) keepSelectionInReach()
   }
 
   // ------------------------------------------------------- the scene clock
@@ -482,7 +585,8 @@ Item {
     var snap = {}
     for (var key in placements)
       snap[key] = { y: at(key, "y"), scale: at(key, "scale"),
-                    opacity: at(key, "opacity"), height: at(key, "height") }
+                    opacity: at(key, "opacity"), height: at(key, "height"),
+                    width: at(key, "width") }
     return snap
   }
 
@@ -518,7 +622,7 @@ Item {
   // A move started after the jump settles on its own finish instead.
   function landed() { if (t >= 1) settled() }
 
-  readonly property var layout: { layoutRevision; return layoutWith(expanded, openDeck) }
+  readonly property var layout: { const _ = layoutRevision; return layoutWith(expanded, openDeck) }
 
   // The deck as it would stand with this deck open; the keyboard asks before
   // it moves.
@@ -533,7 +637,8 @@ Item {
       openDeck: deckKey,
       gap: gap,
       deckGap: Style.space(11),
-      heightOf: function(key) { return service.heights[key] || Style.space(58) }
+      heightOf: function(key) { return service.heights[key] || Style.space(58) },
+      widthOf: function(key) { return (service.widths && service.widths[key]) || service.notificationWidth }
     })
   }
 
@@ -548,6 +653,18 @@ Item {
     for (var k in base) out[k] = base[k]
     for (var key in leaving) if (departures[key]) out[key] = departures[key]
     return out
+  }
+
+  // ------------------------------------------------------------ liquid glass
+  //
+  // Where the compositor draws liquid glass, every card on show is one shape
+  // of its output's group (`toastGlass` on the surface). The compositor takes
+  // only so many shapes a layer: a card ranked past them is no shape, and
+  // keeps the fill, rim and shadow it has without liquid glass.
+  readonly property var glassRanks: Layout.glassRanks(placements)
+  function glassRank(key) {
+    var rank = glassRanks[key]
+    return rank === undefined ? Layout.GLASS_SHAPES : rank
   }
 
   // Our own identity: the sender's id is reused by replaces_id.
@@ -574,10 +691,33 @@ Item {
     return ""
   }
 
+  // The card a new notification repeats word for word (Store.isDuplicate),
+  // shown or still waiting to be, offering the same buttons: Reply and Join
+  // under the same words are two cards. One on its way out is left to go.
+  function keyForDuplicate(row, notification) {
+    var buttons = JSON.stringify(senderActions(notification))
+    for (var key in liveKeys) {
+      if (leaving[key]) continue
+      var at = rowIndexFor(key)
+      var shown = liveKeys[key].row || (at >= 0 ? toasts.get(at) : null)
+      if (Store.isDuplicate(row, shown) && JSON.stringify(actionsOf(key)) === buttons) return key
+    }
+    return ""
+  }
+
   // ------------------------------------------------------------- arrival
   function handleNotification(notification) {
     // Replacements reuse the same slot, including before its first insertion.
-    var key = keyForOriginal(notification.id) || nextKey()
+    var known = keyForOriginal(notification.id)
+    var row = Store.snapshot(notification, known, NotificationUrgency)
+    // So does an identical copy under a new id: it takes over the card it
+    // repeats, and the copy it supersedes is closed at its sender.
+    var key = known || keyForDuplicate(row, notification) || nextKey()
+    row.key = key
+    // New words on a card have not been read, whatever came before them.
+    forgetSeen(key)
+    // An unnamed sender's toast is grouped by its own key, known only now.
+    row.groupKey = Markup.regroup(row)
 
     if (!reserveLive(key)) {
       notification.tracked = false
@@ -587,8 +727,7 @@ Item {
     // Otherwise the object is destroyed when this handler returns.
     notification.tracked = true
 
-    var row = Store.snapshot(notification, key, NotificationUrgency)
-    row.duration = durationFor(notification.urgency, row.expireTimeout)
+    row.duration = row.sticky ? 0 : durationFor(notification.urgency, row.expireTimeout)
 
     var previous = refs[key]
     refs[key] = notification
@@ -598,10 +737,16 @@ Item {
       try { previous.tracked = false } catch (e) {}
     }
 
-    // Quiet still records it (unless ephemeral), straight to history.
-    var muted = Delivery.quietReason(row, doNotDisturb)
+    // Quiet (manual Do Not Disturb or a fullscreen window on the target display)
+    // still records it (unless ephemeral), straight to history.
+    var muted = Delivery.quietReason(row, doNotDisturb, fullscreenOn(targetDisplayName))
     if (muted) {
-      if (!Delivery.isEphemeral(row)) storeRecord(row, muted)
+      if (!Delivery.isEphemeral(row)) {
+        storeRecord(row, muted)
+        // Drop any earlier live snapshot so closing a superseded visible card
+        // cannot overwrite this newer update in history.
+        storeDrop(key)
+      }
       release(key)
       // A replacement for a card already on screen leaves that card as it was;
       // one still waiting to be shown is gone, and so is its saved row.
@@ -708,7 +853,8 @@ Item {
         var landing = service.layout.placements[key]
         snap[key] = { y: (landing ? landing.y : 0) - service.travel,
                       scale: landing ? landing.scale : 1, opacity: 0,
-                      height: landing ? landing.height : 0 }
+                      height: landing ? landing.height : 0,
+                      width: landing ? landing.width : service.notificationWidth }
         service.retarget(snap, deckNow, service.arriveDuration)
       }
     })
@@ -774,7 +920,8 @@ Item {
       // Under the cards closing in, so the one taking its place covers it on
       // the way up. Its text goes first, or it would read through them; the
       // last card keeps its words, with nothing to cover it.
-      gone[keys[j]] = { y: from.y - travel, scale: from.scale, opacity: 0, height: from.height,
+      gone[keys[j]] = { y: from.y - travel, scale: from.scale, opacity: 0,
+                        height: from.height, width: from.width,
                         z: 0, front: staying === 0, hidden: place ? place.hidden === true : true,
                         leaving: true, until: Date.now() + Style.duration(leaveDuration) }
     }
@@ -823,6 +970,7 @@ Item {
     release(key, reason)
     if (at >= 0) toasts.remove(at)
     delete heights[key]
+    delete widths[key]
     delete fresh[key]
     // A placeholder (the empty-history notice) was never recorded.
     if (key.indexOf("placeholder") !== 0) storeClose(key, reason)
@@ -885,9 +1033,10 @@ Item {
 
   // What the sender said can be done with this notification. A restored row
   // has no live sender, so it has none of these.
-  function actionsOf(key, revision) {
+  function actionsOf(key, revision) { return senderActions(refs[key]) }
+
+  function senderActions(ref) {
     var out = []
-    var ref = refs[key]
     if (!ref || !ref.actions) return out
     for (var i = 0; i < Math.min(ref.actions.length, Security.MAX_ACTIONS); i++) {
       var a = ref.actions[i]
@@ -916,6 +1065,7 @@ Item {
     var at = rowIndexFor(key)
     var actions = Security.parseExecActions(at >= 0 ? toasts.get(at).execActions : "")
     if (!actions || index < 0 || index >= actions.length) return
+    raiseUntil = 0
     Util.execArgv(actions[index].argv)
     closeToast(key, "activated")
   }
@@ -925,10 +1075,38 @@ Item {
     if (!ref || !ref.actions) return false
     for (var i = 0; i < Math.min(ref.actions.length, Security.MAX_ACTIONS); i++) {
       if (String(ref.actions[i].identifier) === identifier) {
-        try { ref.actions[i].invoke(); return true } catch (e) { return false }
+        try { ref.actions[i].invoke() } catch (e) { return false }
+        // Copied: the row goes with its card, before the sender answers.
+        var at = rowIndexFor(key)
+        var row = at >= 0 ? toasts.get(at) : {}
+        raiseFor = { pid: Number(row.senderPid || 0), source: String(row.source || ""), app: String(row.app || "") }
+        raiseUntil = Date.now() + 3000
+        return true
       }
     }
     return false
+  }
+
+  // The sender answers an action by raising its window, which Hyprland only
+  // marks urgent: the click that asked for it landed here, so the sender has
+  // no input of its own to show. That click is the consent, so a window of
+  // the sender's going urgent right after an action is focused. Anyone else's
+  // is left alone, and leaves the sender's still to come.
+  property double raiseUntil: 0
+  property var raiseFor: null
+
+  function raiseUrgent(address) {
+    if (Date.now() > raiseUntil || !raiseFor) return
+    var want = "0x" + address
+    var pid = raiseFor.pid
+    var own = windowsForSource(raiseFor.source).concat(windowsForSource(raiseFor.app))
+    if (pid) own = own.concat(openWindows().filter(function(w) { return w.pid === pid }))
+    for (var i = 0; i < own.length; i++) {
+      if (own[i].address !== want) continue
+      raiseUntil = 0
+      focusWindow(own[i])
+      return
+    }
   }
 
   // ------------------------------------------------------- source routing
@@ -1011,9 +1189,12 @@ Item {
     return best
   }
 
-  function windowForSource(source) {
+  function windowForSource(source) { return mostRecent(windowsForSource(source)) }
+
+  // Every window showing the source, by the most telling match there is.
+  function windowsForSource(source) {
     var name = String(source || "").toLowerCase()
-    if (!name) return null
+    if (!name) return []
     var windows = openWindows()
     var i
 
@@ -1021,7 +1202,7 @@ Item {
     if (name.indexOf(".") > 0) {
       for (i = 0; i < windows.length; i++)
         if (windows[i].wmClass.toLowerCase().indexOf(name) >= 0) found.push(windows[i])
-      if (found.length) return mostRecent(found)
+      if (found.length) return found
 
       // A browser tab, then. Browsers only: "slack" in an editor's title is a filename.
       var brands = brandsOf(name)
@@ -1032,15 +1213,15 @@ Item {
           var title = windows[i].title.toLowerCase().replace(browserSuffix, "")
           if (wordIn(title, brands[b])) found.push(windows[i])
         }
-        if (found.length) return mostRecent(found)
+        if (found.length) return found
       }
-      return null
+      return []
     }
 
     // Not a host (an app name, say "Signal"): match whole web-app host
     // labels and native classes, never shorter than four characters.
     var slug = name.replace(/[^a-z0-9]+/g, "")
-    if (slug.length < 4) return null
+    if (slug.length < 4) return []
     // Several words also match a class ending in them: "Telegram Desktop" is
     // org.telegram.desktop, "Brave Browser" brave-browser.
     var words = name.split(/[^a-z0-9]+/).filter(function(w) { return w })
@@ -1056,7 +1237,7 @@ Item {
       for (var l = 0; l < labels.length; l++)
         if (labels[l] === slug) { found.push(windows[i]); break }
     }
-    return mostRecent(found)
+    return found
   }
 
   // By address, because a class is not an identity.
@@ -1069,6 +1250,8 @@ Item {
   // A click: Omarchy's own --exec command first, then the sender's default
   // action, then its window, then its site.
   function activate(key, instant) {
+    // A newer choice outranks the answer still owed to an older one.
+    raiseUntil = 0
     var at = rowIndexFor(key)
     var row = at >= 0 ? toasts.get(at) : null
     var argv = Security.parseExecArgv(row ? row.execArgv : "")
@@ -1174,7 +1357,36 @@ Item {
   // Persisted rows: on screen oldest first, history newest first.
   property var liveEntries: []
   property var historyEntries: []
+  // Keys of cards on screen whose app the user has been to since.
+  property var seenLive: ({})
+  // What waits to be read, for the Dock's badges.
+  readonly property var unread: Store.unread(liveEntries, historyEntries, seenLive)
+
+  function markSeen(keys) {
+    var wanted = Object.create(null)
+    var live = Object.assign({}, seenLive), marked = false
+    for (var i = 0; i < (keys || []).length; i++) {
+      var key = String(keys[i])
+      wanted[key] = true
+      if (!live[key] && Store.liveEntry(liveEntries, key)) {
+        live[key] = true
+        marked = true
+      }
+    }
+    if (marked) seenLive = live
+    var history = Store.markSeen(historyEntries, wanted)
+    if (history === historyEntries) return
+    historyEntries = history
+    saveSoon("history")
+  }
   property var unsaved: ({})
+
+  function forgetSeen(key) {
+    if (!seenLive[key]) return
+    var rest = Object.assign({}, seenLive)
+    delete rest[key]
+    seenLive = rest
+  }
 
   function storePut(row) {
     // The transient hint asks to by-pass persistence: such a card is not
@@ -1189,15 +1401,18 @@ Item {
     saveSoon("live")
   }
 
-  // A row that closes moves from live to history.
+  // A row that closes moves from live to history, unless it was cleared from
+  // the Notification Center, which means gone.
   function storeClose(key, reason) {
     var entry = Store.liveEntry(liveEntries, key)
     if (!entry) return
+    // Recorded first: dropping the row also forgets whether it was seen.
+    if (reason !== "cleared") storeRecord(entry, reason)
     storeDrop(key)
-    storeRecord(entry, reason)
   }
 
   function storeDrop(key) {
+    forgetSeen(key)
     if (!Store.liveEntry(liveEntries, key)) return
     liveEntries = Store.dropLive(liveEntries, key)
     saveSoon("live")
@@ -1206,7 +1421,11 @@ Item {
   // Straight to history: a row that closed, or one quiet kept off the screen.
   function storeRecord(row, reason) {
     var now = Date.now() / 1000
-    historyEntries = Store.addHistory(historyEntries, Store.closedEntry(row, reason, now), now)
+    var closed = Store.closedEntry(row, reason, now)
+    // A card whose app was visited while it was up has been seen.
+    if (seenLive[closed.key]) closed.closed_reason = "seen"
+    forgetSeen(closed.key)
+    historyEntries = Store.addHistory(historyEntries, closed, now)
     saveSoon("history")
   }
 
@@ -1433,8 +1652,9 @@ Item {
 
     // Press button n (from 1) on the newest card.
     function invokeAction(n: int): string {
-      if (toasts.count === 0) return "none"
-      return service.runDeed(String(toasts.get(0).key), n - 1) ? "ok" : "none"
+      var key = service.newestLive()
+      if (!key) return "none"
+      return service.runDeed(key, n - 1) ? "ok" : "none"
     }
 
     // Hand the keyboard to the notifications until Escape or a choice.
@@ -1505,15 +1725,19 @@ Item {
       id: surface
       required property var modelData
       screen: modelData
-      readonly property bool showingNotifications: service.showsOn(String(modelData.name))
+      readonly property bool showingNotifications: service.showsOn(String(modelData.name)) && !service.centerOpen
       readonly property var margins: service.marginsFor(String(modelData.name))
+      readonly property int maxCardWidth: Math.min(service.maxNotificationWidth,
+          Math.max(service.notificationWidth, Math.round(screen.width * 0.6)))
       readonly property bool stepAside: service.fullscreenOn(String(modelData.name))
       readonly property bool hasSomethingToShow: showingNotifications && toasts.count > 0
       visible: !stepAside || hasSomethingToShow
       color: "transparent"
 
       WlrLayershell.namespace: "omarchy-notifications"
-      WlrLayershell.layer: WlrLayer.Overlay
+      // Below the boot cover, which is also an overlay, until it has gone.
+      WlrLayershell.layer: service.shell && service.shell.bootIntro && service.shell.bootIntro.startupPending
+        ? WlrLayer.Top : WlrLayer.Overlay
       readonly property bool takesKeyboard: service.keyboardMode && service.targetDisplayName === String(modelData.name)
       WlrLayershell.keyboardFocus: takesKeyboard ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
       exclusionMode: ExclusionMode.Ignore
@@ -1523,6 +1747,31 @@ Item {
       implicitWidth: clipper.width + Style.space(10)
 
       mask: Region { item: surface.showingNotifications ? deck : null }
+
+      // Liquid glass for this output's cards, drawn by the compositor as one
+      // piece: the cards of a shut deck flow into each other by as much as
+      // they peek out, and those of an open deck stand apart. It stays
+      // registered with no card to show, here and on the outputs the deck is
+      // not on, so the layer rule's blur never comes back between two cards.
+      // Below liquid glass it publishes nothing and the cards are as before.
+      LayerMaterialGroup {
+        id: toastGlass
+        layerWindow: surface
+        shell: service.shell
+        keepRegistered: true
+        merge: Layout.PEEK * Math.max(0, fuse.value)
+      }
+
+      // How much of that flowing together there is: all of it shut, none open.
+      // The cards move on the scene clock; the glass between them lets go and
+      // takes hold again on a spring of its own, so it thins out as a deck
+      // opens instead of parting in one frame, and closes over the cards with
+      // the house wobble as they come back together.
+      LiquidSpring {
+        id: fuse
+        target: service.expanded ? 0 : 1
+        enabled: toastGlass.liquid
+      }
 
       Item {
         focus: surface.takesKeyboard
@@ -1539,14 +1788,18 @@ Item {
         anchors.topMargin: surface.margins.top
         // Room for the arrival's scale animation, and the gap from the edge.
         readonly property int motionInset: Style.spacing.sm
-        width: service.notificationWidth + motionInset + surface.margins.right
-        height: deck.y + deck.height + motionInset
+        // Room under and beside the cards for their shadows, the compositor's
+        // under liquid glass included; input stays with the deck.
+        readonly property int shadowRoom: Math.max(Style.space(56), toastGlass.shadowReach)
+        width: surface.maxCardWidth + motionInset + surface.margins.right + shadowRoom
+        height: deck.y + deck.height + shadowRoom
         clip: true
 
         Item {
           id: deck
-          x: clipper.motionInset
-          width: service.notificationWidth
+          anchors.right: parent.right
+          anchors.rightMargin: surface.margins.right
+          width: service.layout.width
           height: service.deckHeight
 
           // One hover region over the whole deck, so crossing between cards does
@@ -1559,6 +1812,7 @@ Item {
             hoverEnabled: true
             acceptedButtons: Qt.NoButton
             propagateComposedEvents: true
+            cursorShape: containsMouse && !service.keyboardMode && service.hoverKey !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor
 
             // The cards cannot see hover under this region, so they are told.
             function hoverAt(x, y) {
@@ -1570,7 +1824,9 @@ Item {
                 var pl = places[key]
                 if (pl.hidden || pl.leaving) continue
                 var h = pl.height || Style.space(58)
-                if (y >= pl.y && y <= pl.y + h) { found = key; break }
+                var w = pl.width || service.notificationWidth
+                var left = deck.width - w
+                if (x >= left && x <= deck.width && y >= pl.y && y <= pl.y + h) { found = key; break }
               }
               service.hoverKey = found
             }
@@ -1608,7 +1864,8 @@ Item {
                 if (!place) continue
                 var top = place.y
                 var bottom = top + (service.heights[first.key] || Style.space(58))
-                if (mouse.y >= top - Style.space(6) && mouse.y <= bottom + Style.space(6)) {
+                var left = deck.width - (place.width || service.notificationWidth)
+                if (mouse.x >= left - Style.space(6) && mouse.y >= top - Style.space(6) && mouse.y <= bottom + Style.space(6)) {
                   // Opening another deck would hide the keyboard's card.
                   if (service.keyboardMode && decks[i].key !== service.openDeck) service.stopKeyboard()
                   service.pointerEntered(decks[i].key)
@@ -1622,10 +1879,15 @@ Item {
             model: toasts
 
             Toast {
+              id: toastCard
               required property var model
               row: model
               scene: service
-              cardWidth: deck.width
+              // Positioned explicitly rather than anchored right: Toast mirrors
+              // its own subtree in RTL locales, which would flip anchors.right.
+              x: deck.width - width
+              baseWidth: service.notificationWidth
+              maxWidth: surface.maxCardWidth
               place: service.placements[model.key]
                      || ({ y: 0, scale: 1, opacity: 0, z: 1, front: false, hidden: true })
               hovered: service.keyboardMode ? service.keyboardKey === model.key : service.hoverKey === model.key
@@ -1644,13 +1906,51 @@ Item {
                         && service.openDeck === Layout.groupKeyFor(model)
               // Hover opens the body only when there is nothing else to open.
               sole: toasts.count === 1
-              paused: service.expanded
+              paused: service.expanded || service.centerOpen
 
+              drawnWidth: service.at(model.key, "width") || targetWidth
               drawnHeight: service.at(model.key, "height")
+
+              // A card on show is a shape of the layer's glass, and under
+              // liquid glass leaves its rim and shadow to the compositor.
+              readonly property int glassRank: service.glassRank(model.key)
+              liquid: toastGlass.liquid && toastShape.active
+
+              LayerMaterialShape {
+                id: toastShape
+                group: toastGlass
+                active: surface.showingNotifications && !toastCard.place.hidden
+                        && toastCard.glassRank < Layout.GLASS_SHAPES
+                // Nothing to follow while the card is no shape.
+                item: active ? toastCard : null
+                // Glass only where the card shows: one arriving from under the
+                // bar, or leaving past the clipper's top or its bottom (the
+                // shadow room under the deck), is cut where the clipper crops it.
+                clipItem: clipper
+                radius: Style.cornerRadius
+                order: toastCard.glassRank
+                // Full glass at rest wherever the card sits in a stack: only
+                // one arriving or leaving ramps, with its fade.
+                strength: Math.min(1, toastCard.opacity / Layout.FADE)
+                // What the scene clock moves a card by.
+                transformState: [toastCard.y, toastCard.scale]
+              }
+
               // A hidden output collapses child visibility; its measurements
-              // must not overwrite the visible deck's heights.
-              onTargetHeightChanged: if (surface.showingNotifications) service.noteHeight(model.key, targetHeight)
-              Component.onCompleted: if (surface.showingNotifications) service.noteHeight(model.key, targetHeight)
+              // must not overwrite the visible deck's sizes.
+              onTargetWidthChanged: if (surface.showingNotifications) service.noteSize(model.key, targetWidth, targetHeight)
+              onTargetHeightChanged: if (surface.showingNotifications) service.noteSize(model.key, targetWidth, targetHeight)
+              Component.onCompleted: if (surface.showingNotifications) service.noteSize(model.key, targetWidth, targetHeight)
+
+              // Re-report this display's clamped size when the deck moves here
+              // (e.g. after unplugging a wider display).
+              Connections {
+                target: surface
+                function onShowingNotificationsChanged() {
+                  if (surface.showingNotifications)
+                    service.noteSize(toastCard.model.key, toastCard.targetWidth, toastCard.targetHeight)
+                }
+              }
 
               onExpired: service.closeToast(model.key, "expired")
               onActivated: { service.stopKeyboard(); service.activate(model.key) }

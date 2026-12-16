@@ -1,0 +1,12 @@
+#!/bin/bash
+set -euo pipefail
+source "@@PREFIX@@/session/guard"
+if [[ -z ${DBUS_SESSION_BUS_ADDRESS:-} ]]; then
+  echo "Toolkit activation needs the dedicated preview desktop's D-Bus session." >&2
+  exit 1
+fi
+# Native frame preferences and GTK imports belong only to this user's profile.
+# The private PATH skips system browser policies and shared keyboard lighting.
+theme=$(<"$HOME/.local/state/omarchy/current/theme.name")
+OMARCHY_THEME_WAIT=1 omarchy theme set "$theme"
+omarchy-theme-set-gnome

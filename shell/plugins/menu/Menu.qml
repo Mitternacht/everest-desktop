@@ -1,4 +1,5 @@
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Wayland
 import QtQuick
@@ -28,7 +29,9 @@ Item {
     // whole; reading it again here keeps the menu from opening empty.
     if (root.defaultMenuItems.length === 0) defaultMenuFile.reload()
 
-    if (payload.mode === "select" || payload.mode === "input") {
+    if (payload.mode === "keybindings") {
+      root.openKeybindings()
+    } else if (payload.mode === "select" || payload.mode === "input") {
       root.openDmenu(payload)
     } else {
       root.openRoute(payload.initialMenu || payload.menu || "root")
@@ -44,12 +47,44 @@ Item {
     userMenuFile.reload()
     languageFile.reload()
     menuCatalogFile.reload()
+    root.refreshKeybindings()
     return "ok"
   }
 
   function ping() { return "ok" }
 
   property string fontFamily: Style.font.menuFamily
+
+  // A key chip for the command footer: a raised key with a lit top edge.
+  component Keycap: Rectangle {
+    property alias label: keyLabel.text
+    property string family
+    implicitWidth: Math.max(implicitHeight, keyLabel.implicitWidth + Style.space(10))
+    implicitHeight: Style.space(20)
+    radius: Style.space(5)
+    color: Util.alpha(Commons.Color.foreground, 0.12)
+
+    Rectangle {
+      x: parent.radius
+      y: 1
+      width: Math.max(0, parent.width - parent.radius * 2)
+      height: 1
+      color: Util.alpha(Commons.Color.foreground, 0.14)
+    }
+
+    Text {
+      id: keyLabel
+      anchors.centerIn: parent
+      textFormat: Text.PlainText
+      color: Commons.Color.foreground
+      // Full ink on glass, where the key's fill lifts the glass behind it.
+      opacity: root.glassCard ? 1 : 0.82
+      font.family: parent.family
+      font.pixelSize: Style.font.caption
+      font.letterSpacing: Style.tracking(Style.font.caption)
+      font.weight: Font.Medium
+    }
+  }
   // JSONC menu definitions. The shell parses both at startup and merges
   // the user file on top of the defaults, so the keybind → IPC → visible
   // path doesn't have to shell out to bash + jq on every open.
@@ -72,9 +107,17 @@ Item {
   property bool userMenuSettled: false
   property bool opened: false
   property string mode: "menu"
-  readonly property bool dmenuActive: mode === "select" || mode === "input"
+  readonly property bool dmenuActive: mode === "select" || mode === "input" || mode === "keybindings"
+  readonly property bool commandSurface: !dmenuActive && !!shell && !!shell.shellConfig && !!shell.shellConfig.menu && shell.shellConfig.menu.appearance === "command"
+  readonly property int commandFooterHeight: commandSurface ? Style.space(28) : 0
   property string dmenuPrompt: ""
   property var dmenuOptions: []
+  property string keybindingsRaw: ""
+  property var keybindingsEntries: []
+  property var keybindingsOptions: []
+  property bool keybindingsLoaded: false
+  property bool keybindingsRefreshPending: false
+  property var displayRows: []
   property bool dmenuMultiple: false
   property var dmenuSelected: []
   // What the last confirmed change applied; a failed change returns the checks here.
@@ -93,6 +136,8 @@ Item {
   onFilterTextChanged: if (filterInput.text !== filterText) filterInput.text = filterText
   property int selectedIndex: 0
   property bool cursorActive: false
+  // Rows with an `alt:` or `ctrl:` stand-in show and run it while held.
+  property int heldModifiers: 0
   property int requestSerial: 0
   property int applySerial: 0
   property var items: ({})
@@ -107,7 +152,10 @@ Item {
   readonly property var appLibrary: root.shell ? root.shell.appLibrary : null
   property bool deleteConfirmOpen: false
   property var deleteTarget: null
-  onOpenedChanged: if (!opened) { deleteConfirmOpen = false; deleteTarget = null }
+  onOpenedChanged: {
+    heldModifiers = 0
+    if (!opened) { deleteConfirmOpen = false; deleteTarget = null }
+  }
   // Bound to the central [menu] section in shell.toml via Commons.Color.qml.
   // Each color already includes its alpha companion (composed in the
   // singleton), so consumers can drop them straight into a Rectangle.
@@ -115,19 +163,31 @@ Item {
   property color foreground: Commons.Color.menu.text
   property color border: Commons.Color.menu.border
   property var borderSpec: Border.surfaceSpec("menu", "border", border, Math.max(1, Style.space(2)))
-  property color scrim: Commons.Color.menu.scrim
+  // The profile's compositor draws glass under cards, with a low blur cutoff:
+  // a scrim would put the whole screen under glass, and Spotlight has none.
+  // With blur off (Low Power Mode) there is no glass, and the card keeps the
+  // theme's fill, made nearly solid where that counts on blur behind it.
+  readonly property bool layerGlass: Style.glassDrawn && !!shell && !!shell.shellConfig
+    && !!shell.shellConfig.materials && shell.shellConfig.materials.layerGeometry === true
+  readonly property bool glassCard: commandSurface && layerGlass
+  // Secondary text: the muted grey and a faint placeholder vanish where the
+  // glass sits over a bright window, and the light theme's muted grey holds
+  // only 4:1 on its solid card, so it keeps most of its ink on both
+  // (Style.glassSecondaryOpacity, Style.solidSecondaryOpacity).
+  readonly property color footerText: Util.alpha(foreground, glassCard ? Style.glassSecondaryOpacity : Style.solidSecondaryOpacity)
+  property color scrim: layerGlass ? "transparent" : Commons.Color.menu.scrim
   property color selectedBackground: Commons.Color.menu.selectedBackground
   property color selectedText: Commons.Color.menu.selectedText
   property color selectedBorder: Commons.Color.menu.selectedBorder
   property var selectedBorderSpec: Border.surfaceSpec("menu", "selected-border", selectedBorder, 0)
   readonly property real rowReservedBorderLeft: Border.left(selectedBorderSpec)
   readonly property real rowReservedBorderRight: Border.right(selectedBorderSpec)
-  readonly property int cornerRadius: Style.cornerRadius
+  readonly property int cornerRadius: commandSurface ? Style.space(24) : Style.cornerRadius
   property int contentMargin: Style.spacing.panelPadding
-  property int headerHeight: Math.max(Style.space(34), Style.font.title + Style.spacing.controlPaddingY * 2)
+  property int headerHeight: Math.max(Style.space(commandSurface ? 48 : 34), Style.font.title + Style.spacing.controlPaddingY * 2)
   property int contentSpacing: Style.spacing.md
-  property int baseRowHeight: Math.max(Style.space(50), Style.font.body + Style.spacing.rowPaddingX * 2)
-  property int detailRowHeight: Math.max(Style.space(58), Style.font.body + Style.font.caption + Style.spacing.rowPaddingX * 2)
+  property int baseRowHeight: Math.max(Style.space(commandSurface ? 44 : 50), Style.font.body + Style.spacing.rowPaddingX * 2)
+  property int detailRowHeight: Math.max(Style.space(commandSurface ? 54 : 58), Style.font.body + Style.font.caption + Style.spacing.rowPaddingX * 2)
   // How much of the first hidden row stays visible at the fold — enough to
   // read as a cut-off row rather than a bottom border.
   property int rowPeek: Math.round(baseRowHeight * 0.55)
@@ -135,11 +195,13 @@ Item {
   property int dividerHeight: Style.space(17)
   property bool searchDivider: false
   property int layoutSerial: 0
-  property int cardWidth: Math.min(root.dmenuActive ? Style.space(root.dmenuWidth) : ((root.activeMenu === "trigger.capture.screenrecord" || root.activeMenu === "appearance.font" || root.activeMenu === "update.kernel") ? Style.space(520) : Style.space(300)), panel.width - Style.gapsOut * 2)
-  property int visibleRowsHeight: root.dmenuActive ? dmenuRowListHeight(layoutSerial, displayModel.count, filterText) : rowListHeight(layoutSerial, displayModel.count, filterText, searchDivider)
+  // Menus whose rows carry long labels get the wide card.
+  readonly property var wideMenus: ({ "trigger.capture.screenrecord": true, "appearance.font": true, "update.kernel": true })
+  property int cardWidth: Math.min(root.dmenuActive ? Style.space(root.dmenuWidth) : root.commandSurface ? Style.space(640) : (root.wideMenus[root.activeMenu] === true ? Style.space(520) : Style.space(300)), panel.width - Style.gapsOut * 2)
+  property int visibleRowsHeight: root.dmenuActive ? dmenuRowListHeight(layoutSerial, filterText) : rowListHeight(layoutSerial, filterText, searchDivider)
   property int cardHeight: root.dmenuActive
     ? Math.min(contentMargin * 2 + headerHeight + (mode === "input" ? 0 : contentSpacing + visibleRowsHeight), panel.height - Style.gapsOut * 2)
-    : Math.min(contentMargin * 2 + headerHeight + contentSpacing + visibleRowsHeight, panel.height - Style.gapsOut * 2)
+    : Math.min(contentMargin * 2 + headerHeight + contentSpacing + visibleRowsHeight + commandFooterHeight + (commandSurface ? contentSpacing : 0), panel.height - Style.gapsOut * 2)
 
   function finishRequest(selection) {
     if (!root.requestActive || !root.doneFile) {
@@ -166,15 +228,28 @@ Item {
     if (!command) return
 
     var summon = MenuModel.summonAction(command)
-    if (summon && root.shell && root.shell.summon(summon.id, summon.payload)) return
+    if (summon) {
+      if (summon.id === "omarchy.menu") {
+        root.open(summon.payload)
+        return
+      }
+      if (root.shell && root.shell.summon(summon.id, summon.payload)) return
+    }
 
     Util.execDetached(command)
   }
 
-  // Menu rows only surface their detail while a search is narrowing them;
-  // dmenu rows carry caller-supplied subtext that must always be visible.
-  function rowHeightForDetail(detail) {
-    return (root.filterText || root.dmenuActive) && detail ? root.detailRowHeight : root.baseRowHeight
+  function isSnapshotRow(itemId) {
+    var entry = root.item(itemId)
+    return !!(entry && entry.snapshotTitle)
+  }
+
+  function showsDetail(itemId, detail) {
+    return !!detail && (root.filterText || root.dmenuActive || root.isSnapshotRow(itemId))
+  }
+
+  function rowHeightForDetail(itemId, detail) {
+    return root.showsDetail(itemId, detail) ? root.detailRowHeight : root.baseRowHeight
   }
 
   // Height the card can devote to rows before running off the screen — or
@@ -183,7 +258,7 @@ Item {
   // derived from the card height, which this value feeds.
   function availableRowsHeight() {
     var top = panel.cardTop >= 0 ? panel.cardTop : Style.gapsOut
-    var available = panel.height - top - Style.gapsOut - root.contentMargin * 2 - root.headerHeight - root.contentSpacing
+    var available = panel.height - top - Style.gapsOut - root.contentMargin * 2 - root.headerHeight - root.contentSpacing - root.commandFooterHeight - (root.commandSurface ? root.contentSpacing : 0)
     // The starting menu sets the ceiling along with the offset: drilling into
     // a longer submenu scrolls behind the fold instead of growing the card.
     if (panel.maxRowsHeight >= 0) available = Math.min(available, panel.maxRowsHeight)
@@ -208,18 +283,19 @@ Item {
     return totals[full - 1] + root.rowSpacing + peek
   }
 
-  function rowListHeight(_serial, _count, _filter, _divider) {
-    if (displayModel.count === 0) return root.baseRowHeight
+  function rowListHeight(_serial, _filter, _divider) {
+    var rows = root.displayRows
+    if (rows.length === 0) return root.baseRowHeight
 
     var totals = []
     var total = 0
     var previousSection = ""
 
-    for (var i = 0; i < displayModel.count; i++) {
-      var row = displayModel.get(i)
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i]
       if (i > 0) total += root.rowSpacing
       if (row.section === "drilldown" && previousSection !== "drilldown") total += root.dividerHeight
-      total += root.rowHeightForDetail(row.detail)
+      total += root.rowHeightForDetail(row.itemId, row.detail)
       previousSection = row.section
       totals.push(total)
     }
@@ -227,18 +303,19 @@ Item {
     return foldedListHeight(totals, availableRowsHeight())
   }
 
-  function dmenuRowListHeight(_serial, _count, _filter) {
+  function dmenuRowListHeight(_serial, _filter) {
     if (root.mode === "input") return 0
-    if (displayModel.count === 0) return root.baseRowHeight
+    var rows = root.displayRows
+    if (rows.length === 0) return root.baseRowHeight
 
     var available = availableRowsHeight()
     if (root.dmenuMaxHeight > 0) available = Math.min(available, Style.space(root.dmenuMaxHeight))
 
     var totals = []
     var total = 0
-    for (var i = 0; i < displayModel.count; i++) {
+    for (var i = 0; i < rows.length; i++) {
       if (i > 0) total += root.rowSpacing
-      total += root.rowHeightForDetail(displayModel.get(i).detail)
+      total += root.rowHeightForDetail(rows[i].itemId, rows[i].detail)
       totals.push(total)
     }
 
@@ -285,6 +362,8 @@ Item {
     if (root.language === code) return
     root.language = code
     menuCatalogFile.reload()
+    keybindingsPreloadTimer.stop()
+    keybindingsRefreshTimer.restart()
   }
 
   // Merge defaults + user extension. Later entries override earlier ones
@@ -346,6 +425,16 @@ Item {
       icon: "\uf17c",
       volatile: true,
       actionFor: function(value) { return "omarchy-kernel set " + Util.shellQuote(value) }
+    },
+    // systemd-boot's snapshot entries, newest first, as omarchy-boot-sync
+    // published them. Picking one boots it once; it can be restored from there.
+    // On Limine, omarchy-snapshot list asks sudo for snapper's table, which a
+    // menu has no terminal for.
+    "snapshots": {
+      script: "[[ $(omarchy-boot-backend) == systemd-boot ]] || exit 0; omarchy-snapshot list 2>/dev/null | while IFS=$'\\t' read -r n title; do [[ -z $n ]] && continue; printf '%s\\t%s\\t\\n' \"$title\" \"$n\"; done",
+      icon: "\udb80\udc6f",
+      volatile: true,
+      actionFor: function(value) { return "omarchy-launch-floating-terminal-with-presentation omarchy-snapshot boot " + Util.shellQuote(value) }
     },
     // Rows carry a fourth field (the English name) so searching "danish"
     // finds the row labeled with its native name; mergeProviderRows turns
@@ -438,7 +527,8 @@ Item {
       if (!line) continue
       var parts = line.split("\t")
       var rawLabel = parts[0] || ""
-      var label = spec.labelFor ? spec.labelFor(rawLabel) : rawLabel
+      var titleParts = providerKey === "snapshots" ? MenuModel.snapshotTitleParts(rawLabel) : [rawLabel, ""]
+      var label = spec.labelFor ? spec.labelFor(titleParts[0]) : titleParts[0]
       var value = parts[1] || parts[0] || ""
       var current = parts[2] || ""
       if (!label) continue
@@ -457,7 +547,8 @@ Item {
         label: label,
         title: "",
         target: "",
-        description: "",
+        description: titleParts[1],
+        snapshotTitle: providerKey === "snapshots" ? rawLabel : "",
         action: spec.actionFor(value),
         provider: "",
         aliases: [],
@@ -521,6 +612,8 @@ Item {
       var entry = root.item(root.itemOrder[i])
       if (!entry || !entry.provider || root.providersLoaded[entry.id]) continue
       if (active !== "root" && entry.id !== active && !root.isDescendantOf(entry.id, active)) continue
+      // A submenu its guard hides has no rows to search.
+      if (!root.isVisible(entry)) continue
 
       root.loadProviderForMenu(entry.id)
     }
@@ -636,12 +729,14 @@ Item {
     root.searchDivider = false
 
     if (root.mode === "input") {
+      root.displayRows = []
       layoutSerial += 1
       return
     }
 
+    var rows = []
     if (root.dmenuMultiple && root.dmenuOnChange.length === 0) {
-      displayModel.append({
+      rows.push({
         itemId: "dmenu.apply", disabled: false, kind: "dmenu", icon: "", iconFont: "",
         appIcon: "", appId: "", label: Commons.I18n.t("common.apply"), target: "",
         detail: Commons.I18n.tn("menu.selectedCount", root.dmenuSelected.length).arg(Commons.I18n.formatNumber(root.dmenuSelected.length)), path: "", childCount: 0,
@@ -660,7 +755,7 @@ Item {
       var detail = parts.join("\t")
       if (query && label.toLowerCase().indexOf(query) < 0
           && detail.toLowerCase().indexOf(query) < 0) continue
-      displayModel.append({
+      rows.push({
         itemId: "dmenu." + i,
         disabled: false,
         kind: "dmenu",
@@ -680,6 +775,8 @@ Item {
       })
     }
 
+    root.displayRows = rows
+    if (rows.length > 0) displayModel.append(rows)
     layoutSerial += 1
 
     if (displayModel.count === 0) selectedIndex = 0
@@ -729,7 +826,7 @@ Item {
         if (!root.isDescendantOf(entry.id, active)) continue
         if (!root.matchesQuery(entry, query)) continue
 
-        var detail = root.parentPathFor(entry.id)
+        var detail = root.isSnapshotRow(entry.id) && entry.description ? entry.description : root.parentPathFor(entry.id)
         var row = root.displayRow(entry, detail, root.searchScore(entry, query))
         if (entry.parent === active) currentRows.push(row)
         else drilldownRows.push(row)
@@ -748,9 +845,12 @@ Item {
       }
       rows = currentRows.concat(drilldownRows)
     } else {
+      // A Alt stand-in shows in place of its row, never beside it.
+      var altVariants = MenuModel.altVariantIds(root.items, root.itemOrder)
       for (var j = 0; j < root.itemOrder.length; j++) {
         var child = root.item(root.itemOrder[j])
         if (!child || child.parent !== active) continue
+        if (altVariants[child.id]) continue
         if (!root.isVisible(child)) continue
         rows.push(root.displayRow(child, child.description, child.order))
       }
@@ -770,9 +870,20 @@ Item {
           return 0
         })
       }
+
+      if (root.commandSurface && active === "root") {
+        var favorites = []
+        for (var f = 0; f < root.itemOrder.length; f++) {
+          var app = root.item(root.itemOrder[f])
+          if (app && app.kind === "app" && root.isVisible(app)) favorites.push(root.displayRow(app, app.description, 0))
+        }
+        var dock = root.shell.shellConfig.dock || ({})
+        rows = MenuModel.commandHomeRows(rows, favorites, Array.isArray(dock.pinned) ? dock.pinned : [])
+      }
     }
 
-    for (var k = 0; k < rows.length; k++) displayModel.append(rows[k])
+    root.displayRows = rows
+    if (rows.length > 0) displayModel.append(rows)
     layoutSerial += 1
 
     root.settleCursor()
@@ -838,6 +949,9 @@ Item {
     if (fromPointer) pointerGate.allowInitialSample()
     else root.disarmPointer()
     root.rebuildDisplay()
+    // A pointer that jumps onto a row and clicks in one event gets no hover on
+    // the new row under it, so select that row from the click's own point.
+    if (fromPointer && fromPointer.x !== undefined) root.selectUnderPointer(fromPointer)
     root.invalidateVolatileProvider(id)
     root.loadProviderForMenu(id)
   }
@@ -866,6 +980,15 @@ Item {
       }
       if (index < 0 || index >= displayModel.count) return
       var picked = displayModel.get(index)
+      if (root.mode === "keybindings") {
+        var kbEntry = root.keybindingsEntries[Number(picked.itemId.substring(6))]
+        applySerial = requestSerial
+        opened = false
+        filterText = ""
+        if (kbEntry && kbEntry.dispatcher)
+          Util.execArgv(["omarchy-menu-keybindings", "--dispatch", kbEntry.dispatcher, kbEntry.arg])
+        return
+      }
       if (root.dmenuMultiple) {
         if (picked.itemId === "dmenu.apply") {
           root.applyDmenuSelection(JSON.stringify(MenuModel.dmenuSelections(root.dmenuOptions, root.dmenuSelected)))
@@ -898,8 +1021,22 @@ Item {
       filterText = ""
       if (root.appLibrary) root.appLibrary.launch(appId, label)
     } else {
-      root.applySelected(row.itemId, row.action)
+      var variant = root.heldVariantFor(row.itemId)
+      if (variant) root.applySelected(variant.id, variant.action)
+      else root.applySelected(row.itemId, row.action)
     }
+  }
+
+  // The stand-in for a row under the modifier held now: Alt first, then Ctrl.
+  function heldVariantFor(id) {
+    var entry = root.item(id)
+    if (root.heldModifiers & Qt.AltModifier) {
+      var alt = MenuModel.altVariant(root.items, root.whenResults, root.disabledResults, entry, "alt")
+      if (alt) return alt
+    }
+    if (root.heldModifiers & Qt.ControlModifier)
+      return MenuModel.altVariant(root.items, root.whenResults, root.disabledResults, entry, "ctrl")
+    return null
   }
 
   function requestDeleteSelected() {
@@ -924,7 +1061,11 @@ Item {
     root.deleteConfirmOpen = false
     root.deleteTarget = null
     if (!target) return
-    root.cancel()
+    // The menu stays open: the app drops out of the list once it is gone, and
+    // only an uninstall that needs a terminal closes it.
+    deleteConfirm.selectedIndex = 1
+    root.disarmPointer()
+    Qt.callLater(function() { filterInput.forceActiveFocus() })
     if (root.appLibrary) root.appLibrary.remove(target.appId, target.label)
   }
 
@@ -964,6 +1105,7 @@ Item {
     root.disarmPointer()
     root.evaluateGuards()
     opened = true
+    if (root.commandSurface && activeMenu === "root") loadProviderForMenu("apps")
     rebuildDisplay()
     invalidateVolatileProvider(activeMenu)
     loadProviderForMenu(activeMenu)
@@ -1003,6 +1145,53 @@ Item {
 
     Qt.callLater(function() { filterInput.forceActiveFocus() })
   }
+
+  function keybindingsTitle() {
+    var entry = root.item("learn.keybindings")
+    return (entry && entry.label) ? entry.label : "Keybindings"
+  }
+
+  function refreshKeybindings() {
+    if (keybindingsProc.running) {
+      root.keybindingsRefreshPending = true
+      return
+    }
+    root.keybindingsRefreshPending = false
+    keybindingsProc.collected = ""
+    keybindingsProc.command = ["omarchy-menu-keybindings", "--records"]
+    keybindingsProc.running = true
+  }
+
+  function openKeybindings() {
+    requestSerial += 1
+    mode = "keybindings"
+    dmenuPrompt = root.keybindingsTitle()
+    dmenuOptions = root.keybindingsOptions
+    dmenuMultiple = false
+    dmenuOnChange = []
+    dmenuChangeKey = ""
+    dmenuSelected = []
+    dmenuSaved = []
+    selectionFile = ""
+    doneFile = ""
+    requestActive = false
+    dmenuWidth = 800
+    dmenuMaxHeight = 500
+    activeMenu = "root"
+    navStack = []
+    filterText = ""
+    selectedIndex = 0
+    cursorActive = true
+    panel.cardTop = -1
+    panel.maxRowsHeight = -1
+    root.disarmPointer()
+    opened = true
+    rebuildDisplay()
+    keybindingsPreloadTimer.stop()
+    root.refreshKeybindings()
+
+    Qt.callLater(function() { filterInput.forceActiveFocus() })
+  }
   ListModel { id: displayModel }
 
   // ----------------------------------------------------------- route surface
@@ -1036,6 +1225,14 @@ Item {
 
   function disarmPointer() {
     pointerGate.reset()
+  }
+
+  function selectUnderPointer(point) {
+    resultList.forceLayout()
+    var at = resultList.contentItem.mapFromItem(null, point.x, point.y)
+    var index = resultList.indexAt(at.x, at.y)
+    var item = resultList.itemAtIndex(index)
+    if (item) root.selectFromPointer(index, item, item.mapFromItem(null, point.x, point.y))
   }
 
   function selectFromPointer(index, item, mouse) {
@@ -1131,6 +1328,66 @@ Item {
     }
   }
 
+  // Keep keybinding records warm in memory so SUPER+K opens on the first frame
+  // with no subprocess in the open path. Preloaded once after startup settles
+  // and refreshed on Hyprland config/layout changes or language switches.
+  Process {
+    id: keybindingsProc
+    property string collected: ""
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: keybindingsProc.collected = text
+    }
+    onExited: function(exitCode, exitStatus) {
+      if (exitCode === 0 && exitStatus === 0 && keybindingsProc.collected.length > 0) {
+        var firstLoad = !root.keybindingsLoaded
+        if (keybindingsProc.collected !== root.keybindingsRaw) {
+          var parsed = MenuModel.parseKeybindingsRecords(keybindingsProc.collected)
+          root.keybindingsRaw = keybindingsProc.collected
+          root.keybindingsEntries = parsed.entries
+          root.keybindingsOptions = parsed.options
+          root.keybindingsLoaded = true
+          if (root.opened && root.mode === "keybindings") {
+            if (firstLoad) {
+              panel.cardTop = -1
+              panel.maxRowsHeight = -1
+            }
+            root.dmenuOptions = root.keybindingsOptions
+            root.rebuildDisplay()
+          }
+        } else if (firstLoad) {
+          root.keybindingsLoaded = true
+        }
+      }
+      if (root.keybindingsRefreshPending) Qt.callLater(function() { root.refreshKeybindings() })
+    }
+  }
+
+  Timer {
+    id: keybindingsPreloadTimer
+    interval: 1000
+    repeat: false
+    running: true
+    onTriggered: root.refreshKeybindings()
+  }
+
+  Timer {
+    id: keybindingsRefreshTimer
+    interval: 250
+    repeat: false
+    onTriggered: root.refreshKeybindings()
+  }
+
+  Connections {
+    target: Hyprland
+    function onRawEvent(event) {
+      if (!event || !event.name) return
+      var name = String(event.name)
+      if (name === "configreloaded" || name.indexOf("activelayout") !== -1)
+        keybindingsRefreshTimer.restart()
+    }
+  }
+
   PointerMoveGate {
     id: pointerGate
     referenceItem: card
@@ -1140,6 +1397,9 @@ Item {
     target: root.appLibrary
     function onAppsChanged() {
       if (root.providersLoaded["apps"]) root.mergeAppRows()
+    }
+    function onRemovalNeedsTerminal() {
+      if (root.opened) root.cancel()
     }
   }
 
@@ -1286,6 +1546,7 @@ Item {
     readonly property int centeredTop: Math.max(Style.gapsOut, Math.round((height - root.cardHeight) / 2))
     readonly property int effectiveCardTop: cardTop >= 0 ? cardTop : centeredTop
     function freezeCardTop() {
+      if (root.mode === "keybindings" && !root.keybindingsLoaded) return
       if (shown && cardTop < 0) {
         cardTop = effectiveCardTop
         maxRowsHeight = root.visibleRowsHeight
@@ -1304,6 +1565,14 @@ Item {
       onClicked: root.cancel()
     }
 
+    // Liquid glass brings its own rim, hairline and shadow from the compositor.
+    CardShadow {
+      anchors.fill: card
+      visible: root.glassCard && !cardMaterial.liquid
+      casts: false
+      radius: card.radius
+    }
+
     BorderSurface {
       id: card
       width: root.cardWidth
@@ -1311,11 +1580,35 @@ Item {
       radius: root.cornerRadius
       anchors.horizontalCenter: parent.horizontalCenter
       y: panel.effectiveCardTop
-      color: root.background
-      borderSpec: root.borderSpec
+      color: root.glassCard
+        ? Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), Commons.Color.pickAlpha("glass.panel-alpha", Commons.Color.menu.background.a))
+        : Style.surfaceFill(root.background, Style.glassDrawn)
+      borderSpec: root.glassCard ? Border.none() : root.borderSpec
       padding: root.contentMargin
 
-      MouseArea { anchors.fill: parent; onClicked: {} }
+      // On whether liquid glass is available rather than drawn right now: the
+      // material is active whenever this card shows, and the rim is not built
+      // and thrown away again on every open.
+      Loader { anchors.fill: parent; active: root.commandSurface && Style.glassDrawn && !cardMaterial.liquidAvailable; sourceComponent: GlassRim { radius: root.cornerRadius } }
+
+      LayerMaterial {
+        id: cardMaterial
+        layerWindow: panel
+        regionItem: card
+        shell: root.shell
+        radius: card.radius
+        active: root.commandSurface && root.opened
+      }
+
+      MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.BackButton
+        onClicked: function(mouse) {
+          if (!root.deleteConfirmOpen && (mouse.button === Qt.RightButton || mouse.button === Qt.BackButton)) {
+            root.goBack()
+          }
+        }
+      }
 
       Item {
         id: keyCatcher
@@ -1323,7 +1616,17 @@ Item {
         z: root.deleteConfirmOpen ? 20 : 0
 
         // Focus is on filterInput, which forwards every key here first.
+        Keys.onReleased: function(event) {
+          root.heldModifiers = event.modifiers
+            & ~(event.key === Qt.Key_Alt ? Qt.AltModifier : 0)
+            & ~(event.key === Qt.Key_Control ? Qt.ControlModifier : 0)
+        }
+
         Keys.onPressed: function(event) {
+          root.heldModifiers = event.modifiers
+            | (event.key === Qt.Key_Alt ? Qt.AltModifier : 0)
+            | (event.key === Qt.Key_Control ? Qt.ControlModifier : 0)
+
           if (root.deleteConfirmOpen) {
             // Swallow the rest too, or it would type into the search line behind the dialog.
             deleteConfirm.handleKey(event)
@@ -1400,9 +1703,33 @@ Item {
           radius: root.cornerRadius
           color: "transparent"
 
+          PanelActionButton {
+            id: backButton
+            visible: root.activeMenu !== "root"
+            enabled: !root.deleteConfirmOpen
+            anchors.left: parent.left
+            anchors.verticalCenter: parent.verticalCenter
+            iconText: Commons.I18n.rightToLeft ? "→" : "←"
+            tooltipText: Commons.I18n.t("common.back")
+            foreground: Util.alpha(root.foreground, 0.6)
+            hoverColor: root.selectedText
+            fontFamily: root.fontFamily
+            fontSize: Style.font.heading
+            onClicked: root.goBack()
+          }
+
+          MountainMark {
+            visible: root.commandSurface && !backButton.visible
+            width: Style.space(24)
+            height: width
+            anchors.left: parent.left
+            anchors.verticalCenter: parent.verticalCenter
+          }
+
           FilterInput {
             id: filterInput
-            anchors.left: parent.left
+            anchors.left: backButton.visible ? backButton.right : parent.left
+            anchors.leftMargin: backButton.visible ? Style.spacing.sm : root.commandSurface ? Style.space(38) : 0
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             keyHandler: keyCatcher
@@ -1411,6 +1738,7 @@ Item {
             color: root.foreground
             font.family: root.fontFamily
             font.pixelSize: Style.font.heading
+            font.letterSpacing: Style.tracking(Style.font.heading)
             onTextChanged: if (text !== root.filterText) root.setFilter(text)
           }
 
@@ -1419,11 +1747,12 @@ Item {
             anchors.fill: filterInput
             verticalAlignment: Text.AlignVCenter
             visible: !root.filterText && !filterInput.preeditText
-            text: root.dmenuActive ? (root.dmenuPrompt + "…") : ((root.item(root.activeMenu) ? (root.item(root.activeMenu).title || root.item(root.activeMenu).label) : "Go") + "…")
+            text: root.commandSurface && root.activeMenu === "root" ? Commons.I18n.t("menu.searchAppsAndCommands") : root.dmenuActive ? (root.dmenuPrompt + "…") : ((root.item(root.activeMenu) ? (root.item(root.activeMenu).title || root.item(root.activeMenu).label) : "Go") + "…")
             color: root.foreground
-            opacity: 0.58
+            opacity: Style.secondaryOpacity(root.glassCard, 0.58)
             font.family: root.fontFamily
             font.pixelSize: Style.font.heading
+            font.letterSpacing: Style.tracking(Style.font.heading)
             elide: Text.ElideRight
           }
 
@@ -1442,13 +1771,9 @@ Item {
             boundsBehavior: Flickable.StopAtBounds
 
             WheelHandler {
+              acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
               target: null
-              onWheel: function(event) {
-                var delta = event.pixelDelta.y || event.angleDelta.y / 120 * root.rowHeightForDetail("") * 3
-                var bottom = resultList.originY + Math.max(0, resultList.contentHeight - resultList.height)
-                resultList.contentY = Math.max(resultList.originY, Math.min(bottom, resultList.contentY - delta))
-                event.accepted = true
-              }
+              onWheel: function(event) { Util.wheelScroll(resultList, event, root.rowHeightForDetail("") * 3) }
             }
 
             section.property: "section"
@@ -1493,10 +1818,13 @@ Item {
               readonly property bool hasIcon: row.icon.length > 0 || row.isApp
 
               width: ListView.view.width
-              height: root.rowHeightForDetail(row.detail)
+              height: root.rowHeightForDetail(row.itemId, row.detail)
               // Faded: the row is here to say the software is already
               // installed, not to be picked.
               opacity: row.disabled ? 0.4 : 1
+              // The entry standing in for this row while Alt or Ctrl is held.
+              readonly property var altVariant: (root.heldModifiers & (Qt.AltModifier | Qt.ControlModifier)) && row.kind === "action"
+                ? root.heldVariantFor(row.itemId) : null
               radius: root.cornerRadius
               color: row.hasCursor ? root.selectedBackground : "transparent"
               borderSpec: row.hasCursor ? root.selectedBorderSpec : Border.none()
@@ -1516,9 +1844,10 @@ Item {
                 id: iconText
                 textFormat: Text.PlainText
                 visible: row.hasIcon && !row.isApp
-                text: row.icon
+                readonly property string glyphFont: row.altVariant ? row.altVariant.iconFont : row.iconFont
+                text: row.altVariant ? row.altVariant.icon : row.icon
                 color: row.hasCursor ? root.selectedText : root.foreground
-                font.family: row.iconFont.length > 0 ? row.iconFont : root.fontFamily
+                font.family: glyphFont.length > 0 ? glyphFont : root.fontFamily
                 font.pixelSize: Style.font.iconLarge
                 width: Style.space(36)
                 horizontalAlignment: Text.AlignHCenter
@@ -1526,6 +1855,18 @@ Item {
                 anchors.left: parent.left
                 anchors.leftMargin: root.rowReservedBorderLeft + Style.space(8)
                 y: contentColumn.y + labelText.y + (labelText.height - height) / 2
+
+                // Nerd Font icons overhang their advance to the right, so centre
+                // the ink instead, measured large as OpticalGlyph does.
+                TextMetrics {
+                  id: iconMetrics
+                  font.family: iconText.font.family
+                  font.pixelSize: iconText.font.pixelSize * 100
+                  text: iconText.text
+                }
+                transform: Translate {
+                  x: Math.round((iconMetrics.advanceWidth / 2 - (iconMetrics.tightBoundingRect.x + iconMetrics.tightBoundingRect.width / 2)) / 100)
+                }
               }
 
               Image {
@@ -1545,12 +1886,14 @@ Item {
                 y: contentColumn.y + labelText.y + (labelText.height - height) / 2
               }
 
+              HoverHandler { id: rowHover }
+
               Column {
                 id: contentColumn
                 anchors.left: row.hasIcon ? iconText.right : parent.left
                 anchors.leftMargin: row.hasIcon ? Style.space(6) : root.rowReservedBorderLeft + Style.space(18)
-                anchors.right: trail.left
-                anchors.rightMargin: Style.space(6)
+                anchors.right: row.isApp ? uninstallButton.left : (root.isSnapshotRow(row.itemId) ? parent.right : trail.left)
+                anchors.rightMargin: root.isSnapshotRow(row.itemId) ? root.rowReservedBorderRight + Style.space(8) : Style.space(6)
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: Style.space(3)
 
@@ -1558,10 +1901,11 @@ Item {
                   id: labelText
                   textFormat: Text.PlainText
                   width: parent.width
-                  text: row.label
+                  text: row.altVariant ? root.labelFor(row.altVariant) : row.label
                   color: row.hasCursor ? root.selectedText : root.foreground
                   font.family: root.fontFamily
-                  font.pixelSize: Style.font.heading
+                  font.pixelSize: root.commandSurface ? Style.font.subtitle : Style.font.heading
+                  font.letterSpacing: Style.tracking(root.commandSurface ? Style.font.subtitle : Style.font.heading)
                   font.weight: Font.Medium
                   elide: Text.ElideRight
                 }
@@ -1571,11 +1915,15 @@ Item {
                   width: parent.width
                   // A parent path's separator points along the reading direction.
                   text: Commons.I18n.rightToLeft && row.kind !== "dmenu" ? row.detail.replace(/ › /g, " ‹ ") : row.detail
-                  visible: (root.filterText || row.kind === "dmenu") && row.detail.length > 0
+                  visible: root.showsDetail(row.itemId, row.detail)
                   color: root.foreground
-                  opacity: 0.52
+                  // On glass, full ink on the cursor's fill, which lifts the
+                  // glass behind it.
+                  opacity: root.glassCard && (root.isSnapshotRow(row.itemId) || row.hasCursor) ? 1
+                    : Style.secondaryOpacity(root.glassCard, root.isSnapshotRow(row.itemId) ? 0.85 : 0.52)
                   font.family: root.fontFamily
                   font.pixelSize: Style.font.bodySmall
+                  font.letterSpacing: Style.tracking(Style.font.bodySmall)
                   elide: Text.ElideRight
                 }
               }
@@ -1596,6 +1944,7 @@ Item {
                   opacity: 0.45
                   font.family: root.fontFamily
                   font.pixelSize: Style.font.body
+                  font.letterSpacing: Style.tracking(Style.font.body)
                   anchors.verticalCenter: parent.verticalCenter
                 }
 
@@ -1603,9 +1952,13 @@ Item {
                   textFormat: Text.PlainText
                   text: row.kind === "menu" || row.kind === "link" ? (Commons.I18n.rightToLeft ? "‹" : "›") : ""
                   color: row.hasCursor ? root.selectedText : root.foreground
-                  opacity: row.kind === "menu" || row.kind === "link" ? 0.36 : 0
+                  // A mark rather than text: enough for 3:1, on glass and on
+                  // the light theme's solid card, at 1x too (its thin stroke
+                  // held 0.6 only to 2.9:1 there).
+                  opacity: row.kind === "menu" || row.kind === "link" ? 0.7 : 0
                   font.family: root.fontFamily
                   font.pixelSize: Style.font.heading
+                  font.letterSpacing: Style.tracking(Style.font.heading)
                   font.weight: Font.Normal
                   anchors.verticalCenter: parent.verticalCenter
                 }
@@ -1623,12 +1976,27 @@ Item {
                 onPositionChanged: function(mouse) {
                   root.selectFromPointer(row.index, row, mouse)
                 }
-                onClicked: {
+                onClicked: function(mouse) {
                   if (row.disabled) return
+                  root.heldModifiers = mouse.modifiers
                   root.cursorActive = true
                   root.selectedIndex = row.index
-                  root.activateIndex(row.index, true)
+                  root.activateIndex(row.index, mouseArea.mapToItem(null, mouse.x, mouse.y))
                 }
+              }
+
+              PanelActionButton {
+                id: uninstallButton
+                visible: row.isApp && !row.disabled && row.hasCursor && rowHover.hovered && !root.deleteConfirmOpen
+                anchors.right: parent.right
+                anchors.rightMargin: root.rowReservedBorderRight + Style.space(8)
+                anchors.verticalCenter: parent.verticalCenter
+                iconText: "󰆴"
+                tooltipText: Commons.I18n.t("common.uninstall")
+                foreground: Util.alpha(root.selectedText, 0.6)
+                hoverColor: Commons.Color.urgent
+                fontFamily: root.fontFamily
+                onClicked: root.requestDeleteSelected()
               }
             }
           }
@@ -1672,7 +2040,7 @@ Item {
           Column {
             anchors.centerIn: parent
             spacing: Style.space(8)
-            visible: displayModel.count === 0 && root.mode !== "input"
+            visible: displayModel.count === 0 && root.mode !== "input" && !(root.mode === "keybindings" && keybindingsProc.running && !root.keybindingsLoaded)
 
             Text {
               text: "󰈉"
@@ -1680,6 +2048,7 @@ Item {
               opacity: 0.8
               font.family: root.fontFamily
               font.pixelSize: Style.font.displayLarge
+              font.letterSpacing: Style.tracking(Style.font.displayLarge)
               horizontalAlignment: Text.AlignHCenter
               width: Style.space(320)
             }
@@ -1688,9 +2057,10 @@ Item {
               textFormat: Text.PlainText
               text: root.filterText ? Commons.I18n.t("common.noMatchesFor").arg(root.filterText) : Commons.I18n.t("menu.nothingHere")
               color: root.foreground
-              opacity: 0.7
+              opacity: Style.secondaryOpacity(root.glassCard, 0.7)
               font.family: root.fontFamily
               font.pixelSize: Style.font.title
+              font.letterSpacing: Style.tracking(Style.font.title)
               horizontalAlignment: Text.AlignHCenter
               width: Style.space(320)
             }
@@ -1699,7 +2069,64 @@ Item {
 
         Item {
           width: parent.width
-          height: 0
+          height: root.commandFooterHeight
+          visible: root.commandSurface
+
+          Rectangle {
+            anchors.top: parent.top
+            width: parent.width
+            height: 1
+            color: Util.alpha(Commons.Color.foreground, 0.07)
+          }
+          Row {
+            anchors.left: parent.left
+            anchors.bottom: parent.bottom
+            spacing: Style.space(4)
+            Keycap { label: "↑"; family: root.fontFamily }
+            Keycap { label: "↓"; family: root.fontFamily }
+            Text {
+              anchors.verticalCenter: parent.verticalCenter
+              leftPadding: Style.space(4)
+              text: Commons.I18n.t("menu.navigateLabel")
+              textFormat: Text.PlainText
+              color: root.footerText
+              font.family: root.fontFamily
+              font.pixelSize: Style.font.caption
+              font.letterSpacing: Style.tracking(Style.font.caption)
+            }
+          }
+          Row {
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            spacing: Style.space(6)
+            Text {
+              anchors.verticalCenter: parent.verticalCenter
+              text: Commons.I18n.t("menu.openLabel")
+              textFormat: Text.PlainText
+              color: Commons.Color.foreground
+              font.family: root.fontFamily
+              font.pixelSize: Style.font.caption
+              font.letterSpacing: Style.tracking(Style.font.caption)
+              font.weight: Font.Medium
+            }
+            Keycap { label: "↵"; family: root.fontFamily }
+            Rectangle {
+              anchors.verticalCenter: parent.verticalCenter
+              width: 1
+              height: Style.space(14)
+              color: Util.alpha(Commons.Color.foreground, 0.12)
+            }
+            Text {
+              anchors.verticalCenter: parent.verticalCenter
+              text: Commons.I18n.t("menu.closeLabel")
+              textFormat: Text.PlainText
+              color: root.footerText
+              font.family: root.fontFamily
+              font.pixelSize: Style.font.caption
+              font.letterSpacing: Style.tracking(Style.font.caption)
+            }
+            Keycap { label: "esc"; family: root.fontFamily }
+          }
         }
       }
     }

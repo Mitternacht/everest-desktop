@@ -1,11 +1,16 @@
 import QtQuick
 import Quickshell
 import qs.Commons
+import qs.Commons as Commons
 
 WidgetButton {
   id: root
 
   property Component iconComponent: null
+  // The thin symbol that stands for this status, drawn instead of the glyph or
+  // component under a theme whose [bar] section asks for symbols.
+  property string symbol: ""
+  readonly property bool symbolShown: symbol !== "" && Commons.Color.pick("bar.symbols", "") === "thin"
   property real slotSize: Style.bar.iconSlot
   property real opticalSize: Style.bar.iconCanvas
   property real iconSize: Math.min(Style.bar.iconSize, opticalSize)
@@ -13,10 +18,20 @@ WidgetButton {
   readonly property real canvasSize: Math.max(visualIconSize, opticalSize)
   property string labelText: ""
   property bool debugOpticalBounds: Quickshell.env("OMARCHY_DEBUG_BAR_ICONS") === "1"
+  // The empty canvas either side of a full-size icon, and of a narrow one
+  // (the battery).
+  readonly property real labelInset: (canvasSize - visualIconSize) / 2
+  readonly property real iconInset: (canvasSize - (symbolShown ? visualIconSize : glyph.visible ? glyph.paintedWidth : customIcon.paintedWidth)) / 2
+  // The label starts where a full-size icon's ink would, so the gap to the
+  // neighbour is an icon's, and sits a fixed gap from this icon's ink however
+  // narrow it is. Whole pixels, so the slot's neighbours stay on the pixel grid.
+  readonly property real labelExtent: label.visible ? Math.round(label.implicitWidth + Style.space(6) + labelInset - iconInset) : 0
+  // From the label's left edge to the icon's right, for marks that span both.
+  readonly property real paintedContentWidth: content.width - labelInset - iconInset
   // A label shifts the icon within the centered group.
   readonly property real opticalCenterErrorX:
     content.x + opticalCanvas.x + (glyph.visible ? glyph.paintedCenterX : customIcon.width / 2 + customIcon.centerErrorX) - root.width / 2
-      - (label.visible ? (label.implicitWidth + Style.space(4)) / 2 : 0)
+      - labelExtent / 2
   readonly property real opticalCenterErrorY:
     content.y + (glyph.visible ? glyph.paintedCenterY : customIcon.height / 2 + customIcon.centerErrorY) - root.height / 2
   readonly property real glyphPaintedWidth: glyph.visible ? glyph.paintedWidth : 0
@@ -28,9 +43,10 @@ WidgetButton {
   readonly property rect componentSourceBounds: customIcon.sourceBounds
 
   labelVisible: false
-  hasVisualContent: text !== "" || iconComponent !== null || labelText !== ""
+  hasVisualContent: text !== "" || iconComponent !== null || symbol !== "" || labelText !== ""
   fontSize: Style.bar.iconFont
-  fixedWidth: vertical ? -1 : slotSize
+  // A label widens the slot by what it adds, so the margins stay an icon's.
+  fixedWidth: vertical ? -1 : slotSize + labelExtent
   fixedHeight: vertical ? slotSize : -1
 
   Item {
@@ -41,7 +57,7 @@ WidgetButton {
     // The icon draws here rather than in WidgetButton's own label, so it takes
     // the press scale here too.
     scale: root.pressScale
-    width: root.canvasSize + (label.visible ? label.implicitWidth + Style.space(4) : 0)
+    width: root.canvasSize + root.labelExtent
     height: root.canvasSize
 
     Text {
@@ -52,26 +68,29 @@ WidgetButton {
       font.family: root.fontFamily
       font.pixelSize: root.fontSize
       color: root.active && root.useActiveColor ? root.activeColor : root.foreground
-      y: (parent.height - height) / 2
-        + (labelMetrics.descent - labelMetrics.ascent + labelMetrics.tightBoundingRect("0").height) / 2
+      x: root.labelInset
+      // The figures center on the icon, measured as OpticalGlyph measures.
+      y: parent.height / 2 - (baselineOffset + (figureMetrics.tightBoundingRect.y + figureMetrics.tightBoundingRect.height / 2) / 100)
       renderType: Text.NativeRendering
     }
 
-    FontMetrics {
-      id: labelMetrics
-      font: label.font
+    TextMetrics {
+      id: figureMetrics
+      font.family: label.font.family
+      font.pixelSize: label.font.pixelSize * 100
+      text: "0"
     }
 
     Item {
       id: opticalCanvas
-      x: label.visible ? label.implicitWidth + Style.space(4) : 0
+      x: root.labelExtent
       width: root.canvasSize
       height: root.canvasSize
 
       OpticalGlyph {
         id: glyph
         anchors.fill: parent
-        visible: root.iconComponent === null
+        visible: root.iconComponent === null && !root.symbolShown
         text: root.text
         fontFamily: root.fontFamily
         fontSize: root.fontSize
@@ -84,9 +103,16 @@ WidgetButton {
       BarIconContent {
         id: customIcon
         anchors.fill: parent
-        visible: root.iconComponent !== null
+        visible: root.iconComponent !== null && !root.symbolShown
         sourceComponent: root.iconComponent
         sourceSize: root.opticalSize
+      }
+
+      SymbolIcon {
+        anchors.centerIn: parent
+        visible: root.symbolShown
+        name: root.symbolShown ? root.symbol : ""
+        color: root.active && root.useActiveColor ? root.activeColor : root.foreground
       }
 
       Rectangle {

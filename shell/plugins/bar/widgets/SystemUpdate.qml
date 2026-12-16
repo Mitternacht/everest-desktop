@@ -1,6 +1,6 @@
 import QtQuick
-import Quickshell
 import Quickshell.Io
+import Quickshell.Networking
 import qs.Commons
 import qs.Ui
 
@@ -9,15 +9,35 @@ BarWidget {
   moduleName: "omarchy.system-update"
 
   property bool updateAvailable: false
+  // A refresh asked for while a check is running (say, the network coming back
+  // during a check that started offline) runs once that check exits.
+  property bool refreshPending: false
 
   function refresh() {
-    if (!updateProc.running) updateProc.running = true
+    if (updateProc.running) refreshPending = true
+    else updateProc.running = true
   }
 
   function clear() { updateAvailable = false }
 
+  // The Software Update window, if it is up, rereads what an update changed.
+  function tellWindow() {
+    var shell = root.bar ? root.bar.shell : null
+    if (shell && typeof shell.callIfLoaded === "function") shell.callIfLoaded("everest.software-update", "updated", "")
+  }
+
   function runUpdate() {
     if (root.bar) root.bar.run("omarchy-launch-floating-terminal-with-presentation omarchy-update")
+  }
+
+  // "action": "window" on the bar entry opens the Software Update window,
+  // which offers the update itself; right-click still starts it straight away.
+  readonly property bool opensWindow: setting("action", "") === "window"
+
+  function press(pressed) {
+    var shell = root.bar ? root.bar.shell : null
+    if (!opensWindow || pressed === Qt.RightButton || !shell || typeof shell.toggle !== "function") runUpdate()
+    else shell.toggle("everest.software-update", "{}")
   }
 
   visible: updateAvailable
@@ -33,6 +53,7 @@ BarWidget {
 
     function clear(): void {
       root.broadcast("clear")
+      root.tellWindow()
     }
   }
 
@@ -41,8 +62,17 @@ BarWidget {
     command: ["omarchy-update-available"]
     onExited: function(exitCode) {
       root.updateAvailable = exitCode === 0
+      if (root.refreshPending) {
+        root.refreshPending = false
+        Qt.callLater(root.refresh)
+      }
     }
   }
+
+  // Recheck as soon as NetworkManager reports full internet connectivity, so a
+  // check that ran before Wi-Fi came up doesn't hide the icon for six hours.
+  readonly property bool online: Networking.connectivity === NetworkConnectivity.Full
+  onOnlineChanged: if (online) root.refresh()
 
   Timer {
     interval: 21600000
@@ -59,6 +89,6 @@ BarWidget {
     text: "\uf021"
     slotSize: Style.bar.statusSlot
     tooltipText: I18n.t("bar.pendingUpdates")
-    onPressed: root.runUpdate()
+    onPressed: function(button) { root.press(button) }
   }
 }

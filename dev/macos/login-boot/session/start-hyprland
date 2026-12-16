@@ -1,0 +1,4 @@
+#!/bin/bash
+set -euo pipefail
+source "@@SESSION@@/guard"
+exec /usr/lib/ld-linux-x86-64.so.2 --library-path "@@PREFIX@@/usr/lib" "@@PREFIX@@/usr/bin/start-hyprland" --path "@@SESSION@@/bin/Hyprland" -- --config "@@SESSION@@/hyprland.lua" "$@"

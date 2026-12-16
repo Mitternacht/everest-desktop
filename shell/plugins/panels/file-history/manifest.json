@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "everest.file-history",
+  "name": "File History",
+  "version": "0.1.0",
+  "author": "Everest Desktop",
+  "description": "Browse home folder snapshots and restore earlier versions of files",
+  "kinds": ["panel"],
+  "entryPoints": { "panel": "FileHistory.qml" }
+}

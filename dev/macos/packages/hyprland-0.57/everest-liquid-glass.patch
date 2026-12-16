@@ -1,0 +1,2934 @@
+diff --git i/src/config/values/ConfigValues.cpp w/src/config/values/ConfigValues.cpp
+index c8b027a..6102676 100644
+--- i/src/config/values/ConfigValues.cpp
++++ w/src/config/values/ConfigValues.cpp
+@@ -281,8 +281,8 @@ std::vector<SP<IValue>> Values::getConfigValues() {
+         MS<Float>("decoration:blur:glass:size", "pattern size for glass blur types in pixels", 40.F, {.min = 4, .max = 512, .refresh = Supplementary::REFRESH_BLUR_FB}),
+         MS<Float>("decoration:blur:glass:roughness", "strength of the glass relief shading", 1.F, {.min = 0, .max = 1, .refresh = Supplementary::REFRESH_BLUR_FB}),
+ 
+-        MS<Float>("decoration:blur:acrylic:refraction", "maximum acrylic lens displacement in pixels", 24.F, {.min = 0, .max = 48, .refresh = Supplementary::REFRESH_BLUR_FB}),
+-        MS<Float>("decoration:blur:acrylic:bulb", "width of the curved acrylic edge in pixels", 48.F, {.min = 4, .max = 256, .refresh = Supplementary::REFRESH_BLUR_FB}),
++        MS<Float>("decoration:blur:acrylic:refraction", "maximum acrylic lens displacement in pixels (logical pixels with acrylic:liquid)", 24.F, {.min = 0, .max = 48, .refresh = Supplementary::REFRESH_BLUR_FB}),
++        MS<Float>("decoration:blur:acrylic:bulb", "width of the curved acrylic edge in pixels (logical pixels with acrylic:liquid)", 48.F, {.min = 4, .max = 256, .refresh = Supplementary::REFRESH_BLUR_FB}),
+         MS<Float>("decoration:blur:acrylic:clarity", "amount of sharp backdrop transmitted through the acrylic surface", 0.82F,
+                   {.min = 0, .max = 1, .refresh = Supplementary::REFRESH_BLUR_FB}),
+         MS<Float>("decoration:blur:acrylic:aberration", "relative chromatic separation in the acrylic lens", 0.025F,
+@@ -292,10 +292,33 @@ std::vector<SP<IValue>> Values::getConfigValues() {
+                   {.min = 0, .max = 1, .refresh = Supplementary::REFRESH_BLUR_FB}),
+         MS<Int>("decoration:blur:acrylic:lens", "acrylic rim profile: smooth (hand-tuned curve) or glass (a thick glass rim refracting by Snell's law)", 0,
+                 {.map = OptionMap{{"smooth", 0}, {"glass", 1}}, .refresh = Supplementary::REFRESH_BLUR_FB}),
+-        // Everest: the clear acrylic a client can ask for per card.
+-        MS<Float>("decoration:blur:acrylic:clear:refraction", "maximum clear acrylic lens displacement in pixels", 30.F,
++        // Everest: liquid glass, a reduced-resolution backdrop pyramid and a single lens pass per card.
++        MS<Bool>("decoration:blur:acrylic:liquid", "render acrylic as Everest liquid glass from a reduced-resolution backdrop", false,
++                 {.refresh = Supplementary::REFRESH_BLUR_FB}),
++        MS<Int>("decoration:blur:acrylic:levels", "liquid glass backdrop levels; the frosted layer comes up from 1/2^levels resolution, and outputs at scale 1.5 and up use one level more, at most 5", 4,
++                {.min = 2, .max = 5, .refresh = Supplementary::REFRESH_BLUR_FB}),
++        MS<Float>("decoration:blur:acrylic:shadow", "opacity of the shadow liquid glass casts", 0.24F, {.min = 0, .max = 1, .refresh = Supplementary::REFRESH_BLUR_FB}),
++        MS<Float>("decoration:blur:acrylic:shadow_size", "blur radius of the liquid glass shadow in logical pixels", 28.F,
++                  {.min = 0, .max = 96, .refresh = Supplementary::REFRESH_BLUR_FB}),
++        MS<Float>("decoration:blur:acrylic:shadow_offset", "downward offset of the liquid glass shadow in logical pixels", 8.F,
+                   {.min = 0, .max = 48, .refresh = Supplementary::REFRESH_BLUR_FB}),
+-        MS<Float>("decoration:blur:acrylic:clear:bulb", "width of the curved clear acrylic edge in pixels", 22.F,
++        MS<Float>("decoration:blur:acrylic:rim", "strength of the specular rim light on liquid glass", 0.6F, {.min = 0, .max = 2, .refresh = Supplementary::REFRESH_BLUR_FB}),
++        MS<Float>("decoration:blur:acrylic:glow", "strength of the glow across the liquid glass bezel", 0.07F, {.min = 0, .max = 1, .refresh = Supplementary::REFRESH_BLUR_FB}),
++        MS<Float>("decoration:blur:acrylic:saturation", "backdrop saturation inside liquid glass", 1.2F, {.min = 0, .max = 2, .refresh = Supplementary::REFRESH_BLUR_FB}),
++        MS<Float>("decoration:blur:acrylic:caustic", "strength of the backdrop light pooled inside the far rim of liquid glass", 0.6F,
++                  {.min = 0, .max = 1, .refresh = Supplementary::REFRESH_BLUR_FB}),
++        MS<Float>("decoration:blur:acrylic:magnify", "how much the face of liquid glass enlarges the backdrop", 0.14F, {.min = 0, .max = 0.25, .refresh = Supplementary::REFRESH_BLUR_FB}),
++        MS<Float>("decoration:blur:acrylic:depth", "strength of the shade inside the lit rim of liquid glass", 0.6F, {.min = 0, .max = 1, .refresh = Supplementary::REFRESH_BLUR_FB}),
++        MS<Float>("decoration:blur:acrylic:prism", "strength of the coloured light inside liquid glass, rising from its lower edge (0 = off)", 0.F,
++                  {.min = 0, .max = 1, .refresh = Supplementary::REFRESH_BLUR_FB}),
++        MS<Float>("decoration:blur:acrylic:prism_reach", "how far the prism light rises into liquid glass from its lower edge, in logical pixels", 40.F,
++                  {.min = 1, .max = 512, .refresh = Supplementary::REFRESH_BLUR_FB}),
++        MS<Gradient>("decoration:blur:acrylic:prism_colors", "colours of the prism light, as a border gradient: up to 10, across the glass at the gradient's angle",
++                     CHyprColor{0xffffffff}, {.refresh = Supplementary::REFRESH_BLUR_FB}),
++        // Everest: the clear acrylic a client can ask for per card.
++        MS<Float>("decoration:blur:acrylic:clear:refraction", "maximum clear acrylic lens displacement in pixels (logical pixels with acrylic:liquid)", 30.F,
++                  {.min = 0, .max = 48, .refresh = Supplementary::REFRESH_BLUR_FB}),
++        MS<Float>("decoration:blur:acrylic:clear:bulb", "width of the curved clear acrylic edge in pixels (logical pixels with acrylic:liquid)", 22.F,
+                   {.min = 4, .max = 256, .refresh = Supplementary::REFRESH_BLUR_FB}),
+         MS<Float>("decoration:blur:acrylic:clear:clarity", "amount of sharp backdrop transmitted through clear acrylic", 0.86F,
+                   {.min = 0, .max = 1, .refresh = Supplementary::REFRESH_BLUR_FB}),
+@@ -307,6 +330,10 @@ std::vector<SP<IValue>> Values::getConfigValues() {
+                   {.min = 0, .max = 1, .refresh = Supplementary::REFRESH_BLUR_FB}),
+         MS<Int>("decoration:blur:acrylic:clear:lens", "clear acrylic rim profile: smooth or glass", 0,
+                 {.map = OptionMap{{"smooth", 0}, {"glass", 1}}, .refresh = Supplementary::REFRESH_BLUR_FB}),
++        MS<Float>("decoration:blur:acrylic:clear:prism", "strength of the prism light inside clear liquid glass (0 = off)", 0.F,
++                  {.min = 0, .max = 1, .refresh = Supplementary::REFRESH_BLUR_FB}),
++        MS<Float>("decoration:blur:acrylic:clear:prism_reach", "how far the prism light rises into clear liquid glass, in logical pixels", 40.F,
++                  {.min = 1, .max = 512, .refresh = Supplementary::REFRESH_BLUR_FB}),
+ 
+         MS<Float>("decoration:blur:drops:speed", "animation speed for drops blur. 0 disables the animation. Enabling will significantly increase GPU usage.", 3.F,
+                   {.min = 0, .max = 10, .refresh = Supplementary::REFRESH_BLUR_FB}),
+diff --git i/src/desktop/state/LayerFadeout.cpp w/src/desktop/state/LayerFadeout.cpp
+index 3fc4f21..472c4a4 100644
+--- i/src/desktop/state/LayerFadeout.cpp
++++ w/src/desktop/state/LayerFadeout.cpp
+@@ -6,6 +6,7 @@
+ #include "../../output/Monitor.hpp"
+ #include "../../protocols/LayerShell.hpp"
+ #include "../../render/Framebuffer.hpp"
++#include "../../render/LayerMaterialShape.hpp"
+ #include "../../render/Renderer.hpp"
+ 
+ #include <algorithm>
+@@ -64,6 +65,11 @@ SP<CLayerFadeout> CLayerFadeout::create(PHLLS layer, SP<Render::IFramebuffer> sn
+         fadeout->m_effects.dimAroundAlpha = *PDIMAROUND;
+ 
+     fadeout->m_effects.textureBlur.enabled = shouldBlurLayer(layer);
++    // Everest liquid glass: a layer registered with zero shapes had no glass
++    // when it closed (renderLayer draws it with no blur), so its snapshot fades
++    // out with none either.
++    if (const auto GROUP = Render::LayerMaterial::find(layer->m_namespace, MONITOR->m_name); GROUP && GROUP->count == 0)
++        fadeout->m_effects.textureBlur.enabled = false;
+     if (fadeout->m_effects.textureBlur.enabled)
+         fadeout->m_effects.textureBlur.ignoreAlpha = layer->m_ruleApplicator->ignoreAlpha().valueOr(0.01F);
+ 
+diff --git i/src/ipc/s1/Commands.cpp w/src/ipc/s1/Commands.cpp
+index 62f2d52..12fdfb4 100644
+--- i/src/ipc/s1/Commands.cpp
++++ w/src/ipc/s1/Commands.cpp
+@@ -73,6 +73,7 @@ using namespace Hyprutils::String;
+ #include "../../notification/NotificationOverlay.hpp"
+ #include "../../render/Renderer.hpp"
+ #include "../../render/LayerMaterialShape.hpp"
++#include "../../render/gl/blur/Acrylic.hpp"
+ #include "../../render/OpenGL.hpp"
+ #include "../../layout/space/Space.hpp"
+ #include "../../layout/algorithm/Algorithm.hpp"
+@@ -1335,46 +1336,85 @@ static std::string dispatchRequest(eHyprCtlOutputFormat format, std::string in)
+     in = in.substr(in.find_first_of(' ') + 1);
+ 
+     // Private opt-in shell material geometry. Handle before Lua expression parsing.
++    // material_shape registers one card, material_group up to 16 shapes that the
++    // liquid glass finish joins; both write the same (namespace, monitor) entry.
+     constexpr std::string_view MATERIAL_PREFIX = "everest:material_shape ";
+-    if (in.starts_with(MATERIAL_PREFIX)) {
+-        const std::string_view args = std::string_view(in).substr(MATERIAL_PREFIX.size());
++    constexpr std::string_view GROUP_PREFIX    = "everest:material_group ";
++    const bool                 GROUP           = in.starts_with(GROUP_PREFIX);
++    if (GROUP || in.starts_with(MATERIAL_PREFIX)) {
++        const std::string_view args = std::string_view(in).substr(GROUP ? GROUP_PREFIX.size() : MATERIAL_PREFIX.size());
+         if (args == "list")
+             return Render::LayerMaterial::list();
+-        const auto update = Render::LayerMaterial::parse(args);
+-        if (!update)
+-            return "invalid material shape: expected "
+-                   "namespace,monitor,x,y,width,height,radius,power[,clip[,regular|clear]]";
+-        const auto monitor = State::monitorState()->query().name(update->monitor).run();
++        std::optional<Render::LayerMaterial::SGroupUpdate> group;
++        std::optional<Render::LayerMaterial::SUpdate>      shape;
++        if (GROUP) {
++            group = Render::LayerMaterial::parseGroup(args);
++            if (!group)
++                return "invalid material group: expected "
++                       "namespace,monitor,clip,regular|clear,merge,strength,thickness,shadow,pointer"
++                       "[|x,y,width,height,radius,power,strength]... (at most 16 shapes)";
++        } else {
++            shape = Render::LayerMaterial::parse(args);
++            if (!shape)
++                return "invalid material shape: expected "
++                       "namespace,monitor,x,y,width,height,radius,power[,clip[,regular|clear]]";
++        }
++        const std::string& layerNamespace = group ? group->layerNamespace : shape->layerNamespace;
++        const std::string& monitorName    = group ? group->monitor : shape->monitor;
++        const auto         monitor        = State::monitorState()->query().name(monitorName).run();
+         // A clear must also work after an output disappears.
+-        if (!monitor && update->shape.width != 0)
+-            return "material shape monitor not found";
+-        const auto previous = Render::LayerMaterial::find(update->layerNamespace, update->monitor);
+-        if (!Render::LayerMaterial::update(*update))
+-            return "material shape limit reached";
++        if (!monitor && (group || shape->shape.width != 0))
++            return GROUP ? "material group monitor not found" : "material shape monitor not found";
++        // By value: the update below replaces the entry.
++        std::optional<Render::LayerMaterial::SGroup> previous;
++        if (const auto entry = Render::LayerMaterial::find(layerNamespace, monitorName))
++            previous = *entry;
++        if (!(group ? Render::LayerMaterial::update(*group) : Render::LayerMaterial::update(*shape)))
++            return GROUP ? "material group limit reached" : "material shape limit reached";
+         if (monitor) {
+-            const auto next = Render::LayerMaterial::find(update->layerNamespace, update->monitor);
++            const auto                          next = Render::LayerMaterial::find(layerNamespace, monitorName);
+             const Render::LayerMaterial::SShape viewport{0, 0, monitor->m_transformedSize.x, monitor->m_transformedSize.y};
++            const double                        shadowReach = Render::GL::acrylicLiquidShadowReach();
+             for (const auto& layers : monitor->m_layerSurfaceLayers) {
+                 for (const auto& reference : layers) {
+                     const auto layer = reference.lock();
+-                    if (!layer || layer->m_namespace != update->layerNamespace || !layer->wlSurface() || !layer->wlSurface()->resource())
++                    if (!layer || layer->m_namespace != layerNamespace || !layer->wlSurface() || !layer->wlSurface()->resource())
+                         continue;
+                     const auto position = (layer->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT) - monitor->m_position) * monitor->m_scale;
+                     const auto size = layer->size(Desktop::View::IGeometric::GEOMETRIC_CURRENT) * monitor->m_scale;
+                     const auto logical = layer->wlSurface()->resource()->m_current.size;
+                     const Render::LayerMaterial::SShape textureBox{position.x, position.y, size.x, size.y};
+-                    for (const auto& shape : {previous, next}) {
+-                        if (!shape)
+-                            continue;
+-                        const auto projected = Render::LayerMaterial::toTexture(*shape, textureBox, logical.x, logical.y);
++                    const auto                          damageLayer = [&] {
++                        if (const auto bounds = Render::LayerMaterial::rasterBounds(textureBox, viewport))
++                            monitor->addDamage(CBox{bounds->x, bounds->y, bounds->width, bounds->height});
++                    };
++                    const auto damageEntry = [&](const Render::LayerMaterial::SGroup* entry, bool otherRegistered) {
++                        if (!entry)
++                            return;
++                        if (entry->count == 0) {
++                            // No glass is drawn for a registered-empty layer. Only
++                            // against no registration at all, where the whole layer
++                            // blurs, does the picture differ.
++                            if (!otherRegistered)
++                                damageLayer();
++                            return;
++                        }
++                        const auto projected = Render::LayerMaterial::projectGroup(*entry, textureBox, logical.x, logical.y);
+                         if (!projected)
+-                            continue;
++                            return;
+                         // An unrestricted client may also paint a menu outside
+                         // its optical card; cover that layer, never the monitor.
+-                        const auto bounds = Render::LayerMaterial::rasterBounds(shape->clip ? *projected : textureBox, viewport);
+-                        if (bounds)
+-                            monitor->addDamage(CBox{bounds->x, bounds->y, bounds->width, bounds->height});
+-                    }
++                        if (!entry->clip) {
++                            damageLayer();
++                            return;
++                        }
++                        // Old and new outline, swell, shadow and hairline included.
++                        const auto bounds = Render::LayerMaterial::groupBounds(*projected, viewport, shadowReach * projected->scale);
++                        for (size_t i = 0; i < bounds.count; ++i)
++                            monitor->addDamage(CBox{bounds.rects[i].x, bounds.rects[i].y, bounds.rects[i].width, bounds.rects[i].height});
++                    };
++                    damageEntry(previous ? &*previous : nullptr, next != nullptr);
++                    damageEntry(next, previous.has_value());
+                 }
+             }
+         }
+@@ -2113,9 +2153,17 @@ static std::string reloadShaders(eHyprCtlOutputFormat format, std::string reques
+     if (vars.size() > 2)
+         return "too many args";
+ 
+-    if (g_pHyprOpenGL && g_pHyprRenderer->reloadShaders(vars.size() == 2 ? vars[1] : ""))
++    if (g_pHyprOpenGL && g_pHyprRenderer->reloadShaders(vars.size() == 2 ? vars[1] : "")) {
++        // Everest: the finish that is loaded decides whether liquid glass is
++        // drawn, so what is on screen is drawn again with the new programs.
++        for (const auto& monitor : State::monitorState()->monitors()) {
++            if (!monitor)
++                continue;
++            monitor->m_blurFBDirty = true;
++            g_pHyprRenderer->damageMonitor(monitor);
++        }
+         return format == FORMAT_JSON ? "{\"ok\": true}" : "ok";
+-    else
++    } else
+         return format == FORMAT_JSON ? "{\"ok\": false}" : "error";
+ }
+ 
+diff --git i/src/managers/input/InputManager.cpp w/src/managers/input/InputManager.cpp
+index b39f439..4f73113 100644
+--- i/src/managers/input/InputManager.cpp
++++ w/src/managers/input/InputManager.cpp
+@@ -56,6 +56,8 @@
+ #include "../../event/EventBus.hpp"
+ 
+ #include "../../render/Renderer.hpp"
++#include "../../render/LayerMaterialShape.hpp"
++#include "../../render/gl/blur/Acrylic.hpp"
+ #include "trackpad/TrackpadGestures.hpp"
+ #include "../../pointer/cursor/CursorShapeOverrideController.hpp"
+ 
+@@ -246,6 +248,29 @@ void CInputManager::sendMotionEventsToFocused() {
+     g_pSeatManager->setPointerFocus(surface, local);
+ }
+ 
++// Everest liquid glass: a group with a pointer light is lit from the cursor,
++// which the acrylic finish reads when it draws (LIQUID_POINTER_RADIUS there).
++// Redraw the light where it was and where it is now, on every output it touches.
++static void damageLiquidPointerLight() {
++    static constexpr double RADIUS = 140; // logical px
++    static Vector2D         last;
++    static bool             lit = false;
++
++    // Only the liquid finish reads the cursor.
++    if (!Render::GL::acrylicLiquidActive())
++        return;
++
++    const auto POSITION = g_pInputManager->getMouseCoordsInternal();
++    if (lit && POSITION == last)
++        return;
++
++    if (lit)
++        g_pHyprRenderer->damageBox(CBox{last.x - RADIUS, last.y - RADIUS, RADIUS * 2, RADIUS * 2});
++    g_pHyprRenderer->damageBox(CBox{POSITION.x - RADIUS, POSITION.y - RADIUS, RADIUS * 2, RADIUS * 2});
++    last = POSITION;
++    lit  = true;
++}
++
+ void CInputManager::mouseMoveUnified(uint32_t time, bool refocus, bool mouse, std::optional<Vector2D> overridePos, bool pointerOnly) {
+     if (!pointerOnly)
+         m_lastInputMouse = mouse;
+@@ -253,6 +278,10 @@ void CInputManager::mouseMoveUnified(uint32_t time, bool refocus, bool mouse, st
+     if (g_pCompositor->m_isShuttingDown)
+         return;
+ 
++    // One integer test while no group is lit.
++    if (Render::LayerMaterial::pointerLit > 0)
++        damageLiquidPointerLight();
++
+     Vector2D const mouseCoords        = overridePos.value_or(getMouseCoordsInternal());
+     auto const     MOUSECOORDSFLOORED = mouseCoords.floor();
+ 
+diff --git i/src/render/ElementRenderer.cpp w/src/render/ElementRenderer.cpp
+index 6649907..9c86285 100644
+--- i/src/render/ElementRenderer.cpp
++++ w/src/render/ElementRenderer.cpp
+@@ -2,11 +2,15 @@
+ #include "SceneResources.hpp"
+ #include "Renderer.hpp"
+ #include "LayerMaterialShape.hpp"
++#include "gl/blur/Acrylic.hpp"
++#include "../config/ConfigValue.hpp"
+ #include "../desktop/view/LayerSurface.hpp"
+ #include "../layout/LayoutManager.hpp"
+ #include "../desktop/view/window/Window.hpp"
+ #include "../desktop/view/window/WindowEffectsController.hpp"
+ #include "../desktop/view/window/WindowPresentation.hpp"
++#include "../managers/fullscreen/FullscreenController.hpp"
++#include "decorations/IHyprWindowDecoration.hpp"
+ #include "render/pass/ClearPassElement.hpp"
+ #include "render/transformer/TransformerList.hpp"
+ #include <hyprutils/memory/SharedPtr.hpp>
+@@ -18,6 +22,63 @@
+ 
+ using namespace Render;
+ 
++// Everest liquid glass: how far a window's glass reaches past its main surface,
++// in logical pixels. Decorations drawn as a seamless part of the window join
++// it (the titlebars plugin's bar); the border and the shadow stay outside, and
++// so does everything while the window draws no decorations (fullscreen).
++static LayerMaterial::SEdges windowGlassEdges(PHLWINDOW window) {
++    LayerMaterial::SEdges edges;
++    if (!window || !g_pDecorationPositioner || window->backend().traits().suggestsNoBorder ||
++        Fullscreen::controller()->getFullscreenModes(window).internal == Fullscreen::FSMODE_FULLSCREEN)
++        return edges;
++
++    const CBox MAIN = window->getWindowMainSurfaceBox();
++    for (auto const& deco : window->presentation().decorations()) {
++        if (!deco || !(deco->getDecorationFlags() & DECORATION_PART_OF_MAIN_WINDOW))
++            continue;
++        const auto TYPE = deco->getDecorationType();
++        if (TYPE == DECORATION_BORDER || TYPE == DECORATION_SHADOW || TYPE == DECORATION_INNER_GLOW)
++            continue;
++        // A hidden bar turns absolute with nothing reserved.
++        if (deco->getPositioningInfo().policy != DECORATION_POSITION_STICKY)
++            continue;
++        const CBox BOX = g_pDecorationPositioner->getWindowDecorationBox(deco.get());
++        LayerMaterial::cover(edges, LayerMaterial::reach({MAIN.x, MAIN.y, MAIN.w, MAIN.h}, {BOX.x, BOX.y, BOX.w, BOX.h}));
++    }
++    return edges;
++}
++
++std::optional<CBox> Render::windowGlassSlab(PHLWINDOW window, const CBox& windowBox, double scale) {
++    const auto EDGES = windowGlassEdges(window);
++    if (!LayerMaterial::reaches(EDGES))
++        return std::nullopt;
++    const auto SLAB = LayerMaterial::windowSlab({windowBox.x, windowBox.y, windowBox.w, windowBox.h}, EDGES, scale);
++    return CBox{SLAB.x, SLAB.y, SLAB.width, SLAB.height};
++}
++
++std::optional<SBlurShape> Render::windowGlassShape(PHLWINDOW window, PHLMONITOR monitor, const SWindowRenderPresentation& presentation) {
++    if (!window || !monitor)
++        return std::nullopt;
++
++    // The main surface's blur pattern box, as drawSurface builds it from
++    // renderWindow's position, and its rounding.
++    const auto POS  = window->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT) + presentation.workspaceOffset + presentation.floatingOffset - monitor->m_position;
++    const auto SIZE = window->size(Desktop::View::IGeometric::GEOMETRIC_CURRENT);
++    CBox       windowBox = {POS.x, POS.y, std::max(SIZE.x, 5.0), std::max(SIZE.y, 5.0)};
++    windowBox.scale(monitor->m_scale).round();
++
++    const auto SLAB = windowGlassSlab(window, windowBox, monitor->m_scale);
++    if (!SLAB)
++        return std::nullopt;
++
++    const int ROUND = sc<int>(window->presentation().rounding() * monitor->m_scale) - 1;
++    return SBlurShape{
++        .box           = *SLAB,
++        .radius        = sc<float>(std::max(ROUND, 0)),
++        .roundingPower = window->presentation().roundingPower(),
++    };
++}
++
+ void IElementRenderer::drawElement(CRenderContext& ctx, WP<IPassElement> element, const CRegion& damage) {
+     if (!element)
+         return;
+@@ -513,6 +574,8 @@ void IElementRenderer::drawTex(CRenderContext& ctx, WP<CTexPassElement> element,
+ 
+         //   vvv TODO: layered blur fbs?
+         SP<IFramebuffer> blurredFB;
++        // How far a window's glass slab reaches past its main surface.
++        std::optional<LayerMaterial::SEdges> slabReach;
+         if (element->m_data.blockBlurOptimization.value_or(false)) {
+             inverseOpaque.translate(box.pos());
+             m_renderData.renderModif.applyToRegion(inverseOpaque);
+@@ -523,6 +586,22 @@ void IElementRenderer::drawTex(CRenderContext& ctx, WP<CTexPassElement> element,
+             bool boundedMaterial = false;
+             if (!element->m_data.blurShapeInvalid) {
+                 auto shapeBox = box;
++                // A window's main surface: its glass takes in its titlebar.
++                if (const auto owner = element->m_data.blurOwner.lock(); owner && element->m_data.blurPatternBox && element->m_data.surface == owner->wlSurface()->resource()) {
++                    if (const auto slab = windowGlassSlab(owner, *element->m_data.blurPatternBox, m_renderData.pMonitor->m_scale)) {
++                        shapeBox            = *slab;
++                        const auto& pattern = *element->m_data.blurPatternBox;
++                        // A surface that is the window, not one drawing its own
++                        // shadow margins around it.
++                        if (std::abs(box.x - pattern.x) < 1 && std::abs(box.y - pattern.y) < 1 && std::abs(box.w - pattern.w) < 1 && std::abs(box.h - pattern.h) < 1)
++                            slabReach = LayerMaterial::SEdges{
++                                .left   = pattern.x - slab->x,
++                                .top    = pattern.y - slab->y,
++                                .right  = slab->x + slab->w - (pattern.x + pattern.w),
++                                .bottom = slab->y + slab->h - (pattern.y + pattern.h),
++                            };
++                    }
++                }
+                 m_renderData.renderModif.applyToBox(shapeBox);
+                 if (std::abs(shapeBox.rot) < 0.0001F)
+                     shape = SBlurShape{
+@@ -533,22 +612,44 @@ void IElementRenderer::drawTex(CRenderContext& ctx, WP<CTexPassElement> element,
+             }
+             // Refraction follows the client card, while texture/clip geometry
+             // remains the full layer surface (outside-click regions included).
++            // Everest liquid glass: the layer registers a group of shapes. The
++            // blur structs stay as plugins compiled them, so the group reaches
++            // the finish through LayerMaterial::activeGroup.
++            std::optional<LayerMaterial::SProjectedGroup> group;
+             if (const auto layer = element->m_data.currentLS.lock(); layer && element->m_data.surface == layer->wlSurface()->resource()) {
+                 const auto monitor = layer->m_monitor.lock();
+                 if (const auto local = LayerMaterial::find(layer->m_namespace, monitor ? monitor->m_name : m_renderData.pMonitor->m_name)) {
++                    if (local->count == 0) {
++                        // Registered-empty: this layer has no glass right now.
++                        element->m_data.blur = false;
++                        transformClipRegion();
++                        draw(ctx, element, damage);
++                        return;
++                    }
+                     const auto surfaceSize = element->m_data.surface->m_current.size;
+                     // Match the actual texture draw: a center scale belongs to
+                     // the whole layer, not independently to the smaller card.
+                     auto textureBox = box;
+                     m_renderData.renderModif.applyToBox(textureBox);
+                     if (std::abs(textureBox.rot) < 0.0001F) {
+-                        if (const auto projected = LayerMaterial::toTexture(*local, {textureBox.x, textureBox.y, textureBox.w, textureBox.h}, surfaceSize.x, surfaceSize.y)) {
+-                            const CBox materialBox{projected->x, projected->y, projected->width, projected->height};
+-                            shape              = SBlurShape{
+-                                .box           = materialBox,
+-                                .radius        = sc<float>(projected->radius),
+-                                .roundingPower = sc<float>(projected->power),
+-                                .clearGlass    = projected->glass == LayerMaterial::EGlass::CLEAR,
++                        if (auto projected = LayerMaterial::projectGroup(*local, {textureBox.x, textureBox.y, textureBox.w, textureBox.h}, surfaceSize.x, surfaceSize.y)) {
++                            // Paths that draw one card take the first shape, or
++                            // for several the box around them with the roundest corner.
++                            const auto& first = projected->shapes[0];
++                            double      left = first.x, top = first.y, right = first.x + first.width, bottom = first.y + first.height, radius = first.radius;
++                            for (size_t i = 1; i < projected->count; ++i) {
++                                const auto& member = projected->shapes[i];
++                                left               = std::min(left, member.x);
++                                top                = std::min(top, member.y);
++                                right              = std::max(right, member.x + member.width);
++                                bottom             = std::max(bottom, member.y + member.height);
++                                radius             = std::max(radius, member.radius);
++                            }
++                            shape = SBlurShape{
++                                .box           = CBox{left, top, right - left, bottom - top},
++                                .radius        = sc<float>(radius),
++                                .roundingPower = sc<float>(first.power),
++                                .clearGlass    = projected->clear,
+                             };
+                             const bool centerScale = std::ranges::any_of(m_renderData.renderModif.modifs, [](const auto& modif) {
+                                 return modif.first == SRenderModifData::RMOD_TYPE_SCALECENTER;
+@@ -556,16 +657,26 @@ void IElementRenderer::drawTex(CRenderContext& ctx, WP<CTexPassElement> element,
+                             const bool rotation = std::ranges::any_of(m_renderData.renderModif.modifs, [](const auto& modif) {
+                                 return modif.first == SRenderModifData::RMOD_TYPE_ROTATE || modif.first == SRenderModifData::RMOD_TYPE_ROTATECENTER;
+                             });
+-                            if (LayerMaterial::canClip(projected->clip, m_renderData.renderModif.enabled, centerScale, rotation)) {
+-                                boundedMaterial = true;
+-                                const auto bounds = LayerMaterial::rasterBounds(
+-                                    {materialBox.x, materialBox.y, materialBox.w, materialBox.h},
+-                                    {0, 0, m_renderData.pMonitor->m_transformedSize.x, m_renderData.pMonitor->m_transformedSize.y});
+-                                if (bounds)
+-                                    inverseOpaque.intersect(CBox{bounds->x, bounds->y, bounds->width, bounds->height});
+-                                else
+-                                    inverseOpaque.clear();
++                            if (LayerMaterial::canClip(local->clip, m_renderData.renderModif.enabled, centerScale, rotation)) {
++                                static auto PSHADERBLEND = CConfigValue<Config::INTEGER>("render:use_shader_blur_blend");
++                                boundedMaterial          = true;
++                                // The finish can only replace the stencil where the blurred
++                                // buffer is composited pixel for pixel: the shader blend draws
++                                // it across the whole quad, and under a render modifier the
++                                // quad is transformed while its UVs are not.
++                                const bool MODIFIED = m_renderData.renderModif.enabled && !m_renderData.renderModif.modifs.empty();
++                                projected->bounded  = !MODIFIED && !*PSHADERBLEND && !element->m_data.forceBlurBlend;
++                                // The outline of a group swells where shapes merge, and a
++                                // bounded liquid group draws its own shadow and hairline.
++                                const auto bounds =
++                                    LayerMaterial::groupBounds(*projected, {0, 0, m_renderData.pMonitor->m_transformedSize.x, m_renderData.pMonitor->m_transformedSize.y},
++                                                               projected->bounded ? GL::acrylicLiquidShadowReach() * projected->scale : 0);
++                                CRegion boundsRegion;
++                                for (size_t i = 0; i < bounds.count; ++i)
++                                    boundsRegion.add(CBox{bounds.rects[i].x, bounds.rects[i].y, bounds.rects[i].width, bounds.rects[i].height});
++                                inverseOpaque.intersect(boundsRegion);
+                             }
++                            group = *projected;
+                         }
+                     }
+                 }
+@@ -578,15 +689,63 @@ void IElementRenderer::drawTex(CRenderContext& ctx, WP<CTexPassElement> element,
+                 draw(ctx, element, damage);
+                 return;
+             }
+-            blurredFB = g_pHyprRenderer->blurMainFramebuffer(
+-                ctx, element->m_data.a, inverseOpaque,
+-                {.patternBox = patternBox, .owner = element->m_data.blurOwner, .shape = shape, .workspacePresentation = element->m_data.workspacePresentation});
+-            element->m_data.blurredBG = blurredFB ? blurredFB->getTexture() : nullptr;
++            LayerMaterial::liquidDrawn = false;
++            LayerMaterial::activeGroup = group;
++            {
++                // The blur runs synchronously inside this call on every path.
++                Hyprutils::Utils::CScopeGuard resetGroup = {[] { LayerMaterial::activeGroup.reset(); }};
++                blurredFB                                = g_pHyprRenderer->blurMainFramebuffer(
++                    ctx, element->m_data.a, inverseOpaque,
++                    {.patternBox = patternBox, .owner = element->m_data.blurOwner, .shape = shape, .workspacePresentation = element->m_data.workspacePresentation});
++            }
++            // Only when the liquid finish really drew this bounded group is its
++            // SDF the mask: drop the ignore-alpha stencil, so shadow and merge
++            // necks show where the client painted nothing, and composite the
++            // returned buffer only where the finish wrote. Any other outcome
++            // (legacy acrylic, another blur variant, no blur at all) keeps the stencil.
++            if (LayerMaterial::liquidDrawn && blurredFB && group && group->bounded) {
++                element->m_data.discardMode &= ~DISCARD_ALPHA;
++                element->m_data.discardOpacity = 0.F;
++                // Already in monitor pixels; not a clipRegion, which would also
++                // clip the layer's own texture.
++                element->m_data.blurDamage = inverseOpaque;
++            }
++            LayerMaterial::liquidDrawn = false;
++            element->m_data.blurredBG  = blurredFB ? blurredFB->getTexture() : nullptr;
+         } else
+             element->m_data.blurredBG = g_pHyprRenderer->getBlurTexture(ctx);
+ 
++        // The slab's corners are its titlebar's, so the body has none at the
++        // top: the surface and its glass are drawn in a box reaching as far
++        // as the slab, with the texture's UVs carried out with it and clipped
++        // back to the surface. The bar then meets the body on a straight
++        // edge, not along the surface's antialiased corner, where the glass
++        // and the see-through surface would each cover part of the pixel.
++        const auto uvTopLeft     = m_renderData.primarySurfaceUVTopLeft;
++        const auto uvBottomRight = m_renderData.primarySurfaceUVBottomRight;
++        const auto surfaceBox    = element->m_data.box;
++        if (slabReach && element->m_data.blurredBG && element->m_data.tex && element->m_data.tex->m_transform == HYPRUTILS_TRANSFORM_NORMAL &&
++            element->m_data.box.w > 0 && element->m_data.box.h > 0) {
++            const auto& reach    = *slabReach;
++            const bool  custom   = uvTopLeft != Vector2D(-1, -1);
++            const auto  tl       = custom ? uvTopLeft : Vector2D{0, 0};
++            const auto  br       = custom ? uvBottomRight : Vector2D{1, 1};
++            const auto  perPixel = (br - tl) / surfaceBox.size();
++            m_renderData.primarySurfaceUVTopLeft     = tl - perPixel * Vector2D{reach.left, reach.top};
++            m_renderData.primarySurfaceUVBottomRight = br + perPixel * Vector2D{reach.right, reach.bottom};
++            element->m_data.box = {surfaceBox.x - reach.left, surfaceBox.y - reach.top, surfaceBox.w + reach.left + reach.right, surfaceBox.h + reach.top + reach.bottom};
++            element->m_data.allowCustomUV = true;
++            if (element->m_data.clipRegion.empty())
++                element->m_data.clipRegion = CRegion{surfaceBox};
++            else
++                element->m_data.clipRegion.intersect(surfaceBox);
++        }
++
+         transformClipRegion();
+         draw(ctx, element, damage);
++        m_renderData.primarySurfaceUVTopLeft     = uvTopLeft;
++        m_renderData.primarySurfaceUVBottomRight = uvBottomRight;
++        element->m_data.box                      = surfaceBox;
+     } else {
+         transformClipRegion();
+         draw(ctx, element, damage);
+diff --git i/src/render/ElementRenderer.hpp w/src/render/ElementRenderer.hpp
+index 954ac63..8af5f2b 100644
+--- i/src/render/ElementRenderer.hpp
++++ w/src/render/ElementRenderer.hpp
+@@ -12,7 +12,9 @@
+ #include "./pass/TextureMatteElement.hpp"
+ #include "./pass/InnerGlowPassElement.hpp"
+ #include "./pass/TransformedWindowPassElement.hpp"
++#include "./blur/Provider.hpp"
+ #include <hyprutils/math/Region.hpp>
++#include <optional>
+ 
+ namespace Render {
+     class IElementRenderer {
+@@ -48,4 +50,14 @@ namespace Render {
+         void drawTransformedWindow(CRenderContext& ctx, WP<CTransformedWindowPassElement> element, const CRegion& damage);
+         void drawCustom(CRenderContext& ctx, WP<IPassElement> element, const CRegion& damage);
+     };
++
++    // Everest liquid glass: a window's glass takes in the decorations drawn as
++    // a seamless part of it (its titlebar), never its border or shadow, so the
++    // bar and the window read as one slab. windowBox is the main surface box in
++    // physical monitor pixels; nothing when no decoration joins it.
++    std::optional<CBox> windowGlassSlab(PHLWINDOW window, const CBox& windowBox, double scale);
++    // The shape the window's own glass takes this frame, for a decoration that
++    // draws its part of the slab (the titlebars plugin's see-through bar):
++    // physical monitor pixels before render modifiers, as the window's.
++    std::optional<SBlurShape> windowGlassShape(PHLWINDOW window, PHLMONITOR monitor, const SWindowRenderPresentation& presentation);
+ }
+diff --git i/src/render/LayerMaterialShape.hpp w/src/render/LayerMaterialShape.hpp
+index 8cab9ca..7a42f6b 100644
+--- i/src/render/LayerMaterialShape.hpp
++++ w/src/render/LayerMaterialShape.hpp
+@@ -4,6 +4,7 @@
+ #include <array>
+ #include <charconv>
+ #include <cmath>
++#include <cstddef>
+ #include <map>
+ #include <optional>
+ #include <sstream>
+@@ -20,10 +21,30 @@ namespace Render::LayerMaterial {
+         CLEAR   = 1,
+     };
+ 
++    inline constexpr size_t MAX_SHAPES = 16;
++
+     struct SShape {
+         double x = 0, y = 0, width = 0, height = 0, radius = 0, power = 2;
+         bool   clip  = false;
+         EGlass glass = EGlass::REGULAR;
++        // Everest liquid glass: per-shape materialize, 0..1.
++        double strength = 1;
++    };
++
++    // Everest liquid glass: what one layer registers. Up to 16 shapes joined
++    // by a smooth minimum, so glass merges, splits and morphs. count 0 is
++    // "registered-empty": the layer has no glass right now and draws no blur.
++    struct SGroup {
++        std::array<SShape, MAX_SHAPES> shapes;
++        size_t                         count     = 0;
++        double                         merge     = 0; // smooth-minimum distance k, layer-local logical px, 0..256
++        double                         strength  = 1; // materialize, 0..1
++        double                         thickness = 1; // scales bezel width and refraction, 0.25..2
++        bool                           shadow    = true;
++        double                         pointer   = 0; // pointer light intensity, 0..1
++        // Group-wide. The same fields on SShape only carry the single-shape verb.
++        bool   clip  = false;
++        EGlass glass = EGlass::REGULAR;
+     };
+ 
+     struct SUpdate {
+@@ -31,6 +52,11 @@ namespace Render::LayerMaterial {
+         SShape      shape;
+     };
+ 
++    struct SGroupUpdate {
++        std::string layerNamespace, monitor;
++        SGroup      group;
++    };
++
+     struct SKeyLess {
+         using is_transparent = void;
+         template <typename A, typename B>
+@@ -40,7 +66,16 @@ namespace Render::LayerMaterial {
+         }
+     };
+ 
+-    inline std::map<std::pair<std::string, std::string>, SShape, SKeyLess> shapes;
++    inline std::map<std::pair<std::string, std::string>, SGroup, SKeyLess> groups;
++    // Entries that are lit (see isLit()). Pointer motion damages the light only
++    // while this is non-zero.
++    inline int                                                             pointerLit = 0;
++
++    // A pointer light needs glass to fall on: a registered-empty entry is not
++    // lit, whatever pointer it carries.
++    inline bool                                                            isLit(const SGroup& group) {
++        return group.count > 0 && group.pointer > 0;
++    }
+ 
+     inline bool                                                            validName(std::string_view value) {
+         return !value.empty() && value.size() <= 128 && std::ranges::all_of(value, [](unsigned char c) {
+@@ -84,23 +119,113 @@ namespace Render::LayerMaterial {
+                         count == 10 && fields[9] == "clear" ? EGlass::CLEAR : EGlass::REGULAR}};
+     }
+ 
+-    inline bool update(const SUpdate& value) {
+-        const auto key = std::pair{value.layerNamespace, value.monitor};
+-        if (value.shape.width == 0 && value.shape.height == 0) {
+-            shapes.erase(key);
+-            return true;
++    // Splits on commas into exactly N fields.
++    template <size_t N>
++    inline bool splitFields(std::string_view input, std::array<std::string_view, N>& fields) {
++        for (size_t count = 0; count < N; ++count) {
++            const auto comma = input.find(',');
++            fields[count]    = input.substr(0, comma);
++            if (comma == std::string_view::npos)
++                return count + 1 == N;
++            input.remove_prefix(comma + 1);
+         }
+-        if (shapes.size() >= 128 && !shapes.contains(key))
+-            return false;
+-        shapes.insert_or_assign(key, value.shape);
++        return false;
++    }
++
++    inline bool parseNumber(std::string_view field, double minimum, double maximum, double& value) {
++        const auto [end, error] = std::from_chars(field.data(), field.data() + field.size(), value);
++        return error == std::errc{} && end == field.data() + field.size() && std::isfinite(value) && value >= minimum && value <= maximum;
++    }
++
++    // everest:material_group
++    //   <ns>,<monitor>,<clip 0|1>,<regular|clear>,<merge>,<strength>,<thickness>,<shadow 0|1>,<pointer>
++    //   then 0 to 16 times: |<x>,<y>,<w>,<h>,<radius>,<power>,<strength>
++    // Zero shapes register the layer as having no glass right now.
++    inline std::optional<SGroupUpdate> parseGroup(std::string_view input) {
++        if (input.size() > 2048)
++            return std::nullopt;
++        auto                            bar = input.find('|');
++        std::array<std::string_view, 9> header;
++        if (!splitFields(input.substr(0, bar), header) || !validName(header[0]) || !validName(header[1]))
++            return std::nullopt;
++        if ((header[2] != "0" && header[2] != "1") || (header[3] != "regular" && header[3] != "clear") || (header[7] != "0" && header[7] != "1"))
++            return std::nullopt;
++        SGroupUpdate result{std::string(header[0]), std::string(header[1]), {}};
++        auto&        group = result.group;
++        if (!parseNumber(header[4], 0, 256, group.merge) || !parseNumber(header[5], 0, 1, group.strength) || !parseNumber(header[6], 0.25, 2, group.thickness) ||
++            !parseNumber(header[8], 0, 1, group.pointer))
++            return std::nullopt;
++        group.clip   = header[2] == "1";
++        group.glass  = header[3] == "clear" ? EGlass::CLEAR : EGlass::REGULAR;
++        group.shadow = header[7] == "1";
++        while (bar != std::string_view::npos) {
++            input.remove_prefix(bar + 1);
++            bar = input.find('|');
++            std::array<std::string_view, 7> fields;
++            if (group.count == MAX_SHAPES || !splitFields(input.substr(0, bar), fields))
++                return std::nullopt;
++            auto& shape = group.shapes[group.count];
++            if (!parseNumber(fields[0], -32768, 32768, shape.x) || !parseNumber(fields[1], -32768, 32768, shape.y) || !parseNumber(fields[2], 0, 32768, shape.width) ||
++                !parseNumber(fields[3], 0, 32768, shape.height) || !parseNumber(fields[4], 0, 16384, shape.radius) || !parseNumber(fields[5], 1, 16, shape.power) ||
++                !parseNumber(fields[6], 0, 1, shape.strength) || shape.width <= 0 || shape.height <= 0)
++                return std::nullopt;
++            shape.radius = std::min(shape.radius, std::min(shape.width, shape.height) / 2);
++            shape.clip   = group.clip;
++            shape.glass  = group.glass;
++            ++group.count;
++        }
++        return result;
++    }
++
++    // Valid until the next update or erase.
++    inline const SGroup* find(std::string_view layerNamespace, std::string_view monitor) {
++        const auto entry = groups.find(std::pair{layerNamespace, monitor});
++        return entry == groups.end() ? nullptr : &entry->second;
++    }
++
++    inline void erase(std::string_view layerNamespace, std::string_view monitor) {
++        const auto entry = groups.find(std::pair{layerNamespace, monitor});
++        if (entry == groups.end())
++            return;
++        pointerLit -= isLit(entry->second) ? 1 : 0;
++        groups.erase(entry);
++    }
++
++    inline void clear() {
++        groups.clear();
++        pointerLit = 0;
++    }
++
++    inline bool store(const std::string& layerNamespace, const std::string& monitor, const SGroup& group) {
++        const auto entry = groups.find(std::pair<std::string_view, std::string_view>{layerNamespace, monitor});
++        if (entry == groups.end()) {
++            if (groups.size() >= 128)
++                return false;
++            groups.emplace(std::pair{layerNamespace, monitor}, group);
++        } else {
++            pointerLit -= isLit(entry->second) ? 1 : 0;
++            entry->second = group;
++        }
++        pointerLit += isLit(group) ? 1 : 0;
+         return true;
+     }
+ 
+-    inline std::optional<SShape> find(std::string_view layerNamespace, std::string_view monitor) {
+-        const auto entry = shapes.find(std::pair{layerNamespace, monitor});
+-        if (entry == shapes.end())
+-            return std::nullopt;
+-        return entry->second;
++    // The single-shape verb: a group of one with default group scalars.
++    inline bool update(const SUpdate& value) {
++        if (value.shape.width == 0 && value.shape.height == 0) {
++            erase(value.layerNamespace, value.monitor);
++            return true;
++        }
++        SGroup group;
++        group.shapes[0] = value.shape;
++        group.count     = 1;
++        group.clip      = value.shape.clip;
++        group.glass     = value.shape.glass;
++        return store(value.layerNamespace, value.monitor, group);
++    }
++
++    inline bool update(const SGroupUpdate& value) {
++        return store(value.layerNamespace, value.monitor, value.group);
+     }
+ 
+     // box is the monitor-relative texture box in physical pixels. Its ratio to
+@@ -113,12 +238,115 @@ namespace Render::LayerMaterial {
+         if (logicalWidth <= 0 || logicalHeight <= 0 || box.width <= 0 || box.height <= 0)
+             return std::nullopt;
+         const double sx = box.width / logicalWidth, sy = box.height / logicalHeight;
+-        SShape       result{box.x + local.x * sx, box.y + local.y * sy, local.width * sx, local.height * sy, local.radius * std::min(sx, sy), local.power, local.clip, local.glass};
++        SShape       result{box.x + local.x * sx, box.y + local.y * sy, local.width * sx, local.height * sy, local.radius * std::min(sx, sy), local.power, local.clip, local.glass, local.strength};
+         if (!std::isfinite(result.x) || !std::isfinite(result.y) || !std::isfinite(result.width) || !std::isfinite(result.height) || !std::isfinite(result.radius))
+             return std::nullopt;
+         return result;
+     }
+ 
++    // Everest liquid glass: a group in physical monitor pixels, as the finish
++    // shader takes it.
++    struct SProjectedShape {
++        double x = 0, y = 0, width = 0, height = 0, radius = 0, power = 2, strength = 1;
++    };
++
++    struct SProjectedGroup {
++        std::array<SProjectedShape, MAX_SHAPES> shapes;
++        size_t                                  count = 0;
++        // merge is in physical px. scale is physical px per layer-local logical px.
++        double merge = 0, strength = 1, thickness = 1, pointer = 0, scale = 1;
++        bool   shadow = true, clear = false;
++        // The caller drops the ignore-alpha stencil and composites only the
++        // group bounds, so the finish draws shadow and hairline itself.
++        bool bounded = false;
++    };
++
++    // Render-thread hand-over to the acrylic finish, set only around the one
++    // synchronous blur call of the layer that owns the group. It keeps the
++    // plugin-visible blur structs at their layout.
++    inline std::optional<SProjectedGroup> activeGroup;
++    // Handshake: set by the liquid finish after it has drawn.
++    inline bool                           liquidDrawn = false;
++
++    inline std::optional<SProjectedGroup> projectGroup(const SGroup& local, const SShape& box, double logicalWidth, double logicalHeight) {
++        if (local.count == 0 || local.count > MAX_SHAPES)
++            return std::nullopt;
++        SProjectedGroup result;
++        for (size_t i = 0; i < local.count; ++i) {
++            const auto shape = toTexture(local.shapes[i], box, logicalWidth, logicalHeight);
++            if (!shape)
++                return std::nullopt;
++            result.shapes[i] = {shape->x, shape->y, shape->width, shape->height, shape->radius, shape->power, shape->strength};
++        }
++        result.count     = local.count;
++        result.scale     = std::min(box.width / logicalWidth, box.height / logicalHeight);
++        result.merge     = local.merge * result.scale;
++        result.strength  = local.strength;
++        result.thickness = local.thickness;
++        result.pointer   = local.pointer;
++        result.shadow    = local.shadow;
++        result.clear     = local.glass == EGlass::CLEAR;
++        if (!std::isfinite(result.merge) || !std::isfinite(result.scale))
++            return std::nullopt;
++        return result;
++    }
++
++    // The share of a covered edge's light left showing while glass pours, so
++    // the seams of a moving drop ripple and read as liquid. Only from a merge
++    // of 12 logical pixels, all of it from 24: wider than any group's at rest
++    // (a shut notification deck folds over 10), so a resting stack keeps its
++    // seams dark.
++    inline constexpr double PRISM_RIPPLE = 0.05;
++
++    // The prism: how much of each shape's lower edge lies in joined glass that
++    // carries on further down, 0..1. The finish pools a shape's coloured light
++    // up from its lower edge and takes this much of it away, so the light pools
++    // where the joined glass ends: a menu growing out of a bar, or a stack of
++    // overlapping cards, has it along the lowest edge only. Another shape
++    // covers the stretch of the edge it spans across, as far as it is joined
++    // there (overlapping the edge, or closer than half the merge distance, where
++    // the smooth fold bridges the gap), as far as its own lower edge lies below
++    // this one, against half this shape's band, and as far as its strength.
++    // The edge is its straight run between the corners, which curve up out of
++    // the way, and a joined shape reaches a quarter of the merge distance
++    // beyond its sides, where the fold fills the gap to its neighbour: a stack
++    // of pieces pouring out of one point, each a little narrower than the one
++    // above, covers its edges whole. Shapes that only sit side by side cover
++    // nothing. While glass pours a little of each covered edge's light still
++    // shows (PRISM_RIPPLE), a faint ripple at every seam of the drop.
++    // `reach` is the prism's reach in physical pixels, as the finish takes it.
++    inline std::array<double, MAX_SHAPES> prismCover(const SProjectedGroup& group, double reach) {
++        std::array<double, MAX_SHAPES> cover{};
++        const size_t                   count  = std::min(group.count, MAX_SHAPES);
++        const double                   merge  = std::isfinite(group.merge) ? std::max(group.merge, 0.0) : 0.0;
++        const double                   scale  = std::isfinite(group.scale) && group.scale > 0 ? group.scale : 1.0;
++        const double                   pour   = std::clamp((merge / scale - 12.0) / 12.0, 0.0, 1.0);
++        const double                   ripple = 1.0 - PRISM_RIPPLE * pour * pour * (3.0 - 2.0 * pour);
++        for (size_t i = 0; i < count; ++i) {
++            const auto& shape = group.shapes[i];
++            if (!(shape.width > 0) || !(shape.height > 0))
++                continue;
++            const double bottom = shape.y + shape.height;
++            const double half   = 0.5 * std::min(shape.width, shape.height);
++            const double band   = std::max(0.5 * std::min(reach, half), 1.0);
++            const double edge   = std::max(shape.width - 2 * std::clamp(shape.radius, 0.0, half), 0.25 * shape.width);
++            const double left   = shape.x + 0.5 * (shape.width - edge);
++            double       sum    = 0;
++            for (size_t j = 0; j < count; ++j) {
++                const auto& other = group.shapes[j];
++                if (j == i || !(other.width > 0) || !(other.height > 0) || !(other.strength > 0))
++                    continue;
++                const double joined = std::clamp((0.5 * merge - (other.y - bottom)) / std::max(0.25 * merge, 1.0), 0.0, 1.0);
++                const double spread = 0.25 * merge * joined;
++                const double across = std::clamp((std::min(left + edge, other.x + other.width + spread) - std::max(left, other.x - spread)) / edge, 0.0, 1.0);
++                const double deeper = std::clamp((other.y + other.height - bottom) / band, 0.0, 1.0);
++                sum += across * joined * deeper * std::min(other.strength, 1.0);
++            }
++            cover[i] = std::isfinite(sum) ? std::clamp(sum, 0.0, 1.0) * ripple : 0.0;
++        }
++        return cover;
++    }
++
+     // Bound only the blur's output pixels. The selected native blur provider
+     // expands its working region by its own blur/refraction sampling radius.
+     // Outward rounding plus two physical pixels retain the antialiased edge.
+@@ -142,6 +370,41 @@ namespace Render::LayerMaterial {
+         return SShape{left, top, right - left, bottom - top};
+     }
+ 
++    // Folding n shapes left to right with the polynomial smooth minimum, the
++    // outline lies at most merge * swell(n) outside the plain union:
++    // 0, 0.25, 0.391, 0.483 ... 0.807 at 16.
++    inline double swell(size_t count) {
++        double value = 0;
++        for (size_t n = 2; n <= count; ++n)
++            value = (1 + value) * (1 + value) / 4;
++        return value;
++    }
++
++    // How far a group draws beyond its shapes' boxes, in physical pixels: the
++    // swollen outline, the shadow (blur radius plus downward offset, given by
++    // the caller, which reads the config), the outer hairline and the fringe.
++    inline double groupMargin(const SProjectedGroup& group, double shadowReach) {
++        return group.merge * swell(group.count) + (group.shadow ? std::max(shadowReach, 0.0) : 0) + 1 + 2;
++    }
++
++    struct SBounds {
++        std::array<SShape, MAX_SHAPES> rects;
++        size_t                         count = 0;
++    };
++
++    // The output pixels of a group: each shape's box grown by the margin and
++    // clipped to the viewport. Shapes outside the viewport drop out.
++    inline SBounds groupBounds(const SProjectedGroup& group, const SShape& viewport, double shadowReach) {
++        SBounds      result;
++        const double margin = groupMargin(group, shadowReach);
++        for (size_t i = 0; i < group.count && i < MAX_SHAPES; ++i) {
++            const auto& shape = group.shapes[i];
++            if (const auto rect = rasterBounds({shape.x, shape.y, shape.width, shape.height}, viewport, margin))
++                result.rects[result.count++] = *rect;
++        }
++        return result;
++    }
++
+     // Native applyToRegion scales SCALECENTER about the origin, unlike the
+     // full texture box. Keep that existing path unrestricted until its region
+     // transform is fixed; a clipped request must never amplify the mismatch.
+@@ -149,18 +412,80 @@ namespace Render::LayerMaterial {
+         return requested && (!transformEnabled || (!centerScale && !rotation));
+     }
+ 
++    // Everest liquid glass: a window's glass is one slab with the decorations
++    // drawn as a seamless part of the window, its titlebar above all. The
++    // window's rounding then lands on the bar's outer corners, and the surface
++    // under the bar has no rim or corners of its own. These are how far such
++    // decorations reach past the main surface box on each side.
++    struct SEdges {
++        double left = 0, top = 0, right = 0, bottom = 0;
++    };
++
++    // How far `part` reaches past `main`, in their units. An empty or
++    // non-finite part reaches nowhere.
++    inline SEdges reach(const SShape& main, const SShape& part) {
++        const bool usable = std::isfinite(main.x) && std::isfinite(main.y) && std::isfinite(main.width) && std::isfinite(main.height) && std::isfinite(part.x) &&
++            std::isfinite(part.y) && std::isfinite(part.width) && std::isfinite(part.height) && part.width > 0 && part.height > 0;
++        if (!usable)
++            return {};
++        return {
++            .left   = std::max(main.x - part.x, 0.0),
++            .top    = std::max(main.y - part.y, 0.0),
++            .right  = std::max(part.x + part.width - (main.x + main.width), 0.0),
++            .bottom = std::max(part.y + part.height - (main.y + main.height), 0.0),
++        };
++    }
++
++    // Grows `edges` to take in `other`.
++    inline void cover(SEdges& edges, const SEdges& other) {
++        edges.left   = std::max(edges.left, other.left);
++        edges.top    = std::max(edges.top, other.top);
++        edges.right  = std::max(edges.right, other.right);
++        edges.bottom = std::max(edges.bottom, other.bottom);
++    }
++
++    inline bool reaches(const SEdges& edges) {
++        return edges.left > 0 || edges.top > 0 || edges.right > 0 || edges.bottom > 0;
++    }
++
++    // `window` is the main surface box in physical monitor pixels and `edges`
++    // are logical, so `scale` is physical pixels per logical pixel. The slab
++    // grows by whole physical pixels, as the decorations' own boxes are drawn.
++    inline SShape windowSlab(const SShape& window, const SEdges& edges, double scale) {
++        if (!std::isfinite(scale) || scale <= 0)
++            return window;
++        const auto   grow = [scale](double edge) { return std::isfinite(edge) && edge > 0 ? std::round(edge * scale) : 0.0; };
++        const double left = grow(edges.left), top = grow(edges.top), right = grow(edges.right), bottom = grow(edges.bottom);
++        SShape       slab = window;
++        slab.x -= left;
++        slab.y -= top;
++        slab.width += left + right;
++        slab.height += top + bottom;
++        return slab;
++    }
++
+     inline std::string list() {
+         std::ostringstream out;
+         out.precision(12);
+         out << '[';
+         bool first = true;
+-        for (const auto& [key, shape] : shapes) {
++        for (const auto& [key, group] : groups) {
+             if (!first)
+                 out << ',';
+             first = false;
+-            out << "{\"namespace\":\"" << key.first << "\",\"monitor\":\"" << key.second << "\",\"space\":\"layer-local-logical\",\"x\":" << shape.x << ",\"y\":" << shape.y
+-                << ",\"width\":" << shape.width << ",\"height\":" << shape.height << ",\"radius\":" << shape.radius << ",\"power\":" << shape.power << ",\"clip\":" << (shape.clip ? "true" : "false")
+-                << ",\"glass\":\"" << (shape.glass == EGlass::CLEAR ? "clear" : "regular") << "\"}";
++            // The first shape stays at the top level for single-shape consumers.
++            // A registered-empty group reports a zero box there.
++            const SShape head = group.count > 0 ? group.shapes[0] : SShape{};
++            out << "{\"namespace\":\"" << key.first << "\",\"monitor\":\"" << key.second << "\",\"space\":\"layer-local-logical\",\"x\":" << head.x << ",\"y\":" << head.y
++                << ",\"width\":" << head.width << ",\"height\":" << head.height << ",\"radius\":" << head.radius << ",\"power\":" << head.power << ",\"clip\":" << (group.clip ? "true" : "false")
++                << ",\"glass\":\"" << (group.glass == EGlass::CLEAR ? "clear" : "regular") << "\",\"shapes\":[";
++            for (size_t i = 0; i < group.count; ++i) {
++                const auto& shape = group.shapes[i];
++                out << (i ? "," : "") << "{\"x\":" << shape.x << ",\"y\":" << shape.y << ",\"width\":" << shape.width << ",\"height\":" << shape.height << ",\"radius\":" << shape.radius
++                    << ",\"power\":" << shape.power << ",\"strength\":" << shape.strength << '}';
++            }
++            out << "],\"merge\":" << group.merge << ",\"strength\":" << group.strength << ",\"thickness\":" << group.thickness << ",\"shadow\":" << (group.shadow ? "true" : "false")
++                << ",\"pointer\":" << group.pointer << '}';
+         }
+         out << ']';
+         return out.str();
+diff --git i/src/render/OpenGL.cpp w/src/render/OpenGL.cpp
+index cb2801c..d5e1867 100644
+--- i/src/render/OpenGL.cpp
++++ w/src/render/OpenGL.cpp
+@@ -11,6 +11,7 @@
+ #include "OpenGL.hpp"
+ #include "../desktop/view/window/WindowPresentation.hpp"
+ #include "Renderer.hpp"
++#include "ElementRenderer.hpp"
+ #include "SceneResources.hpp"
+ #include "../Compositor.hpp"
+ #include "../helpers/MiscFunctions.hpp"
+@@ -1170,6 +1171,12 @@ void CHyprOpenGLImpl::renderRectWithBlurInternal(CRenderContext& ctx, const CBox
+     auto patternBox = data.blurPatternBox.value_or(box);
+     ctx.m_data.renderModif.applyToBox(patternBox);
+     auto shapeBox = box;
++    // Everest liquid glass: a window's glass takes in its titlebar, as its
++    // surface's does (ElementRenderer.cpp).
++    if (const auto owner = data.blurOwner.lock(); owner && data.blurPatternBox) {
++        if (const auto slab = windowGlassSlab(owner, *data.blurPatternBox, ctx.m_data.pMonitor->m_scale))
++            shapeBox = *slab;
++    }
+     ctx.m_data.renderModif.applyToBox(shapeBox);
+     std::optional<SBlurShape> shape;
+     if (std::abs(shapeBox.rot) < 0.0001F)
+@@ -1949,9 +1956,16 @@ void CHyprOpenGLImpl::renderTextureWithBlurInternal(CRenderContext& ctx, SP<ITex
+         if (!data.blockBlurOptimization)
+             ctx.m_data.renderModif.enabled = false;
+ 
++        // Everest liquid glass: without the ignore-alpha stencil nothing else
++        // keeps this draw inside the pixels the blur wrote. The rest of the
++        // pooled buffer holds pyramid levels or another layer's glass.
++        CRegion writtenBlurDamage;
++        if (data.blurDamage)
++            writtenBlurDamage = data.damage->copy().intersect(*data.blurDamage);
++
+         renderTextureInternal(ctx, data.blurredBG, box,
+                               STextureRenderData{
+-                                  .damage         = data.damage,
++                                  .damage         = data.blurDamage ? &writtenBlurDamage : data.damage,
+                                   .a              = (*PBLURIGNOREOPACITY ? data.blurA : data.a * data.blurA) * data.overallA,
+                                   .round          = data.round,
+                                   .roundingPower  = data.roundingPower,
+diff --git i/src/render/OpenGL.hpp w/src/render/OpenGL.hpp
+index ffaa353..e8e8a75 100644
+--- i/src/render/OpenGL.hpp
++++ w/src/render/OpenGL.hpp
+@@ -177,6 +177,10 @@ namespace Render::GL {
+             Vector2D               primarySurfaceUVBottomRight = Vector2D(-1, -1);
+ 
+             SMotionBlurData        motionBlur;
++
++            // Everest liquid glass: when set, blurredBG is drawn only inside this
++            // region (monitor pixels); the texture keeps the full damage.
++            std::optional<CRegion> blurDamage;
+         };
+ 
+         struct SBorderRenderData {
+@@ -370,6 +374,7 @@ namespace Render::GL {
+         friend class CPreBlurElement;
+         friend class CSurfacePassElement;
+         friend class CDualKawaseBlurProvider;
++        friend class CAcrylicBlurProvider; // Everest liquid glass
+     };
+ 
+     inline UP<CHyprOpenGLImpl> g_pHyprOpenGL;
+diff --git i/src/render/Renderer.cpp w/src/render/Renderer.cpp
+index a748a54..b2f84d0 100644
+--- i/src/render/Renderer.cpp
++++ w/src/render/Renderer.cpp
+@@ -54,6 +54,7 @@
+ #include "scene/MonitorScene.hpp"
+ #include "scene/SceneSelection.hpp"
+ #include "SceneResources.hpp"
++#include "LayerMaterialShape.hpp"
+ #include "../debug/log/Logger.hpp"
+ #include "../protocols/ColorManagement.hpp"
+ #include "../protocols/types/ContentType.hpp"
+@@ -1045,6 +1046,15 @@ void IHyprRenderer::renderLayer(CRenderContext& ctx, PHLLS pLayer, PHLMONITOR pM
+     CSurfacePassElement::SRenderData renderdata = {pMonitor, time, REALPOS};
+     renderdata.fadeAlpha                        = pLayer->alpha()[LS_ALPHA_FADE]->value();
+     renderdata.blur                             = !ctx.m_renderingSnapshot && pLayer->shouldBlur();
++    // Everest liquid glass: a layer registered with zero shapes has no glass
++    // right now. Its surfaces are then no live blur for the pass either, so they
++    // neither expand damage nor keep windows behind them from being occluded.
++    if (renderdata.blur) {
++        const auto LAYERMONITOR = pLayer->m_monitor.lock();
++        const auto GROUP        = LayerMaterial::find(pLayer->m_namespace, LAYERMONITOR ? LAYERMONITOR->m_name : pMonitor->m_name);
++        if (GROUP && GROUP->count == 0)
++            renderdata.blur = false;
++    }
+     renderdata.surface                          = pLayer->wlSurface()->resource();
+     renderdata.decorate                         = false;
+     renderdata.w                                = REALSIZ.x;
+diff --git i/src/render/Shader.cpp w/src/render/Shader.cpp
+index 80b4519..f724561 100644
+--- i/src/render/Shader.cpp
++++ w/src/render/Shader.cpp
+@@ -273,6 +273,22 @@ void CShader::getUniformLocations() {
+     m_uniformLocations[SHADER_ACRYLIC_DIM]                 = getUniform("acrylicDim");
+     m_uniformLocations[SHADER_ACRYLIC_IOR]                 = getUniform("acrylicIor");
+     m_uniformLocations[SHADER_ACRYLIC_LENS_NORM]           = getUniform("acrylicLensNorm");
++    m_uniformLocations[SHADER_ACRYLIC_LIQUID]              = getUniform("acrylicLiquid");
++    m_uniformLocations[SHADER_ACRYLIC_LIQUID_COUNT]        = getUniform("liquidCount");
++    m_uniformLocations[SHADER_ACRYLIC_LIQUID_BOXES]        = getUniform("liquidBoxes");
++    m_uniformLocations[SHADER_ACRYLIC_LIQUID_SHAPES]       = getUniform("liquidShapes");
++    m_uniformLocations[SHADER_ACRYLIC_LIQUID_MERGE]        = getUniform("liquidMerge");
++    m_uniformLocations[SHADER_ACRYLIC_LIQUID_MATERIALIZE]  = getUniform("liquidMaterialize");
++    m_uniformLocations[SHADER_ACRYLIC_LIQUID_THICKNESS]    = getUniform("liquidThickness");
++    m_uniformLocations[SHADER_ACRYLIC_LIQUID_SHADOW]       = getUniform("liquidShadow");
++    m_uniformLocations[SHADER_ACRYLIC_LIQUID_POINTER]      = getUniform("liquidPointer");
++    m_uniformLocations[SHADER_ACRYLIC_LIQUID_LIGHT]        = getUniform("liquidLight");
++    m_uniformLocations[SHADER_ACRYLIC_LIQUID_SHIFT_MAX]    = getUniform("liquidShiftMax");
++    m_uniformLocations[SHADER_ACRYLIC_LIQUID_OPTICS]       = getUniform("liquidOptics");
++    m_uniformLocations[SHADER_ACRYLIC_LIQUID_PRISM]        = getUniform("liquidPrism");
++    m_uniformLocations[SHADER_ACRYLIC_LIQUID_PRISM_RAMP]   = getUniform("liquidPrismRamp");
++    m_uniformLocations[SHADER_ACRYLIC_LIQUID_PRISM_COLORS] = getUniform("liquidPrismColors");
++    m_uniformLocations[SHADER_ACRYLIC_LIQUID_SOURCE]       = getUniform("liquidSource");
+     m_uniformLocations[SHADER_AURORA_INTENSITY]            = getUniform("auroraIntensity");
+     m_uniformLocations[SHADER_AURORA_COLOR1]               = getUniform("auroraColor1");
+     m_uniformLocations[SHADER_AURORA_COLOR2]               = getUniform("auroraColor2");
+diff --git i/src/render/Shader.hpp w/src/render/Shader.hpp
+index a888038..555c44d 100644
+--- i/src/render/Shader.hpp
++++ w/src/render/Shader.hpp
+@@ -154,6 +154,22 @@ enum eShaderUniform : uint8_t {
+     SHADER_ACRYLIC_DIM,
+     SHADER_ACRYLIC_IOR,
+     SHADER_ACRYLIC_LENS_NORM,
++    SHADER_ACRYLIC_LIQUID,
++    SHADER_ACRYLIC_LIQUID_COUNT,
++    SHADER_ACRYLIC_LIQUID_BOXES,
++    SHADER_ACRYLIC_LIQUID_SHAPES,
++    SHADER_ACRYLIC_LIQUID_MERGE,
++    SHADER_ACRYLIC_LIQUID_MATERIALIZE,
++    SHADER_ACRYLIC_LIQUID_THICKNESS,
++    SHADER_ACRYLIC_LIQUID_SHADOW,
++    SHADER_ACRYLIC_LIQUID_POINTER,
++    SHADER_ACRYLIC_LIQUID_LIGHT,
++    SHADER_ACRYLIC_LIQUID_SHIFT_MAX,
++    SHADER_ACRYLIC_LIQUID_OPTICS,
++    SHADER_ACRYLIC_LIQUID_PRISM,
++    SHADER_ACRYLIC_LIQUID_PRISM_RAMP,
++    SHADER_ACRYLIC_LIQUID_PRISM_COLORS,
++    SHADER_ACRYLIC_LIQUID_SOURCE,
+     SHADER_AURORA_INTENSITY,
+     SHADER_AURORA_COLOR1,
+     SHADER_AURORA_COLOR2,
+diff --git i/src/render/gl/GLElementRenderer.cpp w/src/render/gl/GLElementRenderer.cpp
+index f07ba4a..09e827f 100644
+--- i/src/render/gl/GLElementRenderer.cpp
++++ w/src/render/gl/GLElementRenderer.cpp
+@@ -114,6 +114,7 @@ void CGLElementRenderer::draw(CRenderContext& ctx, WP<CTexPassElement> element,
+                                      .primarySurfaceUVTopLeft     = ctx.m_data.primarySurfaceUVTopLeft,
+                                      .primarySurfaceUVBottomRight = ctx.m_data.primarySurfaceUVBottomRight,
+                                      .motionBlur                  = m_data.motionBlur,
++                                     .blurDamage                  = m_data.blurDamage,
+                                  });
+ };
+ 
+diff --git i/src/render/gl/blur/Acrylic.cpp w/src/render/gl/blur/Acrylic.cpp
+index a5cc5fe..66c5073 100644
+--- i/src/render/gl/blur/Acrylic.cpp
++++ w/src/render/gl/blur/Acrylic.cpp
+@@ -4,8 +4,25 @@
+ #include "../../Shader.hpp"
+ #include "../../ShaderLoader.hpp"
+ #include "../../../config/ConfigValue.hpp"
++#include "../../../config/shared/complex/ComplexDataTypes.hpp"
+ #include "../../../helpers/Color.hpp"
+ #include "../../../helpers/cm/ColorManagement.hpp"
++#include "../../../debug/log/Logger.hpp"
++#include "../../../managers/input/InputManager.hpp"
++#include "../../../output/Monitor.hpp"
++#include "../../../state/MonitorState.hpp"
++#include "../../LayerMaterialShape.hpp"
++#include "../../OpenGL.hpp"
++
++#include <GLES2/gl2ext.h>
++#include <chrono>
++#include <cstdlib>
++#include <cstring>
++#include <cstdio>
++#include <string>
++#include <format>
++#include <array>
++#include <numbers>
+ 
+ #include <algorithm>
+ #include <cmath>
+@@ -15,6 +32,8 @@ using namespace Render::GL;
+ using namespace NColorManagement;
+ 
+ static constexpr float MAX_ACRYLIC_REFRACTION = 48.F;
++// Everest: as many prism colours as a border gradient holds.
++static constexpr size_t LIQUID_PRISM_COLORS = 10;
+ static constexpr float MIN_ACRYLIC_BULB       = 4.F;
+ static constexpr float MAX_ACRYLIC_BULB       = 256.F;
+ 
+@@ -65,6 +84,91 @@ static float acrylicLuminanceScale(CRenderContext& ctx) {
+     return (MAXIMUM - MINIMUM) / std::max(RANGE, 0.001F);
+ }
+ 
++// Everest liquid glass works in the work buffer's own encoding, where
++// reference white is 1 on SDR encodings and a small fraction on PQ and HLG.
++static float liquidLuminanceScale(const PImageDescription& workBuffer) {
++    if (!workBuffer)
++        return 1.F;
++
++    const auto& VALUE   = workBuffer->value();
++    const float MINIMUM = VALUE.getTFMinLuminance();
++    const float MAXIMUM = VALUE.getTFMaxLuminance();
++    return std::clamp((VALUE.getTFRefLuminance() - MINIMUM) / std::max(MAXIMUM - MINIMUM, 0.001F), 0.001F, 1.F);
++}
++
++// The larger of the regular and the clear refraction, in logical pixels: a
++// layer may use either.
++static float liquidMaxRefraction() {
++    static auto PACRYLICREFRACTION = CConfigValue<Config::FLOAT>("decoration:blur:acrylic:refraction");
++    static auto PCLEARREFRACTION   = CConfigValue<Config::FLOAT>("decoration:blur:acrylic:clear:refraction");
++    return std::clamp(std::max(*PACRYLICREFRACTION, *PCLEARREFRACTION), 0.F, MAX_ACRYLIC_REFRACTION);
++}
++
++// The lens never shifts further than this, whatever a group's thickness, so
++// the pyramid's reach (liquidReach) can be a fixed number.
++static constexpr float LIQUID_SHIFT_HEADROOM = 1.5F;
++// Radius of the pointer light in logical pixels. InputManager damages the same disc.
++static constexpr float LIQUID_POINTER_RADIUS = 140.F;
++// From this output scale on the pyramid goes one level deeper.
++static constexpr float LIQUID_DENSE_SCALE = 1.5F;
++
++// Pyramid depth on an output of this scale. A level halves physical pixels, so
++// the configured depth frosts half as wide in logical pixels on a dense output:
++// that one gets a level more.
++static int liquidLevels(float scale) {
++    static auto PLEVELS = CConfigValue<Config::INTEGER>("decoration:blur:acrylic:levels");
++    return sc<int>(std::clamp<int64_t>(*PLEVELS + (scale >= LIQUID_DENSE_SCALE ? 1 : 0), 2, 5));
++}
++
++namespace {
++    // What the current outputs need at most. Damage is expanded with no render
++    // context, so one number has to cover the finish on every output.
++    struct SLiquidOutputs {
++        float scale  = 1.F; // largest output scale
++        int   levels = 0;   // deepest pyramid
++    };
++
++    // The finish program liquidActive() last looked at, and whether it has the
++    // liquid branch. A shader reload replaces every program, which expires the
++    // reference, so the steady state costs one expiry test.
++    WP<CShader> g_liquidFinish;
++    bool        g_liquidFinishHasBranch = false;
++}
++
++static SLiquidOutputs liquidOutputs() {
++    SLiquidOutputs outputs{.scale = 0.F, .levels = 0};
++    for (const auto& monitor : State::monitorState()->monitors()) {
++        const float SCALE = monitor->m_scale;
++        if (!(SCALE > 0.F))
++            continue;
++        outputs.scale  = std::max(outputs.scale, SCALE);
++        outputs.levels = std::max(outputs.levels, liquidLevels(SCALE));
++    }
++    if (outputs.levels == 0)
++        return {.scale = 1.F, .levels = liquidLevels(1.F)};
++    return outputs;
++}
++
++bool Render::GL::acrylicLiquidActive() {
++    static auto PLIQUID  = CConfigValue<Config::INTEGER>("decoration:blur:acrylic:liquid");
++    static auto PBLUR    = CConfigValue<Config::INTEGER>("decoration:blur:enabled");
++    static auto PVARIANT = CConfigValue<Config::INTEGER>("decoration:blur:variant");
++    // Only the acrylic provider draws liquid glass, and only it looks at the
++    // finish: with blur off or another variant there is nothing to wait for.
++    if (!*PLIQUID || !*PBLUR || *PVARIANT != sc<Config::INTEGER>(eBlurType::BLUR_ACRYLIC))
++        return false;
++    return g_liquidFinish.expired() || g_liquidFinishHasBranch;
++}
++
++float Render::GL::acrylicLiquidShadowReach() {
++    static auto PSHADOW       = CConfigValue<Config::FLOAT>("decoration:blur:acrylic:shadow");
++    static auto PSHADOWSIZE   = CConfigValue<Config::FLOAT>("decoration:blur:acrylic:shadow_size");
++    static auto PSHADOWOFFSET = CConfigValue<Config::FLOAT>("decoration:blur:acrylic:shadow_offset");
++    if (!acrylicLiquidActive() || *PSHADOW <= 0.F)
++        return 0.F;
++    return std::clamp(*PSHADOWSIZE, 0.F, 96.F) + std::clamp(*PSHADOWOFFSET, 0.F, 48.F);
++}
++
+ CAcrylicBlurProvider::CAcrylicBlurProvider(CHyprOpenGLImpl& impl) : CDualKawaseBlurProvider(impl, makeUnique<CAcrylicBlurMaterial>()) {
+     ;
+ }
+@@ -91,6 +195,19 @@ float CAcrylicBlurMaterial::sampleRadius() const {
+ void CAcrylicBlurMaterial::bindFinish(CRenderContext& ctx, WP<CShader> shader, const SBlurMaterialContext& context) const {
+     shader->setUniformInt(SHADER_ACRYLIC_ENABLED, 0);
+ 
++    // Everest: only the liquid pipeline's own finish hands this shader the
++    // reduced-resolution levels. It works in the work buffer's encoding; the
++    // full pipeline (and with it the colour-managed program) in the default one.
++    const auto WORKBUFFER        = m_liquidPass ? g_pHyprRenderer->workBufferImageDescription(ctx) : PImageDescription{};
++    const int  TRANSFER_FUNCTION = sc<int>((WORKBUFFER ? WORKBUFFER : getDefaultImageDescription())->value().transferFunction);
++    const auto LUMINANCE_SCALE   = m_liquidPass ? liquidLuminanceScale(WORKBUFFER) : acrylicLuminanceScale(ctx);
++    shader->setUniformInt(SHADER_ACRYLIC_LIQUID, m_liquidPass ? 1 : 0);
++    // Uniforms persist per program, so a liquid finish writes all of its own on
++    // every call, with or without a shape. Its lens is configured in logical
++    // pixels like the rest of that path; the acrylic path keeps its numbers as
++    // physical pixels, a factor of exactly 1.
++    const float LENS_SCALE = m_liquidPass ? bindLiquid(ctx, shader, context, TRANSFER_FUNCTION, LUMINANCE_SCALE) : 1.F;
++
+     if (!context.blurContext.shape)
+         return;
+ 
+@@ -125,14 +242,13 @@ void CAcrylicBlurMaterial::bindFinish(CRenderContext& ctx, WP<CShader> shader, c
+     const auto  TINT            = CHyprColor(CLEAR ? *PCLEARTINT : *PACRYLICTINT);
+     const auto  TINT_ALPHA      = std::clamp(sc<float>(TINT.a), 0.F, 1.F);
+     const auto  TINT_DEPTH      = -std::log(std::max(1.F - TINT_ALPHA, 0.0001F));
+-    const auto  LUMINANCE_SCALE = acrylicLuminanceScale(ctx);
+ 
+     shader->setUniformInt(SHADER_ACRYLIC_ENABLED, 1);
+     shader->setUniformFloat4(SHADER_ACRYLIC_EXTENT, sc<float>(extent.x), sc<float>(extent.y), sc<float>(extent.width), sc<float>(extent.height));
+     shader->setUniformFloat(SHADER_ACRYLIC_RADIUS, std::max(context.blurContext.shape->radius, 0.F));
+     shader->setUniformFloat(SHADER_ACRYLIC_ROUNDING_POWER, std::max(context.blurContext.shape->roundingPower, 1.F));
+-    shader->setUniformFloat(SHADER_ACRYLIC_REFRACTION, std::clamp(REFRACTION, 0.F, MAX_ACRYLIC_REFRACTION));
+-    shader->setUniformFloat(SHADER_ACRYLIC_BULB, std::clamp(BULB, MIN_ACRYLIC_BULB, MAX_ACRYLIC_BULB));
++    shader->setUniformFloat(SHADER_ACRYLIC_REFRACTION, std::clamp(REFRACTION, 0.F, MAX_ACRYLIC_REFRACTION) * LENS_SCALE);
++    shader->setUniformFloat(SHADER_ACRYLIC_BULB, std::clamp(BULB, MIN_ACRYLIC_BULB, MAX_ACRYLIC_BULB) * LENS_SCALE);
+     shader->setUniformFloat(SHADER_ACRYLIC_CLARITY, std::clamp(CLARITY, 0.F, 1.F));
+     shader->setUniformFloat(SHADER_ACRYLIC_ABERRATION, std::clamp(ABERRATION, 0.F, 0.25F));
+     shader->setUniformFloat(SHADER_ACRYLIC_DIM, std::clamp(DIM, 0.F, 1.F));
+@@ -141,10 +257,474 @@ void CAcrylicBlurMaterial::bindFinish(CRenderContext& ctx, WP<CShader> shader, c
+     shader->setUniformFloat4(SHADER_ACRYLIC_TINT, srgbToLinear(sc<float>(TINT.r)) * LUMINANCE_SCALE, srgbToLinear(sc<float>(TINT.g)) * LUMINANCE_SCALE,
+                              srgbToLinear(sc<float>(TINT.b)) * LUMINANCE_SCALE, TINT_DEPTH);
+     shader->setUniformFloat(SHADER_ACRYLIC_STRENGTH, std::clamp(context.strength, 0.F, 1.F));
+-    shader->setUniformInt(SHADER_ACRYLIC_TRANSFER_FUNCTION, sc<int>(getDefaultImageDescription()->value().transferFunction));
++    shader->setUniformInt(SHADER_ACRYLIC_TRANSFER_FUNCTION, TRANSFER_FUNCTION);
+     shader->setUniformFloat(SHADER_ACRYLIC_LUMINANCE_SCALE, LUMINANCE_SCALE);
+ }
+ 
++void CAcrylicBlurMaterial::setLiquidPass(bool liquid) {
++    m_liquidPass = liquid;
++}
++
++// Everest liquid glass: the group the finish draws, in physical monitor pixels.
++//   a registered group (LayerMaterial::activeGroup, set by drawTex for its layer),
++//   else one shape synthesized from the blur shape (windows, title bars, popups,
++//   layers that registered nothing), else nothing: the frosted layer everywhere.
++float CAcrylicBlurMaterial::bindLiquid(CRenderContext& ctx, WP<CShader> shader, const SBlurMaterialContext& context, int transferFunction, float luminanceScale) const {
++    static auto PSHADOW       = CConfigValue<Config::FLOAT>("decoration:blur:acrylic:shadow");
++    static auto PSHADOWSIZE   = CConfigValue<Config::FLOAT>("decoration:blur:acrylic:shadow_size");
++    static auto PSHADOWOFFSET = CConfigValue<Config::FLOAT>("decoration:blur:acrylic:shadow_offset");
++    static auto PRIM          = CConfigValue<Config::FLOAT>("decoration:blur:acrylic:rim");
++    static auto PGLOW         = CConfigValue<Config::FLOAT>("decoration:blur:acrylic:glow");
++    static auto PSATURATION   = CConfigValue<Config::FLOAT>("decoration:blur:acrylic:saturation");
++    static auto PCAUSTIC      = CConfigValue<Config::FLOAT>("decoration:blur:acrylic:caustic");
++    static auto PMAGNIFY      = CConfigValue<Config::FLOAT>("decoration:blur:acrylic:magnify");
++    static auto PDEPTH        = CConfigValue<Config::FLOAT>("decoration:blur:acrylic:depth");
++    static auto PPRISM        = CConfigValue<Config::FLOAT>("decoration:blur:acrylic:prism");
++    static auto PPRISMREACH   = CConfigValue<Config::FLOAT>("decoration:blur:acrylic:prism_reach");
++    static auto PPRISMCOLORS  = CConfigValue<Config::IComplexConfigValue>("decoration:blur:acrylic:prism_colors");
++    static auto PCLEARPRISM   = CConfigValue<Config::FLOAT>("decoration:blur:acrylic:clear:prism");
++    static auto PCLEARPRISMRE = CConfigValue<Config::FLOAT>("decoration:blur:acrylic:clear:prism_reach");
++
++    const auto& GROUP         = LayerMaterial::activeGroup;
++    const auto& SHAPE         = context.blurContext.shape;
++    const auto  MONITOR       = ctx.m_data.pMonitor;
++    const float MONITOR_SCALE = MONITOR ? sc<float>(MONITOR->m_scale) : 1.F;
++    // Physical pixels per logical pixel for everything configured in logical pixels.
++    const float SCALE = GROUP ? sc<float>(GROUP->scale) : MONITOR_SCALE;
++
++    std::ranges::fill(m_liquidBoxes, 0.F);
++    std::ranges::fill(m_liquidShapes, 0.F);
++    int   count = 0;
++    float merge = 0.F, materialize = 1.F, thickness = 1.F, shadow = 0.F, bounded = 0.F, pointer = 0.F;
++    if (GROUP) {
++        count = sc<int>(std::min(GROUP->count, LayerMaterial::MAX_SHAPES));
++        for (int i = 0; i < count; ++i) {
++            const auto& shape         = GROUP->shapes[i];
++            m_liquidBoxes[i * 4]      = sc<float>(shape.x);
++            m_liquidBoxes[i * 4 + 1]  = sc<float>(shape.y);
++            m_liquidBoxes[i * 4 + 2]  = sc<float>(shape.width);
++            m_liquidBoxes[i * 4 + 3]  = sc<float>(shape.height);
++            m_liquidShapes[i * 4]     = std::max(sc<float>(shape.radius), 0.F);
++            m_liquidShapes[i * 4 + 1] = std::max(sc<float>(shape.power), 1.F);
++            m_liquidShapes[i * 4 + 2] = std::clamp(sc<float>(shape.strength), 0.F, 1.F);
++        }
++        merge       = std::max(sc<float>(GROUP->merge), 0.F);
++        materialize = std::clamp(sc<float>(GROUP->strength), 0.F, 1.F);
++        thickness   = std::clamp(sc<float>(GROUP->thickness), 0.25F, 2.F);
++        shadow      = GROUP->shadow ? std::clamp(*PSHADOW, 0.F, 1.F) : 0.F;
++        bounded     = GROUP->bounded ? 1.F : 0.F;
++        pointer     = std::clamp(sc<float>(GROUP->pointer), 0.F, 1.F);
++    } else if (SHAPE && SHAPE->box.width > 0 && SHAPE->box.height > 0) {
++        count             = 1;
++        m_liquidBoxes[0]  = sc<float>(SHAPE->box.x);
++        m_liquidBoxes[1]  = sc<float>(SHAPE->box.y);
++        m_liquidBoxes[2]  = sc<float>(SHAPE->box.width);
++        m_liquidBoxes[3]  = sc<float>(SHAPE->box.height);
++        m_liquidShapes[0] = std::max(SHAPE->radius, 0.F);
++        m_liquidShapes[1] = std::max(SHAPE->roundingPower, 1.F);
++        m_liquidShapes[2] = 1.F;
++    }
++
++    // The light follows the cursor without any IPC: read it at bind time.
++    // InputManager damages the disc on pointer motion while a group is lit.
++    Vector2D cursor;
++    if (pointer > 0.F && MONITOR && g_pInputManager)
++        cursor = (g_pInputManager->getMouseCoordsInternal() - MONITOR->m_position) * MONITOR->m_scale;
++    else
++        pointer = 0.F;
++
++    shader->setUniformInt(SHADER_ACRYLIC_LIQUID_SOURCE, 2);
++    shader->setUniformInt(SHADER_ACRYLIC_LIQUID_COUNT, count);
++    shader->setUniform4fv(SHADER_ACRYLIC_LIQUID_BOXES, LayerMaterial::MAX_SHAPES, m_liquidBoxes);
++    shader->setUniformFloat(SHADER_ACRYLIC_LIQUID_MERGE, merge);
++    shader->setUniformFloat(SHADER_ACRYLIC_LIQUID_MATERIALIZE, materialize);
++    shader->setUniformFloat(SHADER_ACRYLIC_LIQUID_THICKNESS, thickness);
++    shader->setUniformFloat4(SHADER_ACRYLIC_LIQUID_SHADOW, shadow, std::clamp(*PSHADOWSIZE, 0.F, 96.F) * SCALE, std::clamp(*PSHADOWOFFSET, 0.F, 48.F) * SCALE, bounded);
++    shader->setUniformFloat4(SHADER_ACRYLIC_LIQUID_POINTER, sc<float>(cursor.x), sc<float>(cursor.y), LIQUID_POINTER_RADIUS * MONITOR_SCALE, pointer);
++    shader->setUniformFloat4(SHADER_ACRYLIC_LIQUID_LIGHT, std::clamp(*PRIM, 0.F, 2.F), std::clamp(*PGLOW, 0.F, 1.F), std::clamp(*PSATURATION, 0.F, 2.F), SCALE);
++    // The pooled light inside the far rim, the face's enlargement and the shade inside the lit rim.
++    shader->setUniformFloat4(SHADER_ACRYLIC_LIQUID_OPTICS, std::clamp(*PCAUSTIC, 0.F, 1.F), std::clamp(*PMAGNIFY, 0.F, 0.25F), std::clamp(*PDEPTH, 0.F, 1.F), 0.F);
++    // The prism: coloured light inside the glass, from the regular or the clear
++    // settings like the lens. Its colours go as the gradient keeps them, OkLab
++    // and alpha, and blend in OkLab like a border's. They run across the
++    // group's bounds at the gradient's angle, 0 left to right and 90 degrees
++    // top to bottom, folded as the border shader folds it; the shader takes a
++    // pixel's place along them as one dot product with the ramp.
++    const bool  CLEAR_GLASS    = SHAPE && SHAPE->clearGlass;
++    const auto* PRISM_GRADIENT = sc<Config::CGradientValueData*>(PPRISMCOLORS.ptr());
++    std::ranges::fill(m_liquidPrismColors, 0.F);
++    size_t prismColors = 0;
++    float  prismAngle  = 0.F;
++    if (PRISM_GRADIENT) {
++        prismColors = std::min(PRISM_GRADIENT->m_colorsOkLabA.size() / 4, LIQUID_PRISM_COLORS);
++        std::copy_n(PRISM_GRADIENT->m_colorsOkLabA.begin(), prismColors * 4, m_liquidPrismColors.begin());
++        if (std::isfinite(PRISM_GRADIENT->m_angle)) {
++            prismAngle = std::fmod(PRISM_GRADIENT->m_angle, 2.F * std::numbers::pi_v<float>);
++            if (prismAngle < 0.F)
++                prismAngle += 2.F * std::numbers::pi_v<float>;
++        }
++    }
++    std::array<float, 3> ramp = {0.F, 0.F, 0.F};
++    if (count > 0) {
++        float x0 = m_liquidBoxes[0], y0 = m_liquidBoxes[1], x1 = x0 + m_liquidBoxes[2], y1 = y0 + m_liquidBoxes[3];
++        for (int i = 1; i < count; ++i) {
++            x0 = std::min(x0, m_liquidBoxes[i * 4]);
++            y0 = std::min(y0, m_liquidBoxes[i * 4 + 1]);
++            x1 = std::max(x1, m_liquidBoxes[i * 4] + m_liquidBoxes[i * 4 + 2]);
++            y1 = std::max(y1, m_liquidBoxes[i * 4 + 1] + m_liquidBoxes[i * 4 + 3]);
++        }
++        bool  flipX = false, flipY = false;
++        float angle = prismAngle;
++        if (angle > 4.71F) {
++            flipY = true;
++            angle = 6.28F - angle;
++        } else if (angle > 3.14F) {
++            flipX = flipY = true;
++            angle = angle - 3.14F;
++        } else if (angle > 1.57F) {
++            flipX = true;
++            angle = 3.14F - angle;
++        }
++        const float SINE = std::sin(angle);
++        const float AX   = (1.F - SINE) / std::max(x1 - x0, 1.F);
++        const float AY   = SINE / std::max(y1 - y0, 1.F);
++        ramp             = {flipX ? -AX : AX, flipY ? -AY : AY, (flipX ? 1.F - SINE + AX * x0 : -AX * x0) + (flipY ? SINE + AY * y0 : -AY * y0)};
++    }
++    // Only a registered group's glass: like its shadow and pointer light, the
++    // prism is no part of the one shape synthesized for windows, title bars
++    // and popups.
++    const float PRISM       = GROUP && prismColors > 0 ? std::clamp(CLEAR_GLASS ? *PCLEARPRISM : *PPRISM, 0.F, 1.F) : 0.F;
++    const float PRISM_REACH = std::clamp(CLEAR_GLASS ? *PCLEARPRISMRE : *PPRISMREACH, 1.F, 512.F) * SCALE;
++    // Each shape's fourth value: how much of its lower edge joined glass
++    // carries on below, where its pooled light gives way to the lower edge's.
++    if (PRISM > 0.F) {
++        const auto COVER = LayerMaterial::prismCover(*GROUP, PRISM_REACH);
++        for (int i = 0; i < count; ++i)
++            m_liquidShapes[i * 4 + 3] = sc<float>(COVER[i]);
++    }
++    shader->setUniform4fv(SHADER_ACRYLIC_LIQUID_SHAPES, LayerMaterial::MAX_SHAPES, m_liquidShapes);
++    shader->setUniformFloat4(SHADER_ACRYLIC_LIQUID_PRISM, PRISM, PRISM_REACH, sc<float>(prismColors), 0.F);
++    shader->setUniformFloat4(SHADER_ACRYLIC_LIQUID_PRISM_RAMP, ramp[0], ramp[1], ramp[2], 0.F);
++    shader->setUniform4fv(SHADER_ACRYLIC_LIQUID_PRISM_COLORS, sc<GLsizei>(LIQUID_PRISM_COLORS), m_liquidPrismColors);
++    // In physical pixels like the refraction it bounds. A layer animation can
++    // carry a group's scale past its output's; liquidReach() pads for the
++    // largest output scale and no further.
++    shader->setUniformFloat(SHADER_ACRYLIC_LIQUID_SHIFT_MAX, liquidMaxRefraction() * LIQUID_SHIFT_HEADROOM * std::min(SCALE, liquidOutputs().scale));
++    // Without a shape the legacy uniforms below are skipped; the liquid path
++    // still needs its encoding.
++    shader->setUniformInt(SHADER_ACRYLIC_TRANSFER_FUNCTION, transferFunction);
++    shader->setUniformFloat(SHADER_ACRYLIC_LUMINANCE_SCALE, luminanceScale);
++    return SCALE;
++}
++
+ float Render::GL::acrylicDamageRadius(int64_t size, int64_t passes, float refraction) {
+     return dualKawaseDamageRadius(size, passes) + acrylicSampleRadius(refraction);
+ }
++
++// ---------------------------------------------------------------------------
++// Everest GPU timing: EVEREST_GLASS_TIMING=1 measures every glass blur on the
++// GPU with GL_TIME_ELAPSED_EXT queries (read back a few frames later, never
++// stalling) and logs a summary every two seconds.
++namespace {
++    struct SEverestGlassTimer {
++        static constexpr int RING = 128;
++        bool                 checked = false, enabled = false;
++        GLuint               queries[RING] = {};
++        double               pixels[RING]  = {};
++        bool                 carded[RING]  = {};
++        int                  head = 0, tail = 0;
++        bool                 active = false;
++        uint64_t             ns = 0, calls = 0, cardNs = 0, cardCalls = 0;
++        double               outPixels = 0, cardPixels = 0;
++        std::chrono::steady_clock::time_point last = std::chrono::steady_clock::now();
++        FILE*                file = nullptr;
++
++        void                 init() {
++            checked                = true;
++            const char* env        = getenv("EVEREST_GLASS_TIMING");
++            const char* extensions = rc<const char*>(glGetString(GL_EXTENSIONS));
++            enabled                = env && *env == '1' && extensions && strstr(extensions, "GL_EXT_disjoint_timer_query");
++            if (enabled) {
++                glGenQueries(RING, queries);
++                const char* path = getenv("EVEREST_GLASS_TIMING_FILE");
++                std::string fallback = std::string(getenv("XDG_RUNTIME_DIR") ? getenv("XDG_RUNTIME_DIR") : "/tmp") + "/everest-glass-gpu.log";
++                file = fopen(path ? path : fallback.c_str(), "a");
++            }
++        }
++
++        void harvest() {
++            while (tail != head) {
++                GLuint available = 0;
++                glGetQueryObjectuiv(queries[tail], GL_QUERY_RESULT_AVAILABLE, &available);
++                if (!available)
++                    break;
++                GLuint elapsed = 0;
++                glGetQueryObjectuiv(queries[tail], GL_QUERY_RESULT, &elapsed);
++                ns += elapsed;
++                outPixels += pixels[tail];
++                ++calls;
++                if (carded[tail]) {
++                    cardNs += elapsed;
++                    cardPixels += pixels[tail];
++                    ++cardCalls;
++                }
++                tail = (tail + 1) % RING;
++            }
++        }
++
++        void begin() {
++            if (!checked)
++                init();
++            if (!enabled)
++                return;
++            harvest();
++            if ((head + 1) % RING == tail)
++                return;
++            glBeginQuery(GL_TIME_ELAPSED_EXT, queries[head]);
++            active = true;
++        }
++
++        void end(const CRegion& damage, bool liquid, bool card) {
++            if (!active)
++                return;
++            glEndQuery(GL_TIME_ELAPSED_EXT);
++            active        = false;
++            double area   = 0;
++            damage.forEachRect([&](const auto& r) { area += sc<double>(r.x2 - r.x1) * (r.y2 - r.y1); });
++            pixels[head]  = area;
++            carded[head]  = card;
++            head          = (head + 1) % RING;
++            const auto now = std::chrono::steady_clock::now();
++            const auto secs = std::chrono::duration<double>(now - last).count();
++            if (secs >= 2.0 && calls > 0) {
++                if (file) {
++                    fprintf(file, "pipeline %s all: calls/s %.1f ms/call %.4f gpu-ms/s %.3f Mpx/call %.4f | cards: calls/s %.1f ms/call %.4f gpu-ms/s %.3f Mpx/call %.4f\n",
++                            liquid ? "liquid" : "acrylic", calls / secs, ns / 1e6 / calls, ns / 1e6 / secs, outPixels / 1e6 / calls, cardCalls / secs,
++                            cardCalls ? cardNs / 1e6 / cardCalls : 0.0, cardNs / 1e6 / secs, cardCalls ? cardPixels / 1e6 / cardCalls : 0.0);
++                    fflush(file);
++                }
++                ns = calls = cardNs = cardCalls = 0;
++                outPixels = cardPixels = 0;
++                last       = now;
++            }
++        }
++    };
++
++    SEverestGlassTimer g_everestGlassTimer;
++}
++
++// The pyramid's own reach (each level spreads a few of its texels) plus the
++// lens: the largest shift the finish allows (liquidShiftMax), stretched by the
++// rim's colour split, and two pixels of filter footprint. The shadow needs no
++// reach, its pixels read only their own texel. Both terms are physical pixels
++// of the output that needs most: its depth, its scale.
++float CAcrylicBlurProvider::liquidReach() const {
++    static auto PACRYLICABERRATION = CConfigValue<Config::FLOAT>("decoration:blur:acrylic:aberration");
++    static auto PCLEARABERRATION   = CConfigValue<Config::FLOAT>("decoration:blur:acrylic:clear:aberration");
++
++    const auto  OUTPUTS = liquidOutputs();
++    float       reach   = 0.F;
++    for (int level = 1; level <= OUTPUTS.levels; ++level)
++        reach += 3.F * sc<float>(1 << level);
++    const float ABERRATION = std::clamp(std::max(*PACRYLICABERRATION, *PCLEARABERRATION), 0.F, 0.25F);
++    return reach + std::ceil(liquidMaxRefraction() * LIQUID_SHIFT_HEADROOM * OUTPUTS.scale * (1.F + 4.F * ABERRATION)) + 2.F;
++}
++
++// A finish program without the liquid branch (the file can be overridden from
++// the config directories, and an older one may still lie there) would run its
++// acrylic lens over the pyramid's reduced levels. Such a build keeps the full
++// Kawase pipeline, with that pipeline's damage radius.
++bool CAcrylicBlurProvider::liquidActive() const {
++    static auto PLIQUID = CConfigValue<Config::INTEGER>("decoration:blur:acrylic:liquid");
++    if (!*PLIQUID)
++        return false;
++
++    if (g_liquidFinish.expired()) {
++        if (!m_impl.m_shadersInitialized)
++            return false;
++        // The plain variant: the only one the liquid finish runs.
++        g_liquidFinish          = m_impl.getShaderVariant(SH_FRAG_ACRYLICFINISH);
++        const auto FINISH       = g_liquidFinish.lock();
++        // The group pass's own uniform as well: the research prototype's
++        // finish has the switch but draws one card and no bounded mode.
++        g_liquidFinishHasBranch =
++            FINISH && FINISH->getUniformLocation(SHADER_ACRYLIC_LIQUID) != -1 && FINISH->getUniformLocation(SHADER_ACRYLIC_LIQUID_SHADOW) != -1;
++    }
++    return g_liquidFinishHasBranch;
++}
++
++void CAcrylicBlurProvider::expandDamage(CRegion& damage, float multiplier) const {
++    if (liquidActive())
++        damage.expand(liquidReach() * multiplier);
++    else
++        CDualKawaseBlurProvider::expandDamage(damage, multiplier);
++}
++
++SP<CGLFramebuffer> CAcrylicBlurProvider::blurGL(CRenderContext& ctx, SP<CGLFramebuffer> source, float strength, const CRegion& originalDamage, const SBlurContext& context) {
++    const bool LIQUID = liquidActive();
++    g_everestGlassTimer.begin();
++    auto result = LIQUID ? liquidBlurGL(ctx, source, strength, originalDamage, context) : CDualKawaseBlurProvider::blurGL(ctx, source, strength, originalDamage, context);
++    g_everestGlassTimer.end(originalDamage, LIQUID, context.shape.has_value());
++    // Everest timing: describe the first calls, so the log shows what each blur covers.
++    static int described = 0;
++    if (g_everestGlassTimer.file && described < 40) {
++        ++described;
++        const auto extents = originalDamage.copy().getExtents();
++        fprintf(g_everestGlassTimer.file, "call damage %.0fx%.0f+%.0f+%.0f rects %zu shape %s\n", extents.width, extents.height, extents.x, extents.y, originalDamage.copy().getRects().size(),
++                context.shape ? std::format("{:.0f}x{:.0f}+{:.0f}+{:.0f}", context.shape->box.width, context.shape->box.height, context.shape->box.x, context.shape->box.y).c_str() : "none");
++        fflush(g_everestGlassTimer.file);
++    }
++    return result;
++}
++
++// Everest liquid glass. Levels follow Hyprland's same-size work buffer
++// convention: level n lives in the top-left 1/2^n of a full-size buffer.
++//   level 1 (half resolution) <- the scene, kept as the clear layer
++//   levels 2..N               <- dual Kawase down
++//   level 2                   <- dual Kawase up, the frosted layer
++//   output                    <- one finish pass over the card's damage
++// No full-resolution prepare pass and no full-resolution up pass. There is no
++// colour-managed variant either: every output runs this path in the work
++// buffer's own encoding, so nothing is converted on the way in or out.
++SP<CGLFramebuffer> CAcrylicBlurProvider::liquidBlurGL(CRenderContext& ctx, SP<CGLFramebuffer> source, float strength, const CRegion& originalDamage, const SBlurContext& context) {
++    auto&             renderData  = ctx.m_data;
++    const auto        BLENDBEFORE = m_impl.m_blend;
++    const CScopeGuard restoreBlend([&] { m_impl.blend(BLENDBEFORE); });
++    m_impl.blend(false);
++    m_impl.setCapStatus(GL_STENCIL_TEST, false);
++
++    const CBox  MONITORBOX = {0, 0, renderData.pMonitor->m_transformedSize.x, renderData.pMonitor->m_transformedSize.y};
++    const auto& glMatrix   = g_pHyprRenderer->projectBoxToTarget(ctx, MONITORBOX);
++
++    static auto PVIBRANCY         = CConfigValue<Config::FLOAT>("decoration:blur:vibrancy");
++    static auto PVIBRANCYDARKNESS = CConfigValue<Config::FLOAT>("decoration:blur:vibrancy_darkness");
++    static auto PNOISE            = CConfigValue<Config::FLOAT>("decoration:blur:noise");
++    static auto PBRIGHTNESS       = CConfigValue<Config::FLOAT>("decoration:blur:brightness");
++    // This output's own depth. Never deeper than liquidReach() pads for, which
++    // only bites for an output the monitor list does not hold.
++    const int LEVELS = std::min(liquidLevels(renderData.pMonitor->m_scale), liquidOutputs().levels);
++    // Tap distance in texels of each level: small, so no level skips detail.
++    const float RADIUS = 1.25F * std::clamp(strength, 0.F, 1.F);
++
++    CRegion                    outputDamage{originalDamage};
++    const SBlurMaterialContext materialContext{
++        .blurContext  = context,
++        .outputDamage = outputDamage,
++        .strength     = strength,
++    };
++    m_material->prepareForFrame(ctx, materialContext);
++
++    // Not clamped to the monitor: the overhang is what pads the level edges.
++    CRegion workingDamage{outputDamage};
++    workingDamage.expand(liquidReach());
++
++    const auto PCLEAR = dynamicPointerCast<CGLFramebuffer>(g_pHyprRenderer->getWorkBuffer(ctx));
++    const auto PA     = dynamicPointerCast<CGLFramebuffer>(g_pHyprRenderer->getWorkBuffer(ctx));
++    const auto PB     = dynamicPointerCast<CGLFramebuffer>(g_pHyprRenderer->getWorkBuffer(ctx));
++    if (!PCLEAR || !PA || !PB)
++        return nullptr;
++
++    // Every level is read magnified and a pooled buffer can come back with
++    // NEAREST or REPEAT from whatever drew it last.
++    const auto bindInput = [this](GLenum unit, const SP<ITexture>& texture) {
++        m_impl.setActiveTexture(unit);
++        texture->bind();
++        texture->setTexParameter(GL_TEXTURE_MIN_FILTER, GL_LINEAR);
++        texture->setTexParameter(GL_TEXTURE_MAG_FILTER, GL_LINEAR);
++        texture->setTexParameter(GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
++        texture->setTexParameter(GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
++    };
++
++    auto pass = [&](const SP<CGLFramebuffer>& target, const SP<ITexture>& input, bool down, int targetLevel) {
++        target->bind();
++        bindInput(GL_TEXTURE0, input);
++
++        const auto shader = m_impl.useShader(m_impl.getShaderVariant(down ? SH_FRAG_BLUR1 : SH_FRAG_BLUR2));
++        shader->setUniformMatrix3fv(SHADER_PROJ, 1, GL_TRUE, glMatrix.getMatrix());
++        shader->setUniformFloat(SHADER_RADIUS, RADIUS);
++        if (down) {
++            shader->setUniformFloat2(SHADER_HALFPIXEL, 0.5f / (renderData.pMonitor->m_transformedSize.x / 2.f), 0.5f / (renderData.pMonitor->m_transformedSize.y / 2.f));
++            shader->setUniformInt(SHADER_PASSES, LEVELS);
++            shader->setUniformFloat(SHADER_VIBRANCY, *PVIBRANCY);
++            shader->setUniformFloat(SHADER_VIBRANCY_DARKNESS, *PVIBRANCYDARKNESS);
++        } else
++            shader->setUniformFloat2(SHADER_HALFPIXEL, 0.5f / (renderData.pMonitor->m_transformedSize.x * 2.f), 0.5f / (renderData.pMonitor->m_transformedSize.y * 2.f));
++        shader->setUniformInt(SHADER_TEX, 0);
++
++        glBindVertexArray(shader->getUniformLocation(SHADER_SHADER_VAO));
++        CRegion damage = workingDamage.copy().scale(1.f / (1 << targetLevel));
++        damage.forEachRect([this, &ctx](const auto& RECT) {
++            m_impl.scissor(ctx, &RECT, false);
++            glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
++        });
++        glBindVertexArray(0);
++    };
++
++    // Unused work buffers are invalidated every frame. Clear all three, the
++    // one the finish lands in included: the finish writes only its own damage.
++    for (const auto& buffer : {PCLEAR, PA, PB}) {
++        buffer->bind();
++        buffer->clearAfterInvalidation();
++    }
++
++    // Down: the scene to level 1 (kept), then levels 2..N in A and B.
++    const auto SCENE = source->getTexture();
++    pass(PCLEAR, SCENE, true, 1);
++    SP<CGLFramebuffer> current = PCLEAR;
++    SP<CGLFramebuffer> next    = PA;
++    for (int level = 2; level <= LEVELS; ++level) {
++        pass(next, current->getTexture(), true, level);
++        current = next;
++        next    = current == PA ? PB : PA;
++    }
++    // Up: back to level 2, the frosted layer.
++    for (int level = LEVELS - 1; level >= 2; --level) {
++        pass(next, current->getTexture(), false, level);
++        current = next;
++        next    = current == PA ? PB : PA;
++    }
++    if (LEVELS == 2) // level 2 is already in A; the output goes to B
++        next = PB;
++
++    // Finish: the lens over the card's own damage, at full resolution. It reads
++    // the frosted level, the clear level and the untouched scene (unit 2), and
++    // writes a buffer that is none of them.
++    next->bind();
++    const auto FROSTED = current->getTexture();
++    const auto CLEAR   = PCLEAR->getTexture();
++    bindInput(GL_TEXTURE2, SCENE);
++    bindInput(GL_TEXTURE1, CLEAR);
++    bindInput(GL_TEXTURE0, FROSTED);
++
++    // Always the plain variant: the colour-managed one converts from the
++    // intermediate encoding, which this path never enters.
++    const auto shader   = m_impl.useShader(m_impl.getShaderVariant(SH_FRAG_ACRYLICFINISH));
++    const auto MATERIAL = sc<CAcrylicBlurMaterial*>(m_material.get());
++    shader->setUniformMatrix3fv(SHADER_PROJ, 1, GL_TRUE, glMatrix.getMatrix());
++    shader->setUniformFloat(SHADER_NOISE, *PNOISE);
++    shader->setUniformFloat(SHADER_BRIGHTNESS, *PBRIGHTNESS);
++    shader->setUniformInt(SHADER_TEX, 0);
++    shader->setUniformInt(SHADER_SHARP_TEX, 1);
++    MATERIAL->setLiquidPass(true);
++    m_material->bindFinish(ctx, shader, materialContext);
++    MATERIAL->setLiquidPass(false);
++
++    glBindVertexArray(shader->getUniformLocation(SHADER_SHADER_VAO));
++    outputDamage.forEachRect([this, &ctx](const auto& RECT) {
++        m_impl.scissor(ctx, &RECT, false);
++        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
++    });
++    glBindVertexArray(0);
++
++    m_impl.setActiveTexture(GL_TEXTURE2);
++    SCENE->unbind();
++    m_impl.setActiveTexture(GL_TEXTURE1);
++    CLEAR->unbind();
++    m_impl.setActiveTexture(GL_TEXTURE0);
++    FROSTED->unbind();
++
++    // Handshake for drawTex: only a finish that drew may replace the stencil.
++    if (!outputDamage.empty())
++        LayerMaterial::liquidDrawn = true;
++    return next;
++}
+diff --git i/src/render/gl/blur/Acrylic.hpp w/src/render/gl/blur/Acrylic.hpp
+index 51eafe4..bb29796 100644
+--- i/src/render/gl/blur/Acrylic.hpp
++++ w/src/render/gl/blur/Acrylic.hpp
+@@ -2,6 +2,8 @@
+ 
+ #include "Kawase.hpp"
+ 
++#include <vector>
++
+ namespace Render::GL {
+     class CAcrylicBlurMaterial final : public IGLBlurMaterial {
+       public:
+@@ -9,12 +11,55 @@ namespace Render::GL {
+         SBlurMaterialRequirements requirements() const noexcept override;
+         float                     sampleRadius() const override;
+         void                      bindFinish(CRenderContext& ctx, WP<CShader> shader, const SBlurMaterialContext& context) const override;
++
++        // Everest liquid glass: the provider sets this around its own finish.
++        // The full Kawase pipeline ends in bindFinish as well and has to get
++        // acrylicLiquid 0, so the config value alone cannot decide.
++        void setLiquidPass(bool liquid);
++
++      private:
++        // Returns the physical pixels per logical pixel it uploaded (liquidLight.w).
++        float bindLiquid(CRenderContext& ctx, WP<CShader> shader, const SBlurMaterialContext& context, int transferFunction, float luminanceScale) const;
++
++        bool m_liquidPass = false;
++        // The shader's uniform cache takes arrays as vectors; reuse these.
++        mutable std::vector<float> m_liquidBoxes  = std::vector<float>(64, 0.F);
++        mutable std::vector<float> m_liquidShapes = std::vector<float>(64, 0.F);
++        // The prism's colours, OkLab and alpha, as many as a border gradient holds.
++        mutable std::vector<float> m_liquidPrismColors = std::vector<float>(40, 0.F);
+     };
+ 
+     class CAcrylicBlurProvider final : public CDualKawaseBlurProvider {
+       public:
+         explicit CAcrylicBlurProvider(CHyprOpenGLImpl& impl);
++
++        void expandDamage(CRegion& damage, float multiplier = 1.F) const override;
++
++      protected:
++        SP<CGLFramebuffer> blurGL(CRenderContext& ctx, SP<CGLFramebuffer> source, float strength, const CRegion& originalDamage, const SBlurContext& context) override;
++
++      private:
++        // Everest liquid glass: a reduced-resolution backdrop pyramid and one
++        // finish pass at full resolution over the card's damage only.
++        SP<CGLFramebuffer> liquidBlurGL(CRenderContext& ctx, SP<CGLFramebuffer> source, float strength, const CRegion& originalDamage, const SBlurContext& context);
++        // How far the finish reads beyond its output, in physical pixels, on
++        // the output that needs most: this has no render context.
++        float liquidReach() const;
++        // The liquid pipeline is configured AND the loaded finish program has
++        // its branch. Render thread only: it may compile the program.
++        bool liquidActive() const;
+     };
+ 
+     float acrylicDamageRadius(int64_t size, int64_t passes, float refraction);
++
++    // Everest liquid glass: what CAcrylicBlurProvider::liquidActive() last
++    // found, for code outside the renderer (it never touches GL). Until the
++    // first blur after a start or a shader reload has looked at the program,
++    // this is the configured value alone.
++    bool acrylicLiquidActive();
++
++    // Everest liquid glass: how far a group's shadow reaches beyond its outline
++    // (blur radius plus downward offset) in logical pixels; 0 while the liquid
++    // pipeline or the shadow is off.
++    float acrylicLiquidShadowReach();
+ }
+diff --git i/src/render/gl/blur/Kawase.hpp w/src/render/gl/blur/Kawase.hpp
+index bf700f5..b26e8d3 100644
+--- i/src/render/gl/blur/Kawase.hpp
++++ w/src/render/gl/blur/Kawase.hpp
+@@ -19,7 +19,7 @@ namespace Render::GL {
+       protected:
+         SP<CGLFramebuffer> blurGL(CRenderContext& ctx, SP<CGLFramebuffer> source, float strength, const CRegion& originalDamage, const SBlurContext& context) override;
+ 
+-      private:
++      protected:
+         float               damageRadius() const;
+ 
+         CHyprOpenGLImpl&    m_impl;
+diff --git i/src/render/pass/TexPassElement.hpp w/src/render/pass/TexPassElement.hpp
+index 15f3946..eaecde7 100644
+--- i/src/render/pass/TexPassElement.hpp
++++ w/src/render/pass/TexPassElement.hpp
+@@ -71,6 +71,9 @@ class CTexPassElement : public IPassElement {
+         SMotionBlurData                   motionBlur;
+         bool                              blurShapeInvalid = false;
+         Render::SWindowRenderPresentation workspacePresentation;
++        // Everest liquid glass: when set, blurredBG is composited only inside
++        // this region (monitor pixels). The texture itself keeps the full damage.
++        std::optional<CRegion> blurDamage;
+     };
+ 
+     CTexPassElement(const SRenderData& data);
+diff --git i/src/render/shaders/glsl/acrylicfinish.frag w/src/render/shaders/glsl/acrylicfinish.frag
+index b193f98..6e1e770 100644
+--- i/src/render/shaders/glsl/acrylicfinish.frag
++++ w/src/render/shaders/glsl/acrylicfinish.frag
+@@ -5,8 +5,9 @@
+ precision highp float;
+ 
+ in vec2 v_texcoord;
+-uniform sampler2D tex;
+-uniform sampler2D sharpTex;
++uniform highp sampler2D tex;
++uniform highp sampler2D sharpTex;
++uniform highp sampler2D liquidSource;
+ 
+ uniform int acrylicEnabled;
+ uniform vec4 acrylicExtent;
+@@ -23,6 +24,7 @@ uniform float acrylicLuminanceScale;
+ uniform float acrylicDim;
+ uniform float acrylicIor;
+ uniform float acrylicLensNorm;
++uniform int acrylicLiquid;
+ uniform float noise;
+ uniform float brightness;
+ 
+@@ -102,6 +104,18 @@ vec2 roundedProfileNormal(vec2 position, vec2 halfSize, float radius, float powe
+     return gradient / max(length(gradient), 0.0001);
+ }
+ 
++// Everest edge: the rim as a share of the glass' shorter side, the most it may
++// bend per pixel of rim, and the specular line's place, width and strengths.
++const float EVEREST_RIM_FRACTION = 0.125;
++const float EVEREST_BEND_PER_RIM = 1.1;
++const float EVEREST_SPECULAR_DEPTH = 0.75;
++const float EVEREST_SPECULAR_WIDTH = 0.9;
++const float EVEREST_SPECULAR_LIT = 0.62;
++const float EVEREST_SPECULAR_FAR = 0.14;
++const float EVEREST_SPECULAR_SIDE = 0.03;
++const float EVEREST_SHEEN = 0.05;
++const float EVEREST_EDGE_SHADE = 0.14;
++
+ // Everest: the rim as thick glass. In profile it is a quarter squircle (the
+ // continuous-corner curve) as tall as the bulb is wide. A ray entering straight
+ // down meets the curved face at angle theta, refracts to thetaT (Snell's law),
+@@ -145,7 +159,11 @@ vec4 applyAcrylic(vec4 blurred) {
+     float power = clamp(acrylicRoundingPower, 1.0, 10.0);
+     float minimumHalfSize = min(halfSize.x, halfSize.y);
+     float boundaryRadius = clamp(acrylicRadius, 0.0, minimumHalfSize);
+-    float maximumBulb = max(minimumHalfSize * 0.8, 1.0);
++    // Everest: glass with a physical lens (an index of refraction set) has a
++    // rim in proportion to its size, an eighth of its shorter side at most, so
++    // a small control is not all rim; bulb is the widest it gets.
++    bool  everestEdge = acrylicIor > 1.0;
++    float maximumBulb = everestEdge ? max(minimumHalfSize * EVEREST_RIM_FRACTION * 2.0, 2.0) : max(minimumHalfSize * 0.8, 1.0);
+     float bulbWidth = clamp(acrylicBulb, 1.0, maximumBulb);
+ 
+     float boundarySdf = roundedBoxSDF(position, halfSize, boundaryRadius, power);
+@@ -180,6 +198,10 @@ vec4 applyAcrylic(vec4 blurred) {
+     vec2 maximumUV = vec2(1.0) - halfTexel;
+     vec2 outwardUV = outward.x * texcoordDx + outward.y * texcoordDy;
+     float maximumRefraction = max(acrylicRefraction, 0.0);
++    // Everest: the bend scales with the rim, so a narrow rim does not smear
++    // a wide stretch of the backdrop into itself.
++    if (everestEdge)
++        maximumRefraction = min(maximumRefraction, bulbWidth * EVEREST_BEND_PER_RIM);
+     float availableTravel = availableTextureTravel(v_texcoord, outwardUV, halfTexel, maximumUV);
+     float edgeValidity = smoothstep(0.0, maximumRefraction + 1.0, availableTravel);
+     float safeRefraction = min(maximumRefraction * edgeValidity, max(availableTravel - 0.5, 0.0));
+@@ -199,8 +221,10 @@ vec4 applyAcrylic(vec4 blurred) {
+         acrylicLinear = mix(acrylicLinear, displacedBlurredLinear, effect * curvature * edgeValidity);
+     }
+ 
+-    float fresnelTransmission = mix(1.0, 0.84, curvature);
+-    float clarity = clamp(acrylicClarity, 0.0, 1.0) * effect * fresnelTransmission * clarityCore;
++    // Everest: the rim is the same glass as the middle, so it shows the
++    // backdrop as clearly; only the bend tells it apart, not a blurrier band.
++    float fresnelTransmission = mix(1.0, everestEdge ? 0.95 : 0.84, curvature);
++    float clarity = clamp(acrylicClarity, 0.0, 1.0) * effect * fresnelTransmission * (everestEdge ? 1.0 : clarityCore);
+     if (clarity > 0.0001) {
+         vec4 refractedGreen = texture(sharpTex, greenUV);
+         vec3 refractedLinear = toLinearRGB(refractedGreen.rgb / max(refractedGreen.a, 0.001), acrylicTransferFunction);
+@@ -216,7 +240,8 @@ vec4 applyAcrylic(vec4 blurred) {
+     }
+ 
+     vec3 tintLinear = acrylicTint.rgb;
+-    float thickness = mix(0.34, 1.0, curvature);
++    // Everest: no thicker, darker tint along the rim; that made a band.
++    float thickness = everestEdge ? 1.0 : mix(0.34, 1.0, curvature);
+     float transmission = exp(-acrylicTint.a * effect * thickness);
+     acrylicLinear = acrylicLinear * transmission + tintLinear * (1.0 - transmission);
+ 
+@@ -224,7 +249,7 @@ vec4 applyAcrylic(vec4 blurred) {
+     // sits on it stays readable. Most in the clear core, least on the lens rim,
+     // and before the highlights so the rim keeps its light.
+     float dimLuma = clamp(dot(acrylicLinear, vec3(0.2126, 0.7152, 0.0722)) / max(acrylicLuminanceScale, 0.001), 0.0, 1.0);
+-    float dim = clamp(acrylicDim, 0.0, 1.0) * effect * smoothstep(0.12, 0.9, dimLuma) * mix(0.55, 1.0, clarityCore);
++    float dim = clamp(acrylicDim, 0.0, 1.0) * effect * smoothstep(0.12, 0.9, dimLuma) * (everestEdge ? 1.0 : mix(0.55, 1.0, clarityCore));
+     acrylicLinear = mix(acrylicLinear, tintLinear, dim);
+ 
+     vec3 surfaceNormal = normalize(vec3(outward * curvature * 2.15, 1.0));
+@@ -237,13 +262,35 @@ vec4 applyAcrylic(vec4 blurred) {
+     float directional = dot(outward, LIGHT_DIRECTION);
+     float backdropLuma = dot(acrylicLinear, vec3(0.2126, 0.7152, 0.0722));
+     float normalizedLuma = clamp(backdropLuma / max(acrylicLuminanceScale, 0.001), 0.0, 1.0);
+-    float highlight = outerRim * (0.045 + 0.12 * max(directional, 0.0));
+-    highlight += caustic * (0.035 + 0.08 * max(directional, 0.0));
+-    highlight += curvature * (0.08 * fresnel + 0.13 * specular);
+-    highlight *= effect * mix(1.0, 0.4, normalizedLuma);
++    float highlight = 0.0;
++    float shadow = 0.0;
++    if (everestEdge) {
++        // Everest: light, not a frame. A specular line about a pixel and a half
++        // wide just inside the edge, bright where the edge faces the light,
++        // a fainter reflection on the far side and almost nothing along the
++        // sides; a soft sheen a few pixels into the lit edge; and a faint
++        // dark line on the shadowed side over bright content, so the glass
++        // keeps its edge there.
++        float depthPx = max(-boundarySdf, 0.0);
++        vec2 edgeNormal = roundedProfileNormal(position, halfSize, boundaryRadius, power, 0.0);
++        float facing = dot(edgeNormal, LIGHT_DIRECTION);
++        float lit = pow(max(facing, 0.0), 1.5);
++        float far = pow(max(-facing, 0.0), 2.0);
++        float lineOffset = (depthPx - EVEREST_SPECULAR_DEPTH) / EVEREST_SPECULAR_WIDTH;
++        float specularLine = exp(-lineOffset * lineOffset);
++        float sheen = exp(-depthPx / max(bulbWidth * 0.4, 1.0));
++        highlight = specularLine * (EVEREST_SPECULAR_LIT * lit + EVEREST_SPECULAR_FAR * far + EVEREST_SPECULAR_SIDE) + sheen * EVEREST_SHEEN * lit;
++        highlight *= effect * mix(1.0, 0.55, normalizedLuma);
++        shadow = specularLine * EVEREST_EDGE_SHADE * (1.0 - lit) * normalizedLuma * effect;
++    } else {
++        highlight = outerRim * (0.045 + 0.12 * max(directional, 0.0));
++        highlight += caustic * (0.035 + 0.08 * max(directional, 0.0));
++        highlight += curvature * (0.08 * fresnel + 0.13 * specular);
++        highlight *= effect * mix(1.0, 0.4, normalizedLuma);
+ 
+-    float shadow = outerRim * 0.09 * max(-directional, 0.0) + counterRim * (0.025 + 0.05 * max(-directional, 0.0));
+-    shadow *= effect * mix(0.45, 1.0, normalizedLuma);
++        shadow = outerRim * 0.09 * max(-directional, 0.0) + counterRim * (0.025 + 0.05 * max(-directional, 0.0));
++        shadow *= effect * mix(0.45, 1.0, normalizedLuma);
++    }
+     acrylicLinear *= 1.0 - shadow;
+     acrylicLinear += mix(vec3(acrylicLuminanceScale), tintLinear, 0.08) * highlight;
+ 
+@@ -251,7 +298,865 @@ vec4 applyAcrylic(vec4 blurred) {
+     return mix(blurred, acrylic, shape);
+ }
+ 
++// ---------------------------------------------------------------------------
++// Everest liquid glass (acrylicLiquid = 1). The provider hands this pass three
++// inputs instead of one full-resolution blur: `liquidSource` is the untouched
++// scene, `sharpTex` holds level 1 (half resolution, lightly softened) in its
++// top-left half and `tex` holds level 2 (quarter resolution, frosted) in its
++// top-left quarter. One pass draws the whole material for a GROUP of up to 16
++// shapes joined by a smooth minimum, so glass merges, splits and morphs.
++//
++// Every shape is a slab of thick clear glass with a rounded shoulder. Its
++// shoulder (the bezel) bends the backdrop hard at the outline, squeezing and
++// mirroring it into a thin band, and relaxes into the face; the face enlarges
++// the backdrop a little about the shape's centre; red, green and blue bend by
++// different amounts, so the rim fringes. Light from the upper left of the
++// screen draws a thin specular line on the outline and a fainter one where the
++// shoulder meets the face, shades the inside of the lit rim and pools, in the
++// backdrop's own colour, inside the far rim. Frosted glass (regular glass,
++// which carries text) is a thick frosted slab instead of a lens: one softened
++// picture behind it with no trace of the sharp layer, a polished edge that
++// bends the backdrop broadly, a soft lit edge with no colour fringe and, when
++// it is dark, smoke that deepens away from the light. Frost, saturation, tint
++// and dimming act on the face; the pointer lights it; and when the caller
++// composites the group's bounds without a stencil (liquidShadow.w = 1) the
++// pass also draws the soft shadow and hairline outside the glass.
++//
++// Everything is in physical pixels of gl_FragCoord, whose y grows DOWN the
++// screen in this pass. The quad is 1:1 with the buffer. No derivatives and no
++// implicit-LOD fetches here: pixels return early.
++//
++// Settings: refraction = inward shift at the outline in pixels, bulb = bezel
++// width, clarity = how sharp the backdrop stays (1 = the scene itself, 0.5 =
++// level 1, 0 = frosted), aberration = width of the rim's colour fringe, tint as
++// in the acrylic path, dim = how far the face moves toward the tint where the
++// backdrop is far from it. liquidOptics adds the pooled light (caustic), the
++// face's enlargement (magnify) and the shade inside the lit rim (depth); at
++// zero each is off. liquidPrism adds coloured light inside the glass, rising
++// from each shape's lower edge, in the colours of a gradient set like a
++// border's; the same light runs round the whole rim (strongest below, where it
++// pools), is reflected faintly inside the top rim and, in bounded mode, spills
++// a little onto the scene just outside; at zero it is all off. "Materialize"
++// (liquidMaterialize and each shape's own strength) ramps all of it from the
++// untouched scene.
++uniform int   liquidCount;        // shapes in the group, 1..16
++uniform vec4  liquidBoxes[16];    // x, y, w, h
++uniform vec4  liquidShapes[16];   // radius, rounding power, strength 0..1, prism cover 0..1
++uniform float liquidMerge;        // smooth-minimum distance, 0 = plain union
++uniform float liquidMaterialize;  // group strength 0..1
++uniform float liquidThickness;    // scales bezel width, refraction and magnification
++uniform vec4  liquidShadow;       // alpha, blur radius, downward offset, mode (1 = bounded, 0 = stencilled)
++uniform vec4  liquidPointer;      // cursor x, y, radius, intensity (0 = off)
++uniform vec4  liquidLight;        // rim strength, glow strength, saturation, output scale
++uniform float liquidShiftMax;     // upper bound of every sampling shift
++uniform vec4  liquidOptics;       // caustic 0..1, magnify 0..0.25, depth 0..1, unused; all zero = off
++uniform vec4  liquidPrism;        // strength 0..1 (0 = off), reach in pixels, colour count 0..10, unused
++uniform vec4  liquidPrismRamp;    // the colours' place: dot(xyz, vec3(frag, 1)), 0..1 across the group at the gradient's angle
++uniform vec4  liquidPrismColors[10]; // OkLab L, a, b and alpha of each colour, as a border gradient keeps them
++
++const vec2  LIQUID_LIGHT = vec2(-0.6, -0.8);            // toward the light: the upper left of the screen
++const vec3  LIQUID_LUMA = vec3(0.2126, 0.7152, 0.0722);
++const float LIQUID_HAIRLINE = 0.4;                      // dark line just outside the edge, bounded mode
++const float LIQUID_POINTER = 0.10;                      // most the pointer light adds inside, linear
++const float LIQUID_BEZEL_CAP = 0.72;                    // widest bezel, as a share of the shape's smaller half extent
++const float LIQUID_BEND_TAIL = 0.42;                    // share of the bend carried by the shoulder's long slope
++const float LIQUID_BEND_SPIKE = 26.0;                   // how fast the rest falls off behind the outline
++const float LIQUID_DIM_KNEE = 0.10;                     // distance from the tint at which dimming is half way
++const float LIQUID_POOL_REACH = 1.6;                    // how far the pooled light runs into a clear face, in bezel widths
++// Frosted glass (a frost from 0.5, all of it from 0.85) is a thick slab rather
++// than a lens: these set how it differs from clear glass.
++const float LIQUID_SLAB_TAIL = 0.72;                    // share of the bend on the shoulder's long slope (LIQUID_BEND_TAIL on clear glass)
++const float LIQUID_SLAB_POLISH = 0.5;                   // the polished edge, unfrosted out to this share of the bezel
++const float LIQUID_SLAB_POLISH_LIGHT = 0.3;             // on light glass frosted this much further (0.5 = fully frosted)
++const float LIQUID_SLAB_LINE = 1.0;                     // the rim line this much wider ...
++const float LIQUID_SLAB_LINE_DIM = 0.45;                // ... and this share dimmer at its peak
++const float LIQUID_SLAB_SHEEN = 0.4;                    // the shoulder's glow on the side away from the light, against 1 on the lit side
++const float LIQUID_SMOKE = 1.4;                         // dark glass: most of the way to the tint the far side goes, at depth 1
++const float LIQUID_SMOKE_FAR = 0.8;                     // where across the shape (lit corner -1.4, far corner 1.4) the smoke is full
++const float LIQUID_FROST_RADIUS = 9.0;                  // widest disc of the frost on level 1, logical pixels
++const int   LIQUID_FROST_TAPS = 12;                     // taps in that disc
++const float LIQUID_FROST_SETTLE = 0.04;                 // the last share of a fade over which the disc opens
++// The prism's light in the rim, around and outside the glass, as in an
++// edge-lit slab: it enters at the lower edge (the underglow) and is carried
++// through the glass, leaking out all round the outline and fainter the further
++// it has come. The ring is that leak, a thin line a pixel or two inside the
++// edge; the echo is the underglow reflected off the top face, a softer band
++// inside the top rim; the halo is what spills onto the scene just outside the
++// outline. Each is a share of the prism's own light; frost scatters them, and
++// all three are brightest below, where it pools.
++const float LIQUID_RING = 0.8;                          // the ring's strength
++const float LIQUID_RING_RISE = 0.9;                     // logical px over which it rises from the outline
++const float LIQUID_RING_FALL = 0.12;                    // its width inward, as a share of the bezel (1.5 to 3.5 logical px)
++const float LIQUID_RING_TOP = 1.0;                      // the share of it that climbs the sides to the top, before the way there
++const float LIQUID_CARRY = 80.0;                        // logical px over which clear glass carries 1/e of it...
++const float LIQUID_CARRY_SIZE = 2.0;                    // ...plus this many of the shape's smaller half extents (and half the prism's reach)
++const float LIQUID_ECHO = 0.24;                         // the reflection inside the top rim
++const float LIQUID_ECHO_REACH = 0.35;                   // its depth, as a share of the prism's reach or the shape's smaller half extent
++const float LIQUID_HALO = 0.10;                         // the spill at the outline, linear
++const float LIQUID_HALO_FALL = 3.5;                     // its fall-off, logical pixels per e-fold
++const float LIQUID_HALO_REACH = 18.0;                   // where it is gone, logical pixels (well inside the shadow's margin)
++const float LIQUID_KNEE = 0.8;                          // where added light starts to roll off instead of clipping, of full scale
++const float LIQUID_WHITEN = 0.75;                       // how much of that roll-off whitens, as an overexposed highlight does
++
++// One shape: the superellipse rounded box's distance and its outward gradient
++// (unit length, never NaN). `lens` is the gradient of the same box with corners
++// at least `lensRadius` round: the bezel bends along it, so a bezel wider than
++// the corner radius does not crease along the corner's diagonal.
++float liquidShape(vec2 p, vec2 h, float r, float lensRadius, float power, out vec2 grad, out vec2 lens, out float lensDist) {
++    vec2  side = vec2(p.x < 0.0 ? -1.0 : 1.0, p.y < 0.0 ? -1.0 : 1.0);
++    vec2  box = abs(p) - h;
++    vec2  axis = box.x > box.y ? vec2(side.x, 0.0) : vec2(0.0, side.y);
++    vec2  q = box + r;
++    float d;
++    if (q.x > 0.0 && q.y > 0.0) {
++        // Scaled so the larger component is 1: a high power cannot underflow
++        // both components and leave nothing to normalize.
++        float big = max(q.x, q.y);
++        vec2  t = q / big;
++        vec2  slope = pow(t, vec2(power - 1.0));
++        grad = slope * inversesqrt(dot(slope, slope)) * side;
++        d = big * pow(dot(slope, t), 1.0 / power) - r;
++    } else {
++        grad = axis;
++        d = max(q.x, q.y) - r;
++    }
++
++    lens = grad;
++    lensDist = d;
++    if (lensRadius > r + 0.01) {
++        // Deeper than the corner radius the box's contours have square
++        // corners; a smooth maximum rounds them for the bezel's profile.
++        if (q.x < 0.0 && q.y < 0.0) {
++            float width = lensRadius - r;
++            float blend = max(1.0 - abs(q.x - q.y) / width, 0.0);
++            lensDist = min(max(q.x, q.y) + 0.25 * width * blend * blend, 0.0) - r;
++        }
++        vec2 ql = box + lensRadius;
++        if (ql.x > 0.0 && ql.y > 0.0) {
++            vec2 t = ql / max(ql.x, ql.y);
++            vec2 slope = pow(t, vec2(power - 1.0));
++            lens = slope * inversesqrt(dot(slope, slope)) * side;
++        } else
++            lens = axis;
++    }
++    return d;
++}
++
++// What the group's field says about one pixel.
++struct SLiquidField {
++    float dist;      // signed distance to the merged outline
++    float lensDist;  // the same with rounded inner contours, for the bezel
++    vec2  grad;      // raw blended gradient: shorter than 1 in a neck, zero at its saddle
++    vec2  lens;      // gradient the bezel bends along
++    vec2  place;     // where the pixel sits in its shape, -1..1 on both axes
++    vec2  offset;    // the same in pixels from the shape's centre
++    float cap;       // the shape's smaller half extent
++    float prismBody; // the prism's band here, 0..1
++    float prismCover; // how much of the nearest lower edge joined glass carries on below
++    float strength;  // the shape's own strength
++    float open;      // 1 where the nearest edge is the group's outline, 0 where joined glass covers it
++    float above;     // how far up the lower edge of the nearest shape lying above the pixel is
++};
++
++// The group's field at `frag`: shapes folded left to right with a polynomial
++// smooth minimum. The gradients, the place in the shape, the cap and the
++// strength are blended with the fold's own weight; the gradient is NOT
++// renormalized, because the raw blend is the field's exact gradient and goes to
++// zero at a neck's saddle instead of flipping. The prism's band is not blended:
++// the strongest shape's band is kept. Shapes further than `reject` are skipped.
++// Returns false when no shape is near (a far pixel).
++bool liquidField(vec2 frag, float reject, float lensRound, out SLiquidField field) {
++    float k = max(liquidMerge, 0.0);
++    bool  hit = false;
++    float d = 0.0, dl = 0.0, c = 0.0, body = 0.0, folded = 0.0, cover = 0.0, blended = 0.0, insideStrength = 0.0;
++    float nearest = 1e6, second = 1e6, above = 1e6;
++    vec2  g = vec2(0.0), gl = vec2(0.0), spot = vec2(0.0), off = vec2(0.0);
++
++    for (int i = 0; i < 16; ++i) {
++        if (i >= liquidCount)
++            break;
++
++        vec4 extent = liquidBoxes[i];
++        vec4 shape = liquidShapes[i];
++        vec2 h = extent.zw * 0.5;
++        vec2 p = frag - extent.xy - h;
++        vec2 box = abs(p) - h;
++        if (max(box.x, box.y) > reject)
++            continue;
++
++        float minHalf = min(h.x, h.y);
++        float r = clamp(shape.x, 0.0, minHalf);
++        float si = clamp(shape.z, 0.0, 1.0);
++        vec2  gi, li;
++        float dli;
++        float di = liquidShape(p, h, r, min(max(r, lensRound), minHalf), clamp(shape.y, 1.0, 16.0), gi, li, dli);
++
++        // The strongest shape this pixel lies in, ramped in over the merge
++        // distance (one pixel without a merge): a shape's own outline inside
++        // the joined glass must not show as a step where strengths differ.
++        float ci = clamp(0.5 - di / max(k, 1.0), 0.0, 1.0);
++        insideStrength = max(insideStrength, si * ci);
++        // The two nearest shapes' own distances, for `open`; and glass over
++        // the pixel, for `roof`: a shape whose outline faces down here lies
++        // above it, its lower edge about this far up (as its outline turns
++        // sideways the estimate runs off to infinity, so it never steps).
++        second = min(second, max(nearest, di));
++        nearest = min(nearest, di);
++        above = min(above, gi.y > 0.0 ? di / gi.y : 1e6);
++
++        // The prism's band in this shape: up from its lower edge as far as its
++        // reach and never past its middle, less the part of that edge that
++        // joined glass carries on below (the compositor's cover, `shape.w`),
++        // and as strong as the shape. It is blended with the fold's weight,
++        // which carries it out into the swell under a merged group's lowest
++        // edge, and each band also counts in full inside its own shape, fading
++        // over half the merge distance outside it: where the fold hands over
++        // between two bands, the stronger one is kept instead of cut.
++        float shapeCover = clamp(shape.w, 0.0, 1.0);
++        float rise = clamp((h.y - p.y) / max(min(liquidPrism.y, minHalf), 1.0), 0.0, 1.0);
++        float band = (1.0 - smoothstep(0.25, 1.0, rise)) * (1.0 - shapeCover) * si;
++        body = max(body, band * clamp(1.0 - di / max(0.5 * k, 1.0), 0.0, 1.0));
++
++        if (!hit) {
++            hit = true;
++            d = di;
++            dl = dli;
++            g = gi;
++            gl = li;
++            spot = p / max(h, vec2(0.5));
++            off = p;
++            c = minHalf;
++            folded = band;
++            cover = shapeCover;
++            blended = si;
++        } else {
++            float w = k > 0.0 ? clamp(0.5 + 0.5 * (di - d) / k, 0.0, 1.0) : (di < d ? 0.0 : 1.0);
++            d = mix(di, d, w) - k * w * (1.0 - w);
++            dl = mix(dli, dl, w) - k * w * (1.0 - w);
++            g = mix(gi, g, w);
++            gl = mix(li, gl, w);
++            spot = mix(p / max(h, vec2(0.5)), spot, w);
++            off = mix(p, off, w);
++            c = mix(minHalf, c, w);
++            folded = mix(band, folded, w);
++            cover = mix(shapeCover, cover, w);
++            blended = mix(si, blended, w);
++        }
++    }
++
++    field.dist = d;
++    field.lensDist = dl;
++    field.grad = g;
++    field.lens = gl;
++    field.place = spot;
++    field.offset = off;
++    field.cap = c;
++    field.prismBody = max(body, folded);
++    field.prismCover = cover;
++    // The blend, raised to the strongest shape this pixel lies in (a faded
++    // shape must not punch a hole in an opaque one). Both are continuous, so
++    // their maximum is; with equal strengths it is that strength everywhere.
++    field.strength = max(blended, insideStrength);
++    // Inside joined glass the folded distance still runs to each shape's own
++    // outline, so an edge another shape covers would read as an edge. Where
++    // the second nearest shape is no further away than the nearest one's
++    // outline is deep, their sum (about the overlap) is negative: the edge is
++    // shut. Shapes merely near each other keep their edges.
++    float kOpen = max(k, 2.0);
++    field.open = smoothstep(-0.5 * kOpen, 0.5 * kOpen, nearest + second);
++    field.above = above;
++    return hit;
++}
++
++// A pyramid level: valid data in the top-left `scale` of a full-size buffer.
++vec3 liquidLevel(highp sampler2D level, vec2 uv, float scale) {
++    vec2 halfTexel = 0.5 / vec2(textureSize(level, 0));
++    vec4 c = textureLod(level, clamp(uv * scale, halfTexel, vec2(scale) - halfTexel), 0.0);
++    return c.rgb / max(c.a, 0.001);
++}
++
++vec3 liquidScene(vec2 uv) {
++    vec2 halfTexel = 0.5 / vec2(textureSize(liquidSource, 0));
++    vec4 c = textureLod(liquidSource, clamp(uv, halfTexel, vec2(1.0) - halfTexel), 0.0);
++    return c.rgb / max(c.a, 0.001);
++}
++
++// The backdrop at `uv`, as soft as `blur` asks: 0 is the scene itself, 0.5
++// level 1 and 1 the frosted level, with the two nearest blended between.
++vec3 liquidBackdrop(vec2 uv, float blur) {
++    vec3 middle = liquidLevel(sharpTex, uv, 0.5);
++    if (blur < 0.5)
++        return mix(liquidScene(uv), middle, max(blur, 0.0) * 2.0);
++    return mix(middle, liquidLevel(tex, uv, 0.25), min(blur, 1.0) * 2.0 - 1.0);
++}
++
++// The backdrop up to `blur` 0.5: the scene softening into level 1.
++vec3 liquidBackdropClear(vec2 uv, float blur) {
++    return mix(liquidScene(uv), liquidLevel(sharpTex, uv, 0.5), clamp(blur, 0.0, 0.5) * 2.0);
++}
++
++// Frosted glass, `blur` from 0.5 to 1: a true low-pass. Blending level 1 into
++// the frosted level, as liquidBackdrop does, leaves a faint copy of every sharp
++// edge over the haze (the page behind a label shows through as ghost text).
++// Instead a disc of taps on level 1 widens with the frost, and the frosted
++// level takes over its long tail toward full frost. At full frost (clarity 0)
++// the frosted level alone is the answer and no tap is taken. While the glass
++// fades in or out the blend stands in, unseen in motion, so most of an
++// animation never pays for the taps; over its last LIQUID_FROST_SETTLE of
++// effect (`settle` 0 to 1) the disc opens from a point and its weight moves
++// from the blend's to its own, so the glass settles without a step. A switch
++// at full effect moved the polished edge by up to 13/255 at once (40/255 on
++// light glass); over the ramp a step of 0.002 moves it by 8/255 at most, near
++// text on light glass. The face is fully frosted by then (see liquidGlass),
++// so only the polished edge takes taps and the settle costs what settled
++// glass does. The disc is a sunflower spiral, turned by the golden angle
++// from tap to tap; its count comes through a uniform so the loop stays a loop
++// (unrolled, its fetches would all be alive at once and cost the 16-wide
++// build). Its weight is worked out before the loop, in place of `t`, so the
++// loop keeps no more alive than before.
++vec3 liquidFrost(vec2 uv, float blur, vec2 texel, float settle) {
++    float t = clamp(blur * 2.0 - 1.0, 0.0, 1.0);
++    int   taps = t < 0.999 && settle > 0.0 ? LIQUID_FROST_TAPS * min(liquidCount, 1) : 0;
++    vec2  radius = texel * (LIQUID_FROST_RADIUS * max(liquidLight.w, 1.0) * t * settle);
++    float far = taps > 0 ? mix(t, t * t * t, settle) : t;
++    const vec2 TURN = vec2(-0.7373688781, 0.6754902942);
++    vec2  dir = vec2(1.0, 0.0);
++    vec3  sum = vec3(0.0);
++    for (int i = 0; i < taps; ++i) {
++        float r = sqrt((float(i) + 0.5) / float(LIQUID_FROST_TAPS));
++        sum += liquidLevel(sharpTex, uv + radius * (r * dir), 0.5);
++        dir = vec2(dir.x * TURN.x - dir.y * TURN.y, dir.x * TURN.y + dir.y * TURN.x);
++    }
++    vec3 near = taps > 0 ? sum / float(LIQUID_FROST_TAPS) : liquidLevel(sharpTex, uv, 0.5);
++    return mix(near, liquidLevel(tex, uv, 0.25), far);
++}
++
++// The slab's shoulder in profile, from 1 at the outline (u = 0) to 0 where it
++// meets the face (u = 1): a spike right behind the outline, which squeezes and
++// mirrors the backdrop into a thin band, on a long slope that lands flat on
++// the face; `tail` is the slope's share of the bend. Returns the bend and its
++// derivative.
++vec2 liquidBend(float u, float tail) {
++    float x = 1.0 - clamp(u, 0.0, 1.0);
++    float spike = 1.0 / (1.0 + LIQUID_BEND_SPIKE * u);
++    float lift = tail + (1.0 - tail) * spike;
++    return vec2(x * x * lift, -2.0 * x * lift - x * x * (1.0 - tail) * LIQUID_BEND_SPIKE * spike * spike);
++}
++
++// The prism's colour at `t`, blended in OkLab like a border's and returned in
++// linear RGB, with the colour's alpha as its weight.
++vec4 liquidPrismColor(float t) {
++    int   count = clamp(int(liquidPrism.z + 0.5), 1, 10);
++    float at = t * float(count - 1);
++    int   i = min(int(at), max(count - 2, 0));
++    vec4  lab = count > 1 ? mix(liquidPrismColors[i], liquidPrismColors[i + 1], clamp(at - float(i), 0.0, 1.0)) : liquidPrismColors[0];
++    float l = lab.x + 0.3963377774 * lab.y + 0.2158037573 * lab.z;
++    float m = lab.x - 0.1055613458 * lab.y - 0.0638541728 * lab.z;
++    float s = lab.x - 0.0894841775 * lab.y - 1.2914855480 * lab.z;
++    vec3  lms = vec3(l * l * l, m * m * m, s * s * s);
++    vec3  rgb = mat3(4.0767416621, -1.2684380046, -0.0041960863, -3.3077115913, 2.6097574011, -0.7034186147, 0.2309699292, -0.3413193965, 1.7076147010) * lms;
++    return vec4(clamp(rgb, vec3(0.0), vec3(1.0)), clamp(lab.w, 0.0, 1.0));
++}
++
++// The same colour for the halo, times its alpha, from constants of its own:
++// the halo's branch then keeps them to itself instead of sharing them with the
++// glass, which would hold them in registers across all of it (OkLab to LMS at
++// twice the scale, cubed, so eight times; the LMS matrix an eighth of the
++// usual).
++vec3 liquidPrismHaloColor(float t) {
++    int   count = clamp(int(liquidPrism.z + 0.5), 1, 10);
++    float at = t * float(count - 1);
++    int   i = min(int(at), max(count - 2, 0));
++    vec4  lab = count > 1 ? mix(liquidPrismColors[i], liquidPrismColors[i + 1], clamp(at - float(i), 0.0, 1.0)) : liquidPrismColors[0];
++    float l = 2.0 * lab.x + 0.7926755548 * lab.y + 0.4316075146 * lab.z;
++    float m = 2.0 * lab.x - 0.2111226916 * lab.y - 0.1277083456 * lab.z;
++    float s = 2.0 * lab.x - 0.1789683550 * lab.y - 2.5829710960 * lab.z;
++    vec3  lms = vec3(l * l * l, m * m * m, s * s * s);
++    vec3  rgb = mat3(0.5095927078, -0.1585547506, -0.0005245108, -0.4134639489, 0.3262196751, -0.0879273268, 0.0288712412, -0.0426649246, 0.2134518376) * lms;
++    return clamp(rgb, vec3(0.0), vec3(1.0)) * clamp(lab.w, 0.0, 1.0);
++}
++
++// Light added to `under` (linear, full scale `scale`) that would pass full
++// scale rolls off instead of clipping to a flat plateau: above the knee it
++// bends smoothly toward full scale, part of it keeping the light's own
++// proportions (its hue) and part channel by channel (whitening, as an
++// overexposed highlight does), and never darker than what was there before.
++vec3 liquidRollOff(vec3 under, vec3 total, float scale) {
++    float knee = LIQUID_KNEE * scale;
++    float top = max(total.r, max(total.g, total.b));
++    if (top <= knee)
++        return total;
++    float room = max(scale - knee, 0.0001);
++    vec3  each = mix(total, knee + room * (1.0 - exp(min(knee - total, vec3(0.0)) / room)), step(knee, total));
++    vec3  whole = total * ((knee + room * (1.0 - exp((knee - top) / room))) / top);
++    return max(under, mix(whole, each, LIQUID_WHITEN));
++}
++
++// The bezel's width, the one place it is worked out: as wide as the settings
++// ask (narrower while the glass materializes, at effect `e`), or as the shape
++// allows, LIQUID_BEZEL_CAP of its smaller half extent `cap`. Also returns its
++// share of what was asked, which scales a small shape's bend, reach and echo.
++// The widest it can be, at full effect, is what applyLiquid bounds the field by.
++vec2 liquidBezel(float e, float cap) {
++    float asked = max(max(acrylicBulb, 0.0) * max(liquidThickness, 0.0) * mix(0.45, 1.0, e), 0.001);
++    float bezel = max(min(asked, LIQUID_BEZEL_CAP * cap), 0.001);
++    return vec2(bezel, bezel / asked);
++}
++
++vec4 liquidFinish(vec4 color) {
++    return blurFinish(color, v_texcoord, noise, brightness
++#if USE_CM
++                      ,
++                      sourceTF, targetTF, convertMatrix, srcTFRange, dstTFRange
++#endif
++    );
++}
++
++// The glass itself at `frag`, for a pixel inside the outline with effect `e`.
++// Everything the outline alone decides (the lens and the light's shares) comes
++// first and is boiled down to a few numbers; then the backdrop is fetched and
++// coloured. The order matters: Mesa's Intel compiler builds its 16-wide program
++// only while few values are alive at once, and falls back to the 8-wide one,
++// at nearly twice the time, beyond that (finishbench.sh says which it built).
++//
++// There is no room to spare. Measured with Mesa 26.3 on Alder Lake: one more
++// float kept alive across this function and both programs (USE_CM 0 and 1)
++// build 8 wide only, and both build 16 wide only with the third of the four
++// schedules Mesa tries before giving up on the wider program. Every change
++// here has to be probed again (INTEL_DEBUG=perf, count "SIMD16 shader failed
++// to compile"). What holds it, in order of what it is worth:
++// - the ring and the echo worked out before the lens, where few values are
++//   alive, and added to prismBody;
++// - the seam folded into the glow and its lean (seamTilt);
++// - the weights read only after the fetches (white and glow, shade and smoke,
++//   prismBody and prismRim) packed two to a register as half floats;
++// - the places the pooled light and the prism's colour are read from
++//   (gatherUV, prismAt) worked out before the fetches, so `frag` can go;
++// - the pooled light's and the prism's shares of the backdrop folded in right
++//   after the tint (band, prismFill, prismGlow, prismRimLight);
++// - the colour split reading the plain blend (liquidBackdrop) rather than the
++//   frosted path, which only frosted glass takes and which never splits;
++// - in applyLiquid, one value (hairlineOrFrost) carrying whichever of the
++//   hairline and the stencilled body's frost the mode needs.
++// Dropping the frost disc in liquidFrost wins nothing back: without it the
++// programs need the same schedule or a later one.
++vec3 liquidGlass(vec2 frag, SLiquidField field, float e, float frost, float pool) {
++    float thickness = max(liquidThickness, 0.0);
++
++    // Where shapes blend the field is flatter than a distance, so the way to
++    // the outline is longer than -d by the gradient's length: a neck's floor
++    // is then far from the edge, not all bezel.
++    float slope = length(field.grad);
++    float depth = max(-field.lensDist, 0.0) / max(slope, 0.001);
++    float edgeDepth = max(-field.dist, 0.0) / max(slope, 0.001);
++
++    // Lens. A small shape is a small slab, its shoulder, its bend and its
++    // reach all scaled down together, and it enlarges more, as a bead does.
++    // Bend and enlargement both shift the sample toward the inside.
++    vec2  bezelAndShare = liquidBezel(e, field.cap);
++    float bezel = bezelAndShare.x;
++    float small = bezelAndShare.y;
++    float u = depth / bezel;
++    // The prism fills the glass from where it ends below, as the field works it
++    // out shape by shape; its pooled light is worked out with the rim's below.
++    // Both are applied last.
++    float prismBody = field.prismBody;
++    float prismRim = 0.0;
++    if (liquidPrism.x > 0.0 && liquidPrism.z > 0.5) {
++        // The rest of the prism's light in the glass, worked out here, before
++        // the lens, where few values are alive, and added to the underglow:
++        // the ring and the echo (see LIQUID_RING). Both keep off seams that
++        // the merge has closed: the depth is measured as if the field were as
++        // steep as a distance, so where it flattens toward a neck's saddle
++        // the edge seems further than -d / slope says, and both fade there.
++        float px = max(liquidLight.w, 1.0);
++        float ringDepth = edgeDepth / max(slope, 0.001);
++        float fall = clamp(LIQUID_RING_FALL * bezel, 1.5 * px, 3.5 * px) * (1.0 - 0.45 * frost);
++        float echoReach = max(min(LIQUID_ECHO_REACH * min(liquidPrism.y, field.cap), 0.8 * bezel), px);
++        if (ringDepth < 4.0 * fall || ringDepth < echoReach) {
++            vec2  side = field.grad * inversesqrt(max(dot(field.grad, field.grad), 0.00000001));
++            float below = 0.5 + 0.5 * side.y;
++            below *= below;
++            // How much of the light comes this far up from the lower edge:
++            // frost scatters it on the way, and a larger slab carries it
++            // further, so the top of a tall one is dimmer than the bottom
++            // but not dark.
++            float travel = (1.0 - clamp(field.place.y, -1.0, 1.0)) * field.cap;
++            float carried = exp(-travel / max((LIQUID_CARRY * px + 0.5 * liquidPrism.y + LIQUID_CARRY_SIZE * field.cap) * (1.0 - 0.55 * frost), 1.0));
++            // The ring: rising over a pixel from the outline and gone a few
++            // pixels in (a gaussian, so no long tail lights a closed seam),
++            // as wide as an eighth of the bezel, narrower on frosted glass.
++            // Full along the bottom; up the sides and along the top as much
++            // as is carried there. Only on the group's own outline.
++            float ring = (1.0 - exp(-ringDepth / (LIQUID_RING_RISE * px))) * exp(-(ringDepth * ringDepth) / (fall * fall));
++            float light = LIQUID_RING * (1.0 - 0.65 * frost) * ring * (below + (1.0 - below) * LIQUID_RING_TOP * carried * (1.0 - 0.5 * field.prismCover));
++            // The echo: the underglow reflected off the top face, a soft band
++            // under the top edge, as strong as the underglow it mirrors (none
++            // where joined glass covers the lower edge) and what is carried
++            // up to it, and weaker in a small shape, whose bezel is too thin
++            // to show much of it. Not under a junction: an edge that faces up
++            // with a shape just above it, nearer than the merge closes, is
++            // the underside of joined glass that goes on up, not the group's
++            // top.
++            // It opens from a quarter of the merge on and fully at three
++            // quarters (and a few pixels), so the echo fades in along a
++            // fillet instead of stepping.
++            // It is seen through the top face, so it starts inside the ring:
++            // from nothing at the outline it rises over twice the ring's
++            // width. Stacked on the ring there, it lit the top of the
++            // outline as brightly as its sides, where only the carried light
++            // should reach it.
++            float echoV = ringDepth / echoReach;
++            float roof = smoothstep(0.25 * max(liquidMerge, 0.0), 0.75 * max(liquidMerge, 0.0) + 4.0 * px, field.above - edgeDepth);
++            light += LIQUID_ECHO * (1.0 - 0.75 * frost) * small * carried * (1.0 - field.prismCover) * exp(-2.3 * echoV) * smoothstep(0.0, 2.0 * fall, ringDepth) * (1.0 - smoothstep(0.5, 1.0, echoV)) * smoothstep(0.0, 0.7, -side.y) * roof;
++            prismBody += light * field.open;
++        }
++    }
++    // Frosted glass is a slab (1 from a frost of 0.85 on): its shoulder
++    // carries more of the bend on its long slope, a thick edge that displaces
++    // the backdrop broadly instead of mirroring it into a thin band.
++    float slab = smoothstep(0.5, 0.85, frost);
++    vec2  bend = liquidBend(u, mix(LIQUID_BEND_TAIL, LIQUID_SLAB_TAIL, slab));
++    float reach = min(max(acrylicRefraction, 0.0) * thickness, liquidShiftMax) * small * e;
++    vec2  bent = -field.lens * (bend.x * reach);
++    vec2  shift = bent;
++
++    float magnify = clamp(liquidOptics.y, 0.0, 0.25) * min(thickness, 2.0) * min(1.0 / small, 2.5) * e;
++    if (magnify > 0.0) {
++        // About the shape's centre, levelling off along a long shape so its
++        // far ends are not dragged across the screen.
++        float span = max(1.5 * field.cap, 0.5);
++        vec2  pull = field.offset * inversesqrt(vec2(1.0) + field.offset * field.offset / (span * span)) * magnify;
++        float pullMax = 0.5 * liquidShiftMax;
++        shift -= pull * inversesqrt(1.0 + dot(pull, pull) / max(pullMax * pullMax, 0.0001));
++    }
++
++    // The backdrop's scale along the bend: 1 on the face, large and negative
++    // where the shoulder squeezes and mirrors it, near zero where it is
++    // stretched into streaks.
++    float squeeze = 1.0 + bend.y * reach / bezel;
++    float shoulder = 1.0 - clamp(u, 0.0, 1.0);
++
++    // Red bends least and blue most. The fringe is widest at the rim and gone
++    // on the face (whose gentle enlargement splits nothing). It is sized as it
++    // shows on screen: where the backdrop is stretched the colours are read
++    // closer together, or they would part into separate pictures there. No
++    // colour reads further away than the compositor pads for. Frosted glass
++    // scatters its fringe away: none on it.
++    float spread = clamp(acrylicAberration, 0.0, 0.25) * 4.0 * (1.0 - slab);
++    float fringe = min(spread * reach * shoulder * shoulder * shoulder * min(abs(squeeze), 2.0), liquidShiftMax);
++    vec2  split = -field.lens * fringe;
++    shift *= min(1.0, (liquidShiftMax - fringe) / max(length(shift), 0.0001));
++    // Where the pooled light is gathered from: up the light's way and inward.
++    vec2 from = shift + (LIQUID_LIGHT - field.lens) * (0.5 * bezel);
++    from *= min(1.0, liquidShiftMax / max(length(from), 0.0001));
++
++    // Behind the face the backdrop is as sharp as the clarity asks. Where the
++    // shoulder squeezes it, a softer level stands in for the texels skipped
++    // between neighbouring pixels. The frost is all there by the time the
++    // frost disc starts to settle (LIQUID_FROST_SETTLE short of full
++    // effect): a fully frosted face takes no taps, so the frames of the
++    // settle cost no more than settled glass.
++    float blur = max(frost * min(e / (1.0 - LIQUID_FROST_SETTLE), 1.0), clamp((abs(squeeze) - 1.5) * 0.14, 0.0, 0.5) * step(u, 1.0));
++    // A frosted slab keeps a polished edge: across the outer shoulder the
++    // backdrop it bends stays as sharp as the soft level, then frosts. Light
++    // glass keeps it softer: on a pale veil, dark text squeezed into the edge
++    // reads as dirt rather than polish.
++    float polish = 0.5 + LIQUID_SLAB_POLISH_LIGHT * smoothstep(0.1, 0.4, dot(acrylicTint.rgb, LIQUID_LUMA) / max(acrylicLuminanceScale, 0.001));
++    blur = mix(blur, min(blur, polish), slab * (1.0 - smoothstep(LIQUID_SLAB_POLISH * 0.3, LIQUID_SLAB_POLISH, u)));
++
++    // Light from the upper left, as far as the outline decides it. Where the
++    // edge sits in its shape leans the normal a little, so a long straight
++    // edge is brightest toward the lit corner instead of evenly outlined. All
++    // of it fades where the gradient does, so nothing flips at a neck.
++    float shade = 0.0, band = 0.0, white = 0.0, glow = 0.0, seam = 0.0, seamTilt = 0.0, line = 0.0;
++    float lineWidth = 0.5 + 0.5 * max(liquidLight.w, 1.0);
++    // Frost keeps the pooled light close to the rim, and a small shape keeps
++    // it off its middle.
++    float poolDepth = max(min(mix(0.75, LIQUID_POOL_REACH, 1.0 - frost) * bezel, 0.8 * field.cap), 0.001);
++    // The block stays open until the seam (the fainter line where the shoulder
++    // lands) has decayed: closing it at the bezel's inner edge would cut the
++    // seam off there and draw a hard inner outline.
++    float seamWidth = max(0.2 * bezel, 2.0 * lineWidth);
++    if (u < 1.0 || edgeDepth < 4.0 * lineWidth || depth < 0.78 * bezel + 3.0 * seamWidth || (pool > 0.0 && depth < poolDepth)) {
++        vec2  outward = field.grad * inversesqrt(max(dot(field.grad, field.grad), 0.00000001));
++        vec2  n = outward + 0.6 * field.place;
++        vec2  soft = field.lens + 0.6 * field.place;
++        float facing = dot(n * inversesqrt(max(dot(n, n), 0.00000001)), LIQUID_LIGHT);
++        float around = dot(soft * inversesqrt(max(dot(soft, soft), 0.00000001)), LIQUID_LIGHT);
++        float neck = smoothstep(0.0, 1.0, slope);
++        // The shade and the pooled light reach deep into the glass, where two
++        // overlapping shapes still meet along a ridge: they fade sooner.
++        float ridge = smoothstep(0.4, 1.0, slope);
++
++        // The slab's own shadow: a soft darker band inside the lit rim.
++        shade = clamp(liquidOptics.z, 0.0, 1.0) * 0.9 * e * smoothstep(-0.3, 0.9, around) * smoothstep(0.0, 0.3, u) * shoulder * shoulder * ridge;
++
++        // The light that crossed the slab pools inside the far rim: a bright
++        // thread along the rim and a bloom that falls off into the face,
++        // both strongest straight across from the light.
++        float v = min(depth / poolDepth, 1.0);
++        float thread = depth / (0.22 * bezel);
++        float far = clamp(-around, 0.0, 1.0);
++        band = pool * (smoothstep(0.0, 0.1, v) * (1.0 - v) * (1.0 - v) + 0.9 * exp(-thread * thread)) * far * far * (3.9 - 2.6 * far) * ridge;
++
++        // A crisp line just inside the outline: thin all the way round, bright
++        // on the arc that faces the light with a hot spot at its middle, and a
++        // fainter return on the opposite arc. On a frosted slab the line is
++        // softer and wider, and dimmer at its peak: a lit edge, not a drawn
++        // one.
++        float softLine = lineWidth * (1.0 + LIQUID_SLAB_LINE * slab);
++        float lineOffset = (edgeDepth - 0.7 * softLine) / softLine;
++        line = exp(-1.6 * lineOffset * lineOffset) * neck;
++        float lit = smoothstep(0.35, 1.0, facing);
++        white = liquidLight.x * line * (0.10 + lit + 0.5 * lit * lit * lit * lit + 0.3 * smoothstep(0.45, 1.0, -facing)) * (1.0 - LIQUID_SLAB_LINE_DIM * slab);
++
++        // A soft glow across the shoulder, the slab's milky edge. On a
++        // frosted slab it gathers on the lit side: a sheen, not a frame.
++        glow = liquidLight.y * shoulder * shoulder * (0.75 + 0.25 * around) * neck * mix(1.0, LIQUID_SLAB_SHEEN + (1.0 - LIQUID_SLAB_SHEEN) * smoothstep(-0.2, 0.9, around), slab);
++
++        // A second, much fainter and softer line where the shoulder lands on
++        // the face of a slab wide enough to have one. It leans red on one
++        // flank and blue on the other, like the rim it belongs to. A frosted
++        // slab has no such line: its shoulder lands under frost, and often
++        // under a label.
++        float seamOffset = (depth - 0.78 * bezel) / seamWidth;
++        float seamLit = smoothstep(0.5, 1.0, around);
++        seam = liquidLight.x * 0.07 * exp(-seamOffset * seamOffset) * neck * smoothstep(0.8, 1.0, small) * (seamLit * seamLit + 0.5 * smoothstep(0.55, 1.0, -around)) * (1.0 - slab);
++        // Carried on as part of the glow plus its lean alone, so the glass
++        // holds one value fewer across the lens.
++        seamTilt = seam * clamp(seamOffset * spread * 2.0, -0.6, 0.6);
++        glow += seam;
++
++        // The prism's pooled light: a soft band a little inside the lower rim,
++        // no deeper than the prism reaches, most where the rim turns up at
++        // either end. Frost scatters what clear glass gathers there: less of
++        // it, and least in those ends, where a label starts on frosted glass.
++        // None where joined glass carries on below: the field is shallow along
++        // a shape's own lower edge inside a merge and would light it as a rim.
++        float prismDepth = max(min(bezel, liquidPrism.y), 1.0);
++        float into = (edgeDepth - 0.3 * prismDepth) / max(0.32 * prismDepth, 1.0);
++        float ends = smoothstep(0.2, 0.75, abs(outward.x)) * (1.0 - 0.8 * frost);
++        prismRim = exp(-into * into) * smoothstep(0.0, 0.7, outward.y) * neck * (0.3 + 1.2 * ends) * (1.0 - 0.5 * frost) * (1.0 - field.prismCover);
++    }
++    // Pointer light: a soft pool under the cursor, a little more on the rim.
++    if (liquidPointer.w > 0.0) {
++        float close = clamp(1.0 - length(frag - liquidPointer.xy) / max(liquidPointer.z, 1.0), 0.0, 1.0);
++        close = close * close * (3.0 - 2.0 * close);
++        white += liquidPointer.w * close * (LIQUID_POINTER * close + 0.35 * line);
++    }
++
++    // A dark frosted slab is smoked glass, denser away from the light: its
++    // face moves further toward the tint across the shape, from none at the
++    // lit corner to nearly all of the way at the far one, by as much as the
++    // depth knob shades the lit rim. Only toward a dark tint: light glass
++    // made denser turns to milk, not glass. Never less contrast for what is
++    // written on it.
++    float smoke = slab * clamp(liquidOptics.z, 0.0, 1.0) * e * smoothstep(-1.2, LIQUID_SMOKE_FAR, -dot(field.place, LIQUID_LIGHT))
++                * (1.0 - smoothstep(0.1, 0.4, dot(acrylicTint.rgb, LIQUID_LUMA) / max(acrylicLuminanceScale, 0.001)));
++    // Fewer values alive across the fetches below: the places the pooled
++    // light and the prism's colour are read from are worked out now, so the
++    // pixel's own place can go.
++    vec2  texel = 1.0 / vec2(textureSize(liquidSource, 0));
++    vec2  gatherUV = (frag + from) * texel;
++    float prismAt = clamp(dot(liquidPrismRamp.xyz, vec3(frag, 1.0)), 0.0, 1.0);
++    // Weights that are only read after the fetches travel two to a register,
++    // as half floats (small and not negative, where a half keeps three
++    // digits): the 16-wide build has no room to spare for them. The rounding
++    // moves a pixel by at most 1/255, along the rim line, so glass without the
++    // prism matches the unpacked result to within 1/255, not bit for bit.
++    uint  litPair = packHalf2x16(vec2(white, glow));
++    uint  shadePair = packHalf2x16(vec2(shade, smoke));
++    uint  prismPair = packHalf2x16(vec2(prismBody, prismRim));
++
++    // Backdrop, the rim splitting its colours. A frosted slab has no fringe
++    // (see spread), so only glass short of a slab splits, and its two extra
++    // fetches read the plain blend: the frosted path there would cost the
++    // 16-wide build and show nowhere.
++    vec2 uv = (frag + shift) * texel;
++    vec3 back = blur > 0.5 ? liquidFrost(uv, blur, texel, clamp((e - 1.0) / LIQUID_FROST_SETTLE + 1.0, 0.0, 1.0)) : liquidBackdropClear(uv, blur);
++    split *= texel;
++    if (dot(split, split) > 0.09 * dot(texel, texel)) {
++        back.r = liquidBackdrop(uv - split, blur).r;
++        back.b = liquidBackdrop(uv + split, blur).b;
++    }
++
++    float scale = max(acrylicLuminanceScale, 0.001);
++    vec3  lin = toLinearRGB(back * mix(1.0, max(brightness, 1.0), e), acrylicTransferFunction);
++    float lum = clamp(dot(lin, LIQUID_LUMA) / scale, 0.0, 1.0);
++    lin = max(mix(vec3(dot(lin, LIQUID_LUMA)), lin, mix(1.0, liquidLight.z, e)), vec3(0.0));
++
++    // Tint by absorption. Then the face moves toward the tint wherever the
++    // backdrop is far from it, pixel by pixel: dark glass caps what shines
++    // through, light glass lifts what is dark, and what is written on the
++    // glass keeps its contrast over any backdrop. The smoke takes it further.
++    float transmission = exp(-acrylicTint.a * e);
++    lin = lin * transmission + acrylicTint.rgb * (1.0 - transmission);
++    float away = abs(dot(lin - acrylicTint.rgb, LIQUID_LUMA)) / scale;
++    float dimmed = clamp(acrylicDim, 0.0, 1.0) * e * away / (away + LIQUID_DIM_KNEE);
++    vec2  shades = unpackHalf2x16(shadePair);
++    dimmed += (1.0 - dimmed) * min(LIQUID_SMOKE * shades.y, 1.0);
++    lin = mix(lin, acrylicTint.rgb, dimmed) * (1.0 - shades.x);
++    // What the pooled light and the prism take from the backdrop, folded in
++    // now so only their weights stay alive to the end. The pooled light's
++    // threshold stays on its raw band, so folding the weights in lights no
++    // pixel the band left dark.
++    band = band > 0.001 ? band * 2.0 * (1.0 - 0.85 * dimmed) * e * (1.0 - 0.45 * lum) : 0.0;
++    float prismStrength = clamp(liquidPrism.x, 0.0, 1.0) * e;
++    vec2  prisms = unpackHalf2x16(prismPair);
++    float prismRimLight = prisms.y * prismStrength * 1.1 * (1.0 - 0.4 * lum);
++    float prismGlow = prisms.x * prismStrength * 0.7 * (1.0 - 0.5 * lum);
++    float prismFill = prisms.x * prismStrength;
++
++    // The lights are worth less over a bright backdrop. The glow and the seam
++    // are the backdrop's own light scattered, so a dark one gives little of
++    // them.
++    float gain = scale * e * (1.0 - 0.45 * lum);
++    vec2  lights = unpackHalf2x16(litPair);
++    lin += gain * (lights.x + mix(0.3, 1.5, lum) * (vec3(lights.y) + vec3(1.0, 0.0, -1.0) * seamTilt));
++    if (band > 0.0) {
++        // The pooled light has the backdrop's own colour, brightened; and
++        // made more vivid where the backdrop has colour to give, so a white
++        // page pools white light, not a tint.
++        vec3  gathered = toLinearRGB(liquidLevel(tex, gatherUV, 0.25), acrylicTransferFunction);
++        float top = max(gathered.r, max(gathered.g, gathered.b));
++        float vivid = smoothstep(0.1, 0.45, (top - min(gathered.r, min(gathered.g, gathered.b))) / max(top, 0.0001));
++        gathered = max(mix(vec3(dot(gathered, LIQUID_LUMA)), gathered, 1.0 + 1.4 * vivid), vec3(0.0));
++        lin += gathered * band;
++    }
++
++    // The prism: coloured light inside the glass, as from a source below it,
++    // its colour running across the whole group. Light added to the backdrop,
++    // so it glows saturated over dark and pale over bright, and partly painted
++    // over, so it still shows on light glass; its pooled light is added,
++    // whiter, like the rim lines. It comes last, where few values are alive.
++    if (liquidPrism.x > 0.0 && liquidPrism.z > 0.5) {
++        vec4  hue = liquidPrismColor(prismAt);
++        vec3  light = hue.rgb * scale;
++        lin = mix(lin, light, 0.6 * hue.a * prismFill);
++        // Where it adds up it rolls off instead of burning to flat white.
++        lin = liquidRollOff(lin, lin + light * (hue.a * prismGlow) + mix(light, vec3(scale), 0.55) * (hue.a * prismRimLight), scale);
++    }
++
++    vec3 glass = fromLinear(vec4(max(lin, vec3(0.0)), 1.0), acrylicTransferFunction).rgb;
++    return mix(glass, liquidFinish(vec4(glass, 1.0)).rgb, e);
++}
++
++vec4 applyLiquid() {
++    vec2  frag = gl_FragCoord.xy;
++    bool  bounded = liquidShadow.w > 0.5;
++    float groupEffect = clamp(acrylicStrength, 0.0, 1.0) * clamp(liquidMaterialize, 0.0, 1.0);
++    float frost = 1.0 - clamp(acrylicClarity, 0.0, 1.0);
++    // Frosted glass scatters the light that clear glass gathers.
++    float pool = clamp(liquidOptics.x, 0.0, 1.0) * mix(0.35, 1.0, 1.0 - frost);
++
++    // The widest bezel there is (liquidBezel at full effect, before a shape caps it).
++    float bezelMax = max(acrylicBulb, 0.0) * max(liquidThickness, 0.0);
++    float shadowReach = bounded ? max(liquidShadow.y, 0.5) + max(liquidShadow.z, 0.0) : 0.0;
++    // The pooled light reaches past the bezel; the lens gradient stays smooth
++    // as deep as it goes.
++    SLiquidField field;
++    bool         hit = liquidField(frag, 2.0 * max(liquidMerge, 0.0) + bezelMax + shadowReach + 2.0, bezelMax * (pool > 0.0 ? LIQUID_POOL_REACH : 1.0), field);
++    // Far from every shape the bounded pass leaves the scene as it is.
++    if (!hit && bounded)
++        return texelFetch(liquidSource, ivec2(frag), 0);
++
++    float aa = clamp(abs(field.grad.x) + abs(field.grad.y), 0.5, 1.5);
++    float coverage = hit ? clamp(0.5 - field.dist / aa, 0.0, 1.0) : 0.0;
++    float e = groupEffect * field.strength;
++    // The hairline of bounded mode, one pixel wide just outside the edge. It
++    // is darkest on the side away from the light, where no rim tells the edge;
++    // on the lit side the rim does, and a full line there would read as an
++    // outline. Stencilled mode draws no hairline; what it needs outside the
++    // glass instead is how frosted to show the body. Both are worked out here,
++    // before the glass, and one value carries whichever the mode needs past
++    // it to the outside (see below), so the glass keeps one value fewer alive
++    // across it (Mesa's Intel compiler keeps the finish 16 wide only so).
++    vec2  outward = field.grad * inversesqrt(max(dot(field.grad, field.grad), 0.00000001));
++    float hairlineOrFrost = bounded ? LIQUID_HAIRLINE * e * clamp(1.0 - abs(field.dist / aa - 0.5), 0.0, 1.0) * mix(1.0, 0.3, smoothstep(-0.2, 0.8, dot(outward, LIQUID_LIGHT))) : frost * min(groupEffect / (1.0 - LIQUID_FROST_SETTLE), 1.0);
++
++    // Inside the glass. Without effect it is the scene's own texel.
++    vec3 finished = vec3(0.0);
++    if (coverage > 0.0)
++        finished = e > 0.0 ? liquidGlass(frag, field, e, frost, pool) : texelFetch(liquidSource, ivec2(frag), 0).rgb;
++    if (coverage >= 1.0)
++        return vec4(finished, 1.0);
++
++    // Outside the glass.
++    vec4 outside;
++    if (bounded) {
++        // The untouched scene, then the shadow the glass casts down the screen
++        // and the hairline hugging the edge. Exact where neither reaches, so
++        // the composite of the group's bounds leaves no seam. The shadow needs
++        // the outline only, as far as it and the merge reach.
++        float shade = 0.0, halo = 0.0;
++        float shadowRadius = max(liquidShadow.y, 0.5);
++        if (liquidShadow.x > 0.0 && groupEffect > 0.0) {
++            SLiquidField under;
++            if (liquidField(frag - vec2(0.0, liquidShadow.z), shadowRadius + 2.0 * max(liquidMerge, 0.0) + 2.0, 0.0, under)) {
++                shade = liquidShadow.x * groupEffect * under.strength * (1.0 - smoothstep(-0.35 * shadowRadius, shadowRadius, under.dist));
++                // The prism's halo: a little of the rim's light spills onto
++                // the scene just outside the outline, falling off fast and
++                // gone well inside the margin the compositor draws for the
++                // shadow (with no shadow there is no margin, and no halo).
++                // It comes from the shadow's own copy of the outline, lowered
++                // by its drop: measured from there plus the drop it is the
++                // distance itself below the glass, a drop more beside it and
++                // two more above it, so it is a halo below the glass that
++                // fades out round the sides and is all but gone along the
++                // top, whichever shape is nearest. It needs no value of the
++                // glass (frosted glass, which lets less of it out, is read
++                // from the uniform again), and it lights the edge's own
++                // antialiased pixels too.
++                if (liquidPrism.x > 0.0 && liquidPrism.z > 0.5) {
++                    float px = max(liquidLight.w, 1.0);
++                    float drop = max(liquidShadow.z, 0.0);
++                    float spill = max(under.dist + drop, 0.0);
++                    float haloReach = min(LIQUID_HALO_REACH * px, shadowRadius + drop - 4.0 * px);
++                    if (spill < haloReach)
++                        halo = LIQUID_HALO * clamp(liquidPrism.x, 0.0, 1.0) * groupEffect * under.strength * (0.4 + 0.6 * clamp(acrylicClarity, 0.0, 1.0)) * exp(-spill / (LIQUID_HALO_FALL * px)) *
++                            (1.0 - smoothstep(0.4 * haloReach, haloReach, spill));
++                }
++            }
++        }
++        outside = texelFetch(liquidSource, ivec2(frag), 0);
++        // Bounded: the hairline (see hairlineOrFrost).
++        outside.rgb *= (1.0 - shade) * (1.0 - hairlineOrFrost);
++
++        // The halo, light added to the scene in the colour of the edge it
++        // leaves: it shows over a dark backdrop and fades into a bright one.
++        // As much as the backdrop has room for: it is faint, so it never
++        // needs the glass' roll-off.
++        if (halo > 0.0) {
++            vec3  hue = liquidPrismHaloColor(clamp(dot(liquidPrismRamp.xyz, vec3(frag, 1.0)), 0.0, 1.0));
++            float scale = max(acrylicLuminanceScale, 0.001);
++            vec3  lin = toLinearRGB(outside.rgb, acrylicTransferFunction);
++            lin += hue * (scale * halo) * clamp(1.0 - lin / scale, 0.0, 1.0);
++            outside.rgb = fromLinear(vec4(max(lin, vec3(0.0)), 1.0), acrylicTransferFunction).rgb;
++        }
++    } else {
++        // The surface's own alpha clips this pass: show the glass body without
++        // its lens, tint or light, as frosted as the group (stencilled mode:
++        // hairlineOrFrost carries the frost, ramped in as inside the glass).
++        vec3 body = liquidBackdrop(frag / vec2(textureSize(liquidSource, 0)), hairlineOrFrost);
++        outside = vec4(mix(body, liquidFinish(vec4(body, 1.0)).rgb, groupEffect), 1.0);
++    }
++
++    // Written so that glass equal to the outside returns the outside exactly.
++    return outside + (vec4(finished, 1.0) - outside) * coverage;
++}
++
+ void main() {
++    if (acrylicLiquid != 0) {
++        // The liquid path finishes its own pixels: the ones outside the glass
++        // must stay exactly the scene.
++        if (acrylicEnabled != 0)
++            fragColor = applyLiquid();
++        else
++            fragColor = liquidFinish(vec4(liquidLevel(tex, gl_FragCoord.xy / vec2(textureSize(tex, 0)), 0.25), 1.0));
++        return;
++    }
++
+     vec4 color = texture(tex, v_texcoord);
+     if (acrylicEnabled != 0)
+         color = applyAcrylic(color);

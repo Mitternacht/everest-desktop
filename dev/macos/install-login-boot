@@ -1,0 +1,5 @@
+#!/bin/bash
+# Stage the Everest splash, login screen and session; print the commands that
+# install and revert them. Never runs sudo.
+set -euo pipefail
+exec python3 "$(dirname -- "${BASH_SOURCE[0]}")/install_login_boot.py" "$@"

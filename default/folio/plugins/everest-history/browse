@@ -1,0 +1,4 @@
+#!/bin/bash
+
+# Files (Folio) passes the right-clicked item's path.
+exec omarchy-history open "$1"

@@ -57,7 +57,8 @@ Item {
       color: Commons.Color.accent
       font.family: Style.font.family
       font.pixelSize: Style.font.body
-      font.bold: true
+      font.letterSpacing: Style.tracking(Style.font.body)
+      font.weight: Font.DemiBold
     }
 
     Text {
@@ -75,6 +76,7 @@ Item {
       color: button.hot ? Commons.Color.notifications.text : Qt.darker(Commons.Color.notifications.text, 1.15)
       font.family: Style.font.family
       font.pixelSize: Style.font.body
+      font.letterSpacing: Style.tracking(Style.font.body)
     }
   }
 

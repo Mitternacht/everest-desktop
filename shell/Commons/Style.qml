@@ -33,6 +33,18 @@ QtObject {
   property int cornerRadius: 0
   property int gapsOut: 5
 
+  // ---------------------------------------------------------- device pixels
+  //
+  // One physical pixel in logical units, for lines that must stay crisp at a
+  // fractional scale, and a snap to that grid. Pass the window's ratio
+  // (Window.window.devicePixelRatio): Screen.devicePixelRatio is rounded up to
+  // a whole number on Wayland.
+  function hairline(ratio) { return 1 / Math.max(1, Number(ratio) || 1) }
+  function snap(value, ratio) {
+    var r = Math.max(1, Number(ratio) || 1)
+    return Math.round(value * r) / r
+  }
+
   // ---------------------------------------------------------- state tokens
   //
   // Shared interactive-state tokens for every reusable surface in the kit.
@@ -68,6 +80,10 @@ QtObject {
     v = v.replace(/^\s+|\s+$/g, "")
     return v.length > 0 ? v : fallback
   }
+
+  // Touchpad deltas reach shell layers already scaled by Hyprland's touchpad
+  // scroll_factor, without the per-window boost terminals get; 3.0 feels like foot at 1.5.
+  readonly property real touchpadScrollFactor: 3.0
 
   readonly property string normalColorToken: styleString("normal-color", "foreground")
   readonly property string hoverColorToken: styleString("hover-cursor-color", "foreground")
@@ -224,6 +240,29 @@ QtObject {
     return Math.max(1, Math.round(n))
   }
 
+  // How far a scrolled list fades out at an edge it can still scroll past
+  // (Ui/EdgeFade).
+  readonly property real listFadeReach: space(24)
+
+  // Scrolls `list` to row `index`. ListView.Contain stops once the row is
+  // inside the window, which can leave the keyboard's row half gone in a
+  // faded edge; with `clearFade` the list scrolls on until the row stands
+  // clear of it. Leave it false while the pointer is over the list: a list
+  // that selects on hover would move the next row under the pointer, select
+  // it and scroll again.
+  function showListRow(list, index, clearFade) {
+    if (!list || index < 0) return
+    list.positionViewAtIndex(index, ListView.Contain)
+    if (!clearFade || list.contentHeight <= list.height) return
+    var item = list.itemAtIndex(index)
+    if (!item) return
+    var reach = Math.min(listFadeReach, Math.max(0, (list.height - item.height) / 2))
+    var y = list.contentY
+    if (item.y - y < reach) y = item.y - reach
+    else if (item.y + item.height - y > list.height - reach) y = item.y + item.height - list.height + reach
+    list.contentY = Math.max(list.originY, Math.min(list.originY + list.contentHeight - list.height, y))
+  }
+
   function spacingToken(key, fallback) {
     var v = spacingOverrides[key]
     var n = Number(v)
@@ -262,13 +301,44 @@ QtObject {
     readonly property int popupPadding: root.spacingToken("popup-padding", 14)
   }
 
+  // Room a panel hero's icon takes before its title. Glyphs differ in width
+  // (Bluetooth's is half of Audio's), so the title is set past this slot and
+  // not past the glyph, and lands at the same spot in every panel.
+  readonly property int heroIconSlot: Math.round(font.display * 7 / 6)
+  function heroTitleInset(iconWidth) {
+    return space(14) + Math.max(0, heroIconSlot - iconWidth)
+  }
+
   // ---------------------------------------------------------- typography
   //
   // `fontFamily` defaults to "monospace" so the bar and every qs.Ui
   // component follows the fontconfig alias `omarchy-font-set` writes.
   // Themes can override per-token via [font] in shell.toml, but the
-  // family stays system-wide.
-  property string fontFamily: "monospace"
+  // family stays system-wide unless a separate desktop session selects an
+  // explicit OMARCHY_UI_FONT without changing application/terminal aliases.
+  property string fontFamily: firstInstalled(Quickshell.env("OMARCHY_UI_FONT") || "monospace")
+
+  // A session may name fonts in order of preference, "Inter Variable, Adwaita
+  // Sans": the first installed one wins, and the last stands for the rest.
+  function firstInstalled(list) {
+    var names = String(list).split(",").map(function(name) { return name.trim() }).filter(Boolean)
+    if (names.length < 2) return names.length ? names[0] : "monospace"
+    var installed = Qt.fontFamilies()
+    for (var i = 0; i < names.length - 1; i++) {
+      if (installed.indexOf(names[i]) >= 0) return names[i]
+    }
+    return names[names.length - 1]
+  }
+
+  // Letter spacing from Inter's dynamic metrics, which open small text up and
+  // draw large text together: tracking in em = -0.0223 + 0.185 e^(-0.1745 size).
+  // Only for Inter and its Adwaita Sans cut; other families keep their own.
+  readonly property bool trackedFamily: /^(Inter|Adwaita Sans)/.test(fontFamily)
+  function tracking(pixelSize) {
+    var size = Number(pixelSize)
+    if (!trackedFamily || !(size > 0)) return 0
+    return (-0.0223 + 0.185 * Math.exp(-0.1745 * size)) * size
+  }
 
   // The concrete family `monospace` resolves to right now, e.g.
   // "JetBrainsMono Nerd Font". Bind `font.family` to `fontFamily` (so the
@@ -317,7 +387,7 @@ QtObject {
   // value falls back to the shared fontconfig alias.
   readonly property string menuFontFamily: {
     var override = Quickshell.env("OMARCHY_MENU_FONT")
-    return (override && override.length > 0) ? override : fontFamily
+    return (override && override.length > 0) ? firstInstalled(override) : fontFamily
   }
 
   readonly property QtObject font: QtObject {
@@ -334,6 +404,17 @@ QtObject {
     readonly property int heading:      root.fontToken("heading",       root.fontPx(1.333))   // 16
     readonly property int display:      root.fontToken("display",       root.fontPx(2.0))     // 24
     readonly property int displayLarge: root.fontToken("display-large", root.fontPx(2.333))   // 28
+
+    // Apple's macOS text styles by name: 26, 22, 17, 15, 13, 12, 11 and 10 at a
+    // 13px base. Emphasis is semibold.
+    readonly property int largeTitle:   root.fontToken("large-title",   root.fontPx(2.0))     // 24
+    readonly property int title1:       root.fontToken("title-1",       root.fontPx(1.692))   // 20
+    readonly property int title2:       root.fontToken("title-2",       root.fontPx(1.308))   // 16
+    readonly property int title3:       root.fontToken("title-3",       root.fontPx(1.154))   // 14
+    readonly property int headline:     root.fontToken("headline",      body)                 // 12
+    readonly property int callout:      root.fontToken("callout",       root.fontPx(0.923))   // 11
+    readonly property int subheadline:  root.fontToken("subheadline",   root.fontPx(0.846))   // 10
+    readonly property int footnote:     root.fontToken("footnote",      root.fontPx(0.769))   // 9
 
     readonly property int iconSmall:    root.fontToken("icon-small",    bodySmall)
     readonly property int icon:         root.fontToken("icon",          title)
@@ -362,29 +443,163 @@ QtObject {
   // for Style.duration(ms), which is then 0, so nothing is drawn in between.
   property bool reduceMotion: false
 
+  // Below 1 while Low Power Mode shortens animations, as it does Hyprland's.
+  property real motionScale: 1
+
   function duration(ms) {
-    return reduceMotion ? 0 : ms
+    return reduceMotion ? 0 : Math.round(ms * motionScale)
+  }
+
+  // Whether the compositor is drawing liquid glass: blur is on and its acrylic
+  // finish runs the liquid path. Low Power Mode (blur off) and the session's
+  // own off switch both arrive through the config reload that applies them. A
+  // compositor without the option answers "no such option" and this stays off.
+  property bool blurEnabled: false
+  property bool acrylicLiquid: false
+  readonly property bool liquidGlass: blurEnabled && acrylicLiquid
+
+  // Whether the compositor draws any glass behind see-through shell surfaces:
+  // blur is on, and so are animations, which turn it off with them. Low Power
+  // Mode turns blur off on its own. A card that keeps only a faint tint over
+  // the glass takes its solid fill without it, or its text would stand on the
+  // bare desktop.
+  readonly property bool glassDrawn: blurEnabled && !reduceMotion
+
+  // A see-through surface's fill: the theme's while glass (or blur under a
+  // scrim) is behind it, and nearly solid while none is, so what is on the
+  // desktop does not show through under its text. Blur alone does not do:
+  // it keeps the page's brightness, and with Liquid Glass off a popup's 0.3
+  // dark fill over a white page left its text at 1.5:1. The caller says what
+  // is behind it, as glass. A fill that is that solid already stays.
+  function surfaceFill(fill, glass) {
+    return glass || fill.a >= 0.92 ? fill : Qt.rgba(fill.r, fill.g, fill.b, 0.92)
+  }
+
+  // Secondary text (a subtitle, a reading, a choice not taken) is the
+  // foreground at reduced opacity. Standing on liquid glass with little fill
+  // of its own, it has the scene showing through behind it, so it keeps more
+  // of its ink there: at 0.6 it fell to 2.7:1 over black in the light
+  // appearance and 3.6:1 over white in the dark one. 0.9 held 4.5:1 over both
+  // on fully covered glyphs, but a 10 px caption's thin strokes at 1x read
+  // 4.3:1 there; at this they keep 4.5:1 too. Its smaller size and lighter
+  // weight still set it apart.
+  readonly property real glassSecondaryOpacity: 0.95
+  // The most of the foreground that fills under text on glass may lay over
+  // it, all of them together (a row's and a button's on it). More lifts the
+  // dark appearance's smoked slab over a white page far enough to take
+  // full-ink text below 4.5:1. Secondary text keeps 4.5:1 there under no
+  // more than a hover's 0.09, and takes full ink on anything deeper.
+  readonly property real glassFillLimit: 0.14
+  // The least secondary text keeps on a solid card, off glass. The light
+  // appearance binds: its #E4EAEE card, at the 0.92 a blur-off card takes over
+  // a black page, holds dimmer ink only to 4.2:1 at 0.7. At 0.8 it held 4.7:1
+  // on fully covered glyphs, but a 10 px caption's thin strokes at 1x never
+  // reach full coverage: they read as low as 3.7:1 there, and 4.3:1 at 0.9.
+  // At this they keep 4.5:1. Fainter text that is not read (a day outside the
+  // month, a disabled row) keeps its own opacity.
+  readonly property real solidSecondaryOpacity: 0.95
+
+  // The opacity of secondary text that asked for `opacity`: the glass one on
+  // glass, and no less than the solid one anywhere else.
+  function secondaryOpacity(glass, opacity) {
+    return glass ? glassSecondaryOpacity : Math.max(opacity, solidSecondaryOpacity)
+  }
+
+  // Secondary text as a color, for a part that cannot tell whether it stands
+  // on glass or on a solid card: the two ask for the same ink. Darkening the
+  // foreground instead (Qt.darker) kept a light appearance's contrast but
+  // took a dark one's grey to 2-4:1 on dark glass over a white page.
+  function secondaryInk(foreground) {
+    return Util.alpha(foreground, Math.min(glassSecondaryOpacity, solidSecondaryOpacity))
+  }
+
+  // The WCAG contrast between two relative luminances.
+  function contrastRatio(a, b) {
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+  }
+
+  // Colored text (a day name in the accent, a warning, an error) keeps its
+  // hue but is lightened beside light ink, or deepened beside dark ink, until
+  // it holds 5:1 where the panel's background is at its worst behind it (so
+  // a 10 px caption's thin strokes at 1x keep 4.5:1).
+  // Dark glass over a white page lifts a module card to about 0.11 luminance
+  // and a dark solid card stays under 0.035; the light appearance's cards,
+  // glass or solid, come down to about 0.5 over a black page. There a dark
+  // theme's #2F80ED read 1.7:1 and a light theme's #AC5753 2.8:1. White and
+  // black keep the hue where the ink's own grey would wash it out.
+  function legibleInk(color, ink, glass) {
+    color = Qt.color(color)
+    var lightInk = Util.luminance(Qt.color(ink)) > 0.5
+    var backdrop = lightInk ? (glass ? 0.11 : 0.035) : 0.5
+    var goal = lightInk ? Qt.rgba(1, 1, 1, color.a) : Qt.rgba(0, 0, 0, color.a)
+    return towardContrast(color, goal, function(c) { return contrastRatio(Util.luminance(c), backdrop) })
+  }
+
+  // A fill under text (white on the glass's active blue) deepened, or lifted
+  // under dark text, until the text holds 5.5:1 on it: #2F80ED gave white only
+  // 3.9:1. Thin white strokes at 1x never reach full white, so 5:1 on paper
+  // still read 4.46 on the Settings sidebar's selected row.
+  function legibleFill(fill, text) {
+    fill = Qt.color(fill)
+    var textLuminance = Util.luminance(Qt.color(text))
+    var goal = textLuminance > 0.5 ? Qt.rgba(0, 0, 0, fill.a) : Qt.rgba(1, 1, 1, fill.a)
+    return towardContrast(fill, goal, function(c) { return contrastRatio(Util.luminance(c), textLuminance) }, 5.5)
+  }
+
+  // The least step from color toward goal at which measure reaches target
+  // (5:1 unless given).
+  function towardContrast(color, goal, measure, target) {
+    var least = target || 5
+    if (measure(color) >= least)
+      return color
+    var near = 0
+    var far = 1
+    for (var i = 0; i < 12; i++) {
+      var t = (near + far) / 2
+      if (measure(Util.mix(color, goal, t)) >= least)
+        far = t
+      else
+        near = t
+    }
+    return Util.mix(color, goal, far)
   }
 
   // A strong ease-out, for anything appearing or moving in answer to the
   // pointer: it starts at once and settles without a bounce.
   readonly property var easeOut: [0.23, 1.0, 0.32, 1.0, 1.0, 1.0]
 
+  property bool refreshPending: false
+  property bool fontResolvePending: false
+
   function refresh() {
+    // Reread on every config reload: the toggle comes and goes with one.
+    lowPowerToggle.reload()
+    if (hyprctlProc.running) {
+      refreshPending = true
+      return
+    }
     hyprctlProc.running = true
-    gapsOutProc.running = true
-    animationsProc.running = true
   }
 
   function scheduleRefresh() {
     refreshTimer.restart()
   }
 
+  function applyRoundingOption(json) {
+    var n = Number(json.int)
+    if (isFinite(n) && n >= 0) cornerRadius = n
+  }
+
+  function applyGapsOutOption(json) {
+    var css = String(json.css || "")
+    var parts = css.match(/-?\d+(?:\.\d+)?/g) || []
+    var n = parts.length > 0 ? Number(parts[0]) : Number(json.int)
+    if (isFinite(n) && n >= 0) gapsOut = Math.max(0, Math.round(n / 2))
+  }
+
   function applyRoundingJson(raw) {
     try {
-      var json = JSON.parse(raw || "{}")
-      var n = Number(json.int)
-      if (isFinite(n) && n >= 0) cornerRadius = n
+      applyRoundingOption(JSON.parse(raw || "{}"))
     } catch (e) {
       // hyprctl missing / Hyprland not running — leave the previous value.
     }
@@ -392,13 +607,27 @@ QtObject {
 
   function applyGapsOutJson(raw) {
     try {
-      var json = JSON.parse(raw || "{}")
-      var css = String(json.css || "")
-      var parts = css.match(/-?\d+(?:\.\d+)?/g) || []
-      var n = parts.length > 0 ? Number(parts[0]) : Number(json.int)
-      if (isFinite(n) && n >= 0) gapsOut = Math.max(0, Math.round(n / 2))
+      applyGapsOutOption(JSON.parse(raw || "{}"))
     } catch (e) {
       // hyprctl missing / Hyprland not running — leave the previous value.
+    }
+  }
+
+  function applyBatchOptionsJson(raw) {
+    var chunks = String(raw || "").trim().split(/\n\s*\n/)
+    for (var i = 0; i < chunks.length; i++) {
+      var chunk = chunks[i].trim()
+      if (!chunk) continue
+      try {
+        var json = JSON.parse(chunk)
+        if (json.option === "decoration:rounding") applyRoundingOption(json)
+        else if (json.option === "general:gaps_out") applyGapsOutOption(json)
+        else if (json.option === "animations:enabled") root.reduceMotion = json.bool === false
+        else if (json.option === "decoration:blur:enabled") root.blurEnabled = json.bool === true
+        else if (json.option === "decoration:blur:acrylic:liquid") root.acrylicLiquid = json.bool === true
+      } catch (e) {
+        // hyprctl missing / Hyprland not running — leave the previous value.
+      }
     }
   }
 
@@ -467,24 +696,15 @@ QtObject {
 
   property Process hyprctlProc: Process {
     id: hyprctlProc
-    command: ["hyprctl", "-j", "getoption", "decoration:rounding"]
+    command: ["hyprctl", "-j", "--batch", "getoption decoration:rounding ; getoption general:gaps_out ; getoption animations:enabled ; getoption decoration:blur:enabled ; getoption decoration:blur:acrylic:liquid"]
     stdout: StdioCollector {
       waitForEnd: true
-      onStreamFinished: root.applyRoundingJson(text)
+      onStreamFinished: root.applyBatchOptionsJson(text)
     }
-  }
-
-  property Process animationsProc: Process {
-    id: animationsProc
-    command: ["hyprctl", "-j", "getoption", "animations:enabled"]
-    stdout: StdioCollector {
-      waitForEnd: true
-      onStreamFinished: {
-        try {
-          root.reduceMotion = JSON.parse(text || "{}").bool === false
-        } catch (e) {
-          // hyprctl missing / Hyprland not running — leave the previous value.
-        }
+    onExited: {
+      if (root.refreshPending) {
+        root.refreshPending = false
+        running = true
       }
     }
   }
@@ -498,25 +718,20 @@ QtObject {
     }
   }
 
-  property Process gapsOutProc: Process {
-    id: gapsOutProc
-    command: ["hyprctl", "-j", "getoption", "general:gaps_out"]
-    stdout: StdioCollector {
-      waitForEnd: true
-      onStreamFinished: root.applyGapsOutJson(text)
-    }
-  }
-
   // Resolve the fontconfig alias to a concrete family name. `omarchy font
   // set <name>` rewrites ~/.config/fontconfig/fonts.conf and restarts the
   // shell, but rerun on file change anyway so manual edits propagate too.
   function resolveFontFamily() {
+    if (fcMatchProc.running) {
+      fontResolvePending = true
+      return
+    }
     fcMatchProc.running = true
   }
 
   property Process fcMatchProc: Process {
     id: fcMatchProc
-    command: ["fc-match", "-f", "%{family[0]}", "monospace"]
+    command: ["fc-match", "-f", "%{family[0]}", root.fontFamily]
     stdout: StdioCollector {
       waitForEnd: true
       onStreamFinished: {
@@ -524,15 +739,23 @@ QtObject {
         if (name.length > 0) root.resolvedFontFamily = name
       }
     }
+    onExited: {
+      if (root.fontResolvePending) {
+        root.fontResolvePending = false
+        running = true
+      }
+    }
   }
 
   property FileView fontconfigFile: FileView {
     path: Quickshell.env("HOME") + "/.config/fontconfig/fonts.conf"
     watchChanges: true
+    preload: false
     printErrors: false
-    onFileChanged: root.resolveFontFamily()
-    onLoaded: root.resolveFontFamily()
-    onLoadFailed: root.resolveFontFamily()
+    onFileChanged: {
+      reload()
+      root.resolveFontFamily()
+    }
   }
 
   // Re-poll Hyprland a beat after either input file changes. Hyprland's
@@ -546,16 +769,25 @@ QtObject {
     onTriggered: root.refresh()
   }
 
+  property FileView lowPowerToggle: FileView {
+    path: Quickshell.env("HOME") + "/.local/state/omarchy/toggles/hypr/low-power.lua"
+    printErrors: false
+    onLoaded: root.motionScale = 0.6
+    onLoadFailed: root.motionScale = 1
+  }
+
   // `omarchy toggle window-gaps` creates/removes this flag file. Hyprland
   // reloads its config when sourced files change, then hyprctl reflects
   // the new effective value.
   property FileView windowNoGapsToggle: FileView {
     path: Quickshell.env("HOME") + "/.local/state/omarchy/toggles/hypr/window-no-gaps.lua"
     watchChanges: true
+    preload: false
     printErrors: false
-    onFileChanged: refreshTimer.restart()
-    onLoaded: refreshTimer.restart()
-    onLoadFailed: refreshTimer.restart()
+    onFileChanged: {
+      reload()
+      refreshTimer.restart()
+    }
   }
 
   Component.onCompleted: {

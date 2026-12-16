@@ -1,0 +1,13 @@
+#!/bin/bash
+set -euo pipefail
+source "@@SESSION@@/guard"
+# A bundle installed for a particular machine pins its validated GPU and panel.
+# Keep that pin; it also refuses contradictory renderer overrides.
+if [[ -f "@@PREFIX@@/session/gpu-exec.py" ]]; then
+  exec /usr/bin/python3 -I "@@PREFIX@@/session/gpu-exec.py" "$@"
+else
+  # Plugins find their hook targets by reading Hyprland's own symbols through
+  # /proc/self/exe, so run the binary itself rather than through ld.so.
+  export LD_LIBRARY_PATH="@@PREFIX@@/usr/lib"
+  exec "@@PREFIX@@/usr/bin/Hyprland" "$@"
+fi

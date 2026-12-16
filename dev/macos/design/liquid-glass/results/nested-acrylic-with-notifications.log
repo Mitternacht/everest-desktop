@@ -1,0 +1,24 @@
+pipeline acrylic all: calls/s 0.4 ms/call 3.3291 gpu-ms/s 1.418 Mpx/call 1.1622 | cards: calls/s 0.4 ms/call 3.3291 gpu-ms/s 1.418 Mpx/call 1.1622
+pipeline acrylic all: calls/s 27.3 ms/call 1.2687 gpu-ms/s 34.681 Mpx/call 0.7279 | cards: calls/s 27.3 ms/call 1.2687 gpu-ms/s 34.681 Mpx/call 0.7279
+phase idle
+pipeline acrylic all: calls/s 0.3 ms/call 2.7773 gpu-ms/s 0.810 Mpx/call 0.7826 | cards: calls/s 0.3 ms/call 2.7773 gpu-ms/s 0.810 Mpx/call 0.7826
+pipeline acrylic all: calls/s 0.8 ms/call 3.4409 gpu-ms/s 2.773 Mpx/call 0.7826 | cards: calls/s 0.8 ms/call 3.4409 gpu-ms/s 2.773 Mpx/call 0.7826
+pipeline acrylic all: calls/s 121.5 ms/call 1.4814 gpu-ms/s 180.015 Mpx/call 0.7826 | cards: calls/s 121.5 ms/call 1.4814 gpu-ms/s 180.015 Mpx/call 0.7826
+phase dock
+pipeline acrylic all: calls/s 120.0 ms/call 1.6324 gpu-ms/s 195.888 Mpx/call 0.7826 | cards: calls/s 120.0 ms/call 1.6324 gpu-ms/s 195.888 Mpx/call 0.7826
+pipeline acrylic all: calls/s 120.0 ms/call 1.3540 gpu-ms/s 162.475 Mpx/call 0.7826 | cards: calls/s 120.0 ms/call 1.3540 gpu-ms/s 162.475 Mpx/call 0.7826
+pipeline acrylic all: calls/s 120.0 ms/call 1.5987 gpu-ms/s 191.811 Mpx/call 0.7826 | cards: calls/s 120.0 ms/call 1.5987 gpu-ms/s 191.811 Mpx/call 0.7826
+pipeline acrylic all: calls/s 120.0 ms/call 1.6918 gpu-ms/s 203.064 Mpx/call 0.7826 | cards: calls/s 120.0 ms/call 1.6918 gpu-ms/s 203.064 Mpx/call 0.7826
+pipeline acrylic all: calls/s 151.0 ms/call 1.2969 gpu-ms/s 195.834 Mpx/call 0.7440 | cards: calls/s 151.0 ms/call 1.2969 gpu-ms/s 195.834 Mpx/call 0.7440
+phase dock+cc
+pipeline acrylic all: calls/s 180.0 ms/call 1.1809 gpu-ms/s 212.557 Mpx/call 0.7203 | cards: calls/s 180.0 ms/call 1.1809 gpu-ms/s 212.557 Mpx/call 0.7203
+pipeline acrylic all: calls/s 180.0 ms/call 1.5379 gpu-ms/s 276.840 Mpx/call 0.7203 | cards: calls/s 180.0 ms/call 1.5379 gpu-ms/s 276.840 Mpx/call 0.7203
+pipeline acrylic all: calls/s 180.0 ms/call 1.4485 gpu-ms/s 260.729 Mpx/call 0.7203 | cards: calls/s 180.0 ms/call 1.4485 gpu-ms/s 260.729 Mpx/call 0.7203
+pipeline acrylic all: calls/s 180.0 ms/call 1.4508 gpu-ms/s 261.139 Mpx/call 0.7203 | cards: calls/s 180.0 ms/call 1.4508 gpu-ms/s 261.139 Mpx/call 0.7203
+pipeline acrylic all: calls/s 208.0 ms/call 1.4450 gpu-ms/s 300.558 Mpx/call 0.7540 | cards: calls/s 208.0 ms/call 1.4450 gpu-ms/s 300.558 Mpx/call 0.7540
+phase dock+cc+menu
+pipeline acrylic all: calls/s 240.0 ms/call 1.3204 gpu-ms/s 316.900 Mpx/call 0.7828 | cards: calls/s 240.0 ms/call 1.3204 gpu-ms/s 316.900 Mpx/call 0.7828
+pipeline acrylic all: calls/s 240.0 ms/call 1.5088 gpu-ms/s 362.154 Mpx/call 0.7828 | cards: calls/s 240.0 ms/call 1.5088 gpu-ms/s 362.154 Mpx/call 0.7828
+pipeline acrylic all: calls/s 240.0 ms/call 1.5751 gpu-ms/s 378.020 Mpx/call 0.7828 | cards: calls/s 240.0 ms/call 1.5751 gpu-ms/s 378.020 Mpx/call 0.7828
+pipeline acrylic all: calls/s 240.0 ms/call 1.6640 gpu-ms/s 399.343 Mpx/call 0.7828 | cards: calls/s 240.0 ms/call 1.6640 gpu-ms/s 399.343 Mpx/call 0.7828
+pipeline acrylic all: calls/s 235.7 ms/call 1.6863 gpu-ms/s 397.452 Mpx/call 0.7808 | cards: calls/s 235.7 ms/call 1.6863 gpu-ms/s 397.452 Mpx/call 0.7808

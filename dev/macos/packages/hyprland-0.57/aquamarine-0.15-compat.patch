@@ -1,0 +1,24 @@
+--- a/src/output/Monitor.cpp
++++ b/src/output/Monitor.cpp
+@@ -3,6 +3,7 @@
+ #include "../desktop/view/window/WindowPresentation.hpp"
+ #include "../helpers/MiscFunctions.hpp"
+ #include "../macros.hpp"
++#include "../version.h"
+ #include "SharedDefs.hpp"
+ #include "../helpers/TransferFunction.hpp"
+ #include "../helpers/math/Math.hpp"
+@@ -921,7 +922,13 @@
+ 
+     m_pixelSize = m_size;
+ 
++    // Aquamarine 0.16 added max_bpc; 0.57.2 still declares 0.15 as its minimum.
++#ifndef AQUAMARINE_VERSION_MAJOR
++#error "version.h must define the Aquamarine version"
++#endif
++#if AQUAMARINE_VERSION_NUMBER >= 1600
+     m_output->state->setMaxBpc(RULE->m_enable10bit ? 10 : 8);
++#endif
+ 
+     static constexpr auto formats10bit = std::to_array<uint32_t>({DRM_FORMAT_XRGB2101010, DRM_FORMAT_XBGR2101010});
+     static constexpr auto formats8bit  = std::to_array<uint32_t>({DRM_FORMAT_XRGB8888, DRM_FORMAT_XBGR8888});

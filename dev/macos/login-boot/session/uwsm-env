@@ -1,0 +1,2 @@
+# POSIX syntax. Found only through the XDG_CONFIG_DIRS the Everest session adds.
+. "@@SESSION@@/environment"

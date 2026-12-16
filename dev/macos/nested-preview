@@ -1,0 +1,4 @@
+#!/bin/bash
+# Everest desktop on its own compositor build, nested in the current session.
+set -euo pipefail
+exec python3 "$(dirname -- "${BASH_SOURCE[0]}")/nested_preview.py" "$@"

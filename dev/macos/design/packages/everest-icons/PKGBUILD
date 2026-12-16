@@ -1,0 +1,110 @@
+# First-party original SVG artwork; no upstream installer or network sources.
+pkgname=everest-icons
+pkgver=20261102
+pkgrel=4
+pkgdesc='Original Summit glass application, folder and file icons for Everest'
+arch=('any')
+license=('MIT')
+depends=('adwaita-icon-theme' 'hicolor-icon-theme')
+makedepends=('gtk-update-icon-cache')
+source=(
+  'LICENSE'
+  'everest-calculator.svg'
+  'everest-file-archive.svg'
+  'everest-file-audio.svg'
+  'everest-file-code.svg'
+  'everest-file-image.svg'
+  'everest-file-pdf.svg'
+  'everest-file-text.svg'
+  'everest-file-video.svg'
+  'everest-file.svg'
+  'everest-files.svg'
+  'everest-folder-documents.svg'
+  'everest-folder-downloads.svg'
+  'everest-folder-home.svg'
+  'everest-folder-music.svg'
+  'everest-folder-pictures.svg'
+  'everest-folder-projects.svg'
+  'everest-folder-videos.svg'
+  'everest-folder.svg'
+  'everest-notes.svg'
+  'everest-peak.svg'
+  'everest-settings.svg'
+  'everest-terminal.svg'
+  'everest-trash.svg'
+  'index.theme'
+)
+sha256sums=(
+  'bd215b60ce62565f0ba6e91ae7f229f9843a7b49c303ce955e7af4532f553345'
+  '807d5c3765480139d986ad29f3cb77882ade66e37dc8def82395e1d1df75b2b0'
+  '1bd3fdb03507ca416f68b6f17aac5380bc26c7931574a131cfd417ca527aec25'
+  '705a6a9ccddab947c8669223269e1db12da28ab073f6309b892af799eb31acdd'
+  '5df6fabf144fce55d0087703c40f960a098786c2009927d921eba6a8aacfa517'
+  '7108e0cabb02558c8457f425ac2808bce0e0b9041fff330b2b7c4f61754a1e1c'
+  'eca6f8f84dd4777314b4018213608b8983c320bbb738490c67611a730b0feb83'
+  '322b873d140f7eec15fc5165633f957fc7a49ffe095195ce1f0c9d3396dd8510'
+  'e1ada913855c405ed40c360d9d79594e0c3abd49ad3ef9c3d866533431461196'
+  'cc4a540043c886c8af81c0a7afe0a45fc7b666cc8a7274a04e80a0867055123e'
+  '0a3b610b6c375ca9d95f756b0eba548bfb3c047a46fa9a7a40ba9e3c6e58fe68'
+  '18394aedb712acc9da7558249712367c21b3e765fe508a5070583d0e22820ee8'
+  '476577c8e8e6eb399f836ff928b79ec2fa37cbc7b90e6ba05f061f4c9fa83e03'
+  '71fdc493db3d9f9047b85a0cda744f06b539ac264e1a40ad3a7c807a8c0aa2ab'
+  '36682ff0b4cb2858033e820188bf7b6aeb9d2f8b6ce918a97f5bd37e84fa5651'
+  'e80d63f782fef68d92b0cfc94ea4d9f9ca0571391e768a0925918fe5abf574d6'
+  'aa62b88b275ec4395bc7afbd6942a3a9bf7f256383e5774bad2907e18152276b'
+  '3743fe9a933c30c92104b8c50288b99a40cb6a445b9f13db9d3d7825cddb91b4'
+  'c8833bc58864c67709734a1543765ae079b4cf226284fc4e0969851a768fae9c'
+  '7e2ecf97b7f3381adb7d493cd5c40967777e8d488ebd75169b76ca5952411a95'
+  '84f59dd6cfac655999804c04e0c841d98c3fc93a9d1f8ac1148f4a81e97aaeec'
+  'd370188ccf060dc6ab0054ff2c8e0ea576d698771e070f65e2ac3d2ce524f7f3'
+  '8029875b82f809d528ac417e4a33c7a0a26ca4abc6f1acbe41833d7e110f0752'
+  'ce9d3069b629f4fd05c747cc9b00ef2bba1633a7a6b7f3837cf7bf727bc3865e'
+  '10aeba768f4911169dc0582b1aa8ff90ff9e75b6ffaaf35593a0ab45345e09f7'
+)
+
+package() {
+  local target="$pkgdir/usr/share/icons/Everest" name
+  install -Dm644 "$srcdir/index.theme" "$target/index.theme"
+  for name in everest-peak everest-files everest-terminal everest-calculator everest-notes everest-settings; do
+    install -Dm644 "$srcdir/$name.svg" "$target/apps/scalable/$name.svg"
+  done
+  for name in folder folder-documents folder-downloads folder-pictures folder-music folder-videos folder-projects folder-home trash; do
+    install -Dm644 "$srcdir/everest-$name.svg" "$target/places/scalable/everest-$name.svg"
+  done
+  for name in file file-text file-image file-audio file-video file-code file-archive file-pdf; do
+    install -Dm644 "$srcdir/everest-$name.svg" "$target/mimetypes/scalable/everest-$name.svg"
+  done
+
+  alias_icon() {
+    local directory=$1 artwork=$2 alias
+    shift 2
+    for alias in "$@"; do
+      ln -s "$artwork.svg" "$target/$directory/scalable/$alias.svg"
+    done
+  }
+  alias_icon apps everest-files org.gnome.Nautilus system-file-manager file-manager nautilus
+  alias_icon apps everest-terminal foot footclient utilities-terminal terminal org.gnome.Terminal xdg-terminal-exec
+  alias_icon apps everest-calculator omacalc org.gnome.Calculator gnome-calculator accessories-calculator
+  alias_icon apps everest-notes omawrite org.gnome.TextEditor org.gnome.gedit gedit accessories-text-editor text-editor
+  alias_icon apps everest-settings preferences-system systemsettings org.gnome.Settings
+  alias_icon apps everest-peak application-x-executable
+  alias_icon places everest-folder folder folder-open folder-remote folder-saved-search inode-directory folder-desktop user-desktop
+  alias_icon places everest-folder-home user-home folder-home
+  alias_icon places everest-folder-documents folder-documents folder-templates
+  alias_icon places everest-folder-downloads folder-download folder-downloads
+  alias_icon places everest-folder-pictures folder-pictures
+  alias_icon places everest-folder-music folder-music
+  alias_icon places everest-folder-videos folder-videos
+  alias_icon places everest-folder-projects folder-development folder-projects
+  alias_icon places everest-trash user-trash user-trash-full
+  alias_icon mimetypes everest-file application-octet-stream unknown
+  alias_icon mimetypes everest-file-text text-x-generic text-plain application-rtf
+  alias_icon mimetypes everest-file-image image-x-generic image-png image-jpeg image-svg+xml
+  alias_icon mimetypes everest-file-audio audio-x-generic audio-mpeg audio-flac
+  alias_icon mimetypes everest-file-video video-x-generic video-mp4
+  alias_icon mimetypes everest-file-code text-x-script text-x-python text-html text-css application-javascript application-json application-x-shellscript
+  alias_icon mimetypes everest-file-archive package-x-generic application-zip application-x-tar application-x-compressed-tar
+  alias_icon mimetypes everest-file-pdf application-pdf
+  install -Dm644 "$srcdir/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  gtk-update-icon-cache -t -f "$target"
+}

@@ -63,6 +63,9 @@ Panel {
   // Mouse hover on a target updates root state via the components' `hovered`
   // signal so keyboard cursor and pointer share one highlight.
   readonly property var scalePresets: ["1", "1.25", "1.6", "2", "3", "4"]
+  // Colored text, lightened or deepened as far as the card's background asks
+  // (Style.legibleInk).
+  readonly property color accentInk: Style.legibleInk(Commons.Color.accent, bar ? bar.foreground : Commons.Color.foreground, panel.glassCard)
   // One entry per display that's on, in Hyprland's order, with the scales its
   // mode can reach and the resolutions it offers. Brightness stays out of it,
   // in brightnessLevels, so a slider moving doesn't rebuild the picker.
@@ -87,7 +90,8 @@ Panel {
         scaleIndex: Model.matchingScaleIndex(scales, display.scale, display.width, display.height),
         resolutions: resolutions.length > 1 ? resolutions : [],
         refreshes: Model.refreshOptions(display.availableModes, display.width, display.height),
-        refreshRate: Number(display.refreshRate) || 0
+        refreshRate: Number(display.refreshRate) || 0,
+        specs: Model.displaySpecs(display, Commons.I18n.formatNumber)
       })
     }
     return list
@@ -438,9 +442,6 @@ Panel {
   // Playful mood-name for a given brightness percent. Bands intentionally
   // span ~10–20 points so casual tweaks change the label, while small
   // nudges within one band don't.
-  function brightnessName(percent) {
-    return Model.brightnessName(percent, Commons.I18n.t)
-  }
 
   // Brightness is taken from every poll, so a level set elsewhere replaces one
   // shown here. The list itself is only taken when something besides
@@ -637,18 +638,27 @@ Panel {
     return textSizePreviewIndex >= 0 ? textSizeStops[textSizePreviewIndex] : Style.font.baseSize
   }
 
+  property int pendingTextSize: -1
+
   function setTextSize(px) {
+    if (textScaleProc.running) {
+      pendingTextSize = px
+      return
+    }
+    pendingTextSize = -1
     textScaleProc.command = ["omarchy-display-text-size", String(px)]
-    if (!textScaleProc.running) textScaleProc.running = true
+    textScaleProc.running = true
   }
 
-  function adjustTextSize(deltaSteps) {
-    var idx = currentTextIndex() + deltaSteps
-    if (idx < 0) idx = 0
-    if (idx > textSizeStops.length - 1) idx = textSizeStops.length - 1
+  function applyTextSizeStop(idx) {
+    idx = Math.max(0, Math.min(textSizeStops.length - 1, Math.round(idx)))
     markReflowing()
     textSizePreviewIndex = idx
     setTextSize(textSizeStops[idx])
+  }
+
+  function adjustTextSize(deltaSteps) {
+    applyTextSizeStop(currentTextIndex() + deltaSteps)
   }
 
   implicitWidth: button.implicitWidth
@@ -667,6 +677,8 @@ Panel {
       focusSection = landingSection()
       selectedIndex = sectionFirstIndex(focusSection)
       cursorActive = false
+    } else if (!textScaleProc.running) {
+      textSizePreviewIndex = -1
     }
   }
 
@@ -781,6 +793,20 @@ Panel {
   Process {
     id: textScaleProc
     stdout: StdioCollector { waitForEnd: true }
+    onExited: function(exitCode) {
+      if (exitCode !== 0 && root.pendingTextSize < 0) root.textSizePreviewIndex = -1
+    }
+    onRunningChanged: {
+      if (running) return
+      if (root.pendingTextSize >= 0) {
+        var next = root.pendingTextSize
+        root.pendingTextSize = -1
+        root.setTextSize(next)
+      } else if (root.textSizePreviewIndex >= 0
+          && root.nearestTextStop(Style.font.baseSize) === root.textSizePreviewIndex) {
+        root.textSizePreviewIndex = -1
+      }
+    }
   }
 
   // Clears the hover-suppression flag once the reflow triggered by a text-size
@@ -907,7 +933,7 @@ Panel {
             Column {
               id: heroLabels
               anchors.left: heroIcon.right
-              anchors.leftMargin: Style.space(14)
+              anchors.leftMargin: Style.heroTitleInset(heroIcon.width)
               anchors.right: picker.visible ? picker.left : parent.right
               anchors.rightMargin: Style.space(8)
               anchors.verticalCenter: parent.verticalCenter
@@ -919,23 +945,21 @@ Panel {
                 color: root.bar.foreground
                 font.family: root.bar.fontFamily
                 font.pixelSize: Style.font.title
-                font.bold: true
+                font.weight: Font.DemiBold
                 elide: Text.ElideRight
                 width: parent.width
               }
 
-              // The shown display's mood.
+              // The shown display's resolution, size, and refresh rate.
               Text {
                 id: heroLabel
+                visible: text !== ""
                 textFormat: Text.PlainText
-                text: root.currentBrightness >= 0
-                  ? root.brightnessName(root.currentBrightness).toUpperCase()
-                  : Commons.I18n.t("monitor.fixedBrightness")
-                color: Qt.darker(root.bar.foreground, 1.4)
+                text: root.current ? root.current.specs : ""
+                color: Style.secondaryInk(root.bar.foreground)
                 font.family: root.bar.fontFamily
                 font.pixelSize: Style.font.caption
-                font.bold: true
-                font.letterSpacing: 1.2
+                font.weight: Font.DemiBold
                 elide: Text.ElideRight
                 width: parent.width
               }
@@ -967,7 +991,7 @@ Panel {
 
                   text: root.displayGlyph(modelData)
                   textFormat: Text.PlainText
-                  color: current ? Commons.Color.accent : (hot ? root.bar.foreground : Qt.darker(root.bar.foreground, 1.55))
+                  color: current ? root.accentInk : (hot ? root.bar.foreground : Style.secondaryInk(root.bar.foreground))
                   font.family: root.bar.fontFamily
                   font.pixelSize: Style.font.icon
 
@@ -1018,10 +1042,10 @@ Panel {
                 id: brightnessPercent
                 textFormat: Text.PlainText
                 text: Commons.I18n.formatNumber(Math.round(brightnessSlider.dragging ? brightnessSlider.liveValue : root.currentBrightness)) + "%"
-                color: Qt.darker(root.bar.foreground, 1.4)
+                color: Style.secondaryInk(root.bar.foreground)
                 font.family: root.bar.fontFamily
                 font.pixelSize: Style.font.caption
-                font.bold: true
+                font.weight: Font.DemiBold
                 anchors.right: parent.right
                 anchors.rightMargin: Style.space(6)
                 anchors.verticalCenter: parent.verticalCenter
@@ -1089,10 +1113,10 @@ Panel {
                 text: Commons.I18n.formatNumber(textSizeSlider.dragging
                        ? root.textSizeStops[Math.round(textSizeSlider.liveValue)]
                        : root.displayedTextPx()) + "px"
-                color: Qt.darker(root.bar.foreground, 1.4)
+                color: Style.secondaryInk(root.bar.foreground)
                 font.family: root.bar.fontFamily
                 font.pixelSize: Style.font.caption
-                font.bold: true
+                font.weight: Font.DemiBold
                 anchors.right: parent.right
                 anchors.rightMargin: Style.space(6)
                 anchors.verticalCenter: parent.verticalCenter
@@ -1120,7 +1144,7 @@ Panel {
                 integer: true
                 tickCount: root.textSizeStops.length
                 value: root.currentTextIndex()
-                onReleased: function(v) { root.setTextSize(root.textSizeStops[Math.round(v)]) }
+                onReleased: function(v) { root.applyTextSizeStop(v) }
               }
 
               HoverHandler {
@@ -1200,10 +1224,10 @@ Panel {
                 id: resolutionCurrent
                 textFormat: Text.PlainText
                 text: root.current ? root.current.current.replace("x", "×") : ""
-                color: Qt.darker(root.bar.foreground, 1.4)
+                color: Style.secondaryInk(root.bar.foreground)
                 font.family: root.bar.fontFamily
                 font.pixelSize: Style.font.caption
-                font.bold: true
+                font.weight: Font.DemiBold
                 anchors.right: parent.right
                 anchors.rightMargin: Style.space(6)
                 anchors.verticalCenter: parent.verticalCenter
@@ -1262,10 +1286,10 @@ Panel {
                 id: refreshCurrent
                 textFormat: Text.PlainText
                 text: root.current ? Commons.I18n.formatNumber(Math.round(root.current.refreshRate)) + " Hz" : ""
-                color: Qt.darker(root.bar.foreground, 1.4)
+                color: Style.secondaryInk(root.bar.foreground)
                 font.family: root.bar.fontFamily
                 font.pixelSize: Style.font.caption
-                font.bold: true
+                font.weight: Font.DemiBold
                 anchors.right: parent.right
                 anchors.rightMargin: Style.space(6)
                 anchors.verticalCenter: parent.verticalCenter
@@ -1374,7 +1398,7 @@ Panel {
               wrapMode: Text.WordWrap
               textFormat: Text.PlainText
               text: root.layoutMovable ? Commons.I18n.t("monitor.layoutHint") : Commons.I18n.t("monitor.rotateHint")
-              color: Qt.darker(root.bar.foreground, 1.55)
+              color: Style.secondaryInk(root.bar.foreground)
               font.family: root.bar.fontFamily
               font.pixelSize: Style.font.caption
               opacity: shown ? 1 : 0
@@ -1519,10 +1543,10 @@ Panel {
 
     text: mode === "mirror" ? Commons.I18n.t("monitor.mirror") : Commons.I18n.t("monitor.extend")
     textFormat: Text.PlainText
-    color: current ? Commons.Color.accent : (hot ? root.bar.foreground : Qt.darker(root.bar.foreground, 1.55))
+    color: current ? root.accentInk : (hot ? root.bar.foreground : Style.secondaryInk(root.bar.foreground))
     font.family: root.bar.fontFamily
     font.pixelSize: Style.font.caption
-    font.bold: current || hot
+    font.weight: current || hot ? Font.DemiBold : Font.Normal
     font.underline: current && picked
 
     MouseArea {
@@ -1646,7 +1670,7 @@ Panel {
           color: root.bar.foreground
           font.family: root.bar.fontFamily
           font.pixelSize: Style.font.caption
-          font.bold: screenRect.isCurrent
+          font.weight: screenRect.isCurrent ? Font.DemiBold : Font.Normal
           elide: Text.ElideRight
         }
 
