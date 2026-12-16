@@ -18,7 +18,7 @@ SettingsPage {
 
   readonly property var battery: UPower.displayDevice
   readonly property bool hasBattery: !!battery && battery.isPresent && battery.isLaptopBattery
-  readonly property bool onBattery: UPower.onBattery
+  readonly property bool discharging: UPower.onBattery
   // omarchy-battery-limit tells the battery service whenever it changes the limit.
   readonly property var batteryService: shell ? shell.firstPartyServiceFor("omarchy.battery") : null
 
@@ -85,7 +85,7 @@ SettingsPage {
   SettingsGroup {
     SettingsRow {
       label: pane.hasBattery ? Commons.I18n.t("settings.pane.battery") : Commons.I18n.t("settings.battery.none")
-      description: pane.onBattery ? Commons.I18n.t("settings.battery.onBattery") : Commons.I18n.t("settings.battery.onPower")
+      description: pane.discharging ? Commons.I18n.t("settings.battery.onBattery") : Commons.I18n.t("settings.battery.onPower")
 
       Text {
         textFormat: Text.PlainText
@@ -116,12 +116,12 @@ SettingsPage {
     SettingsRow {
       visible: pane.profiles.length > 0
       label: Commons.I18n.t("settings.battery.profile")
-      description: pane.onBattery ? Commons.I18n.t("settings.battery.profileBattery") : Commons.I18n.t("settings.battery.profilePower")
+      description: pane.discharging ? Commons.I18n.t("settings.battery.profileBattery") : Commons.I18n.t("settings.battery.profilePower")
 
       ButtonGroup {
         options: pane.profiles.map(function(name) { return { value: name, label: pane.profileLabel(name) } })
         value: pane.activeProfile
-        onChanged: function(value) { queue.run(["omarchy-powerprofiles-set", pane.onBattery ? "battery" : "ac", value]) }
+        onChanged: function(value) { queue.run(["omarchy-powerprofiles-set", pane.discharging ? "battery" : "ac", value]) }
       }
     }
   }
