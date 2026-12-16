@@ -1846,6 +1846,9 @@ Panel {
         height: Math.min(contentHeight, Style.space(252))
         spacing: Style.space(4)
         clip: true
+        // Rows past either end fade out instead of being cut off (Ui/EdgeFade).
+        layer.enabled: networkList.contentHeight > networkList.height
+        layer.effect: EdgeFade { list: networkList }
         boundsBehavior: Flickable.StopAtBounds
         interactive: contentHeight > height
 
@@ -1853,7 +1856,9 @@ Panel {
 
         model: root.wifiStationAvailable ? root.wifiNetworks : []
         currentIndex: root.selectedIndex
-        onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
+        onCurrentIndexChanged: if (currentIndex >= 0) Style.showListRow(networkList, currentIndex, !networkListHover.hovered)
+
+        HoverHandler { id: networkListHover }
 
         // Wrapper takes the required props from ListView's delegate context
         // (which doesn't bind into nested `component` declarations like

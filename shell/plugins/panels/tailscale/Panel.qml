@@ -385,7 +385,7 @@ Panel {
 
   function scrollCursorIntoView() {
     if (focusSection === "peers" && peerList && filteredPeers.length > 0) {
-      peerList.positionViewAtIndex(Math.max(0, Math.min(peerIndex, filteredPeers.length - 1)), ListView.Contain)
+      Style.showListRow(peerList, Math.max(0, Math.min(peerIndex, filteredPeers.length - 1)), true)
       peerList.rememberPosition()
       scrollItemIntoView(peerList)
     } else if (focusSection === "exitNodes" && exitNodeColumn && exitNodeIndex >= 0 && exitNodeIndex < exitNodeColumn.children.length) scrollItemIntoView(exitNodeColumn.children[exitNodeIndex])
@@ -412,7 +412,7 @@ Panel {
   function openSelectedPeerCopyMenu() {
     if (filteredPeers.length === 0 || !peerList) return
     ensureCursor()
-    peerList.positionViewAtIndex(peerIndex, ListView.Contain)
+    Style.showListRow(peerList, peerIndex, true)
     peerList.rememberPosition()
     openCopyMenuFor(selectedPeer(), peerList.itemAtIndex(peerIndex))
   }
@@ -937,6 +937,9 @@ Panel {
               width: parent.width
               height: Math.min(contentHeight, Style.space(300))
               clip: true
+              // Rows past either end fade out instead of being cut off (Ui/EdgeFade).
+              layer.enabled: peerList.contentHeight > peerList.height
+              layer.effect: EdgeFade { list: peerList }
               spacing: Style.space(6)
               model: root.filteredPeers
               reuseItems: true

@@ -720,6 +720,9 @@ Item {
                 width: parent.width
                 height: Math.min(contentHeight, Style.space(134))
                 clip: true
+                // Rows past either end fade out instead of being cut off (Ui/EdgeFade).
+                layer.enabled: versionList.contentHeight > versionList.height
+                layer.effect: EdgeFade { list: versionList }
                 boundsBehavior: Flickable.StopAtBounds
                 spacing: Style.space(2)
                 model: root.versions

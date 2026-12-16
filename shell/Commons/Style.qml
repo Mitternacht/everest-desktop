@@ -240,6 +240,29 @@ QtObject {
     return Math.max(1, Math.round(n))
   }
 
+  // How far a scrolled list fades out at an edge it can still scroll past
+  // (Ui/EdgeFade).
+  readonly property real listFadeReach: space(24)
+
+  // Scrolls `list` to row `index`. ListView.Contain stops once the row is
+  // inside the window, which can leave the keyboard's row half gone in a
+  // faded edge; with `clearFade` the list scrolls on until the row stands
+  // clear of it. Leave it false while the pointer is over the list: a list
+  // that selects on hover would move the next row under the pointer, select
+  // it and scroll again.
+  function showListRow(list, index, clearFade) {
+    if (!list || index < 0) return
+    list.positionViewAtIndex(index, ListView.Contain)
+    if (!clearFade || list.contentHeight <= list.height) return
+    var item = list.itemAtIndex(index)
+    if (!item) return
+    var reach = Math.min(listFadeReach, Math.max(0, (list.height - item.height) / 2))
+    var y = list.contentY
+    if (item.y - y < reach) y = item.y - reach
+    else if (item.y + item.height - y > list.height - reach) y = item.y + item.height - list.height + reach
+    list.contentY = Math.max(list.originY, Math.min(list.originY + list.contentHeight - list.height, y))
+  }
+
   function spacingToken(key, fallback) {
     var v = spacingOverrides[key]
     var n = Number(v)

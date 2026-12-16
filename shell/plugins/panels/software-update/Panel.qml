@@ -447,10 +447,14 @@ Item {
               }
 
               ListView {
+                id: packageList
                 width: parent.width
                 height: Math.min(contentHeight, Style.space(180))
                 visible: root.packagesExpanded
                 clip: true
+                // Rows past either end fade out instead of being cut off (Ui/EdgeFade).
+                layer.enabled: packageList.contentHeight > packageList.height
+                layer.effect: EdgeFade { list: packageList }
                 boundsBehavior: Flickable.StopAtBounds
                 spacing: Style.space(4)
                 model: root.packagesExpanded ? root.result.packages : []

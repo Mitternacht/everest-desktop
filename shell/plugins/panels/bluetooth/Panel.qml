@@ -818,6 +818,9 @@ Panel {
           height: Math.min(contentHeight, Style.space(400))
           spacing: Style.space(4)
           clip: true
+          // Rows past either end fade out instead of being cut off (Ui/EdgeFade).
+          layer.enabled: deviceListView.contentHeight > deviceListView.height
+          layer.effect: EdgeFade { list: deviceListView }
           boundsBehavior: Flickable.StopAtBounds
           interactive: contentHeight > height
 
@@ -832,8 +835,10 @@ Panel {
           // under the call. Network's list is stable enough not to need this.
           onCurrentIndexChanged: if (currentIndex >= 0) Qt.callLater(keepCurrentVisible)
           function keepCurrentVisible() {
-            if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
+            if (currentIndex >= 0) Style.showListRow(deviceListView, currentIndex, !deviceListHover.hovered)
           }
+
+          HoverHandler { id: deviceListHover }
 
           delegate: Item {
             required property var modelData
