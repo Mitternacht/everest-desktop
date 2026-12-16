@@ -2,13 +2,17 @@ import QtQuick
 import Quickshell
 import qs.Commons
 import qs.Commons as Commons
+import qs.Ui
+import "CenterModel.js" as CenterModel
 import "../../notifications/Icons.js" as Icons
 import "../../notifications/Security.js" as Security
 
 // A notification's picture, found the way a toast finds it: the sender's own
 // image while it is live, then the icon theme and the desktop entries under
 // the names Icons.candidates gives, then the glyph an Omarchy sender asked
-// for, then the first letter of its source.
+// for, then the desktop's own mark for the system group (Omarchy's own
+// notices and bare notify-send, whose sender's letter read as a stray "O"
+// under the group's "System"), then the first letter of its source.
 Item {
   id: root
 
@@ -67,6 +71,7 @@ Item {
   readonly property string best: sources[failed] || ""
   readonly property bool pictured: picture.status === Image.Ready && best !== ""
   readonly property string glyph: String(root.row && root.row.glyph || "")
+  readonly property bool systemMark: !root.pictured && root.glyph === "" && CenterModel.groupKey(root.row) === "system"
 
   Image {
     id: picture
@@ -87,8 +92,16 @@ Item {
     radius: width * 0.28
     color: Util.alpha(Commons.Color.foreground, 0.12)
 
+    MountainMark {
+      anchors.centerIn: parent
+      visible: root.systemMark
+      width: Math.round(root.size * 0.62)
+      height: width
+    }
+
     Text {
       anchors.centerIn: parent
+      visible: !root.systemMark
       textFormat: Text.PlainText
       text: root.glyph !== "" ? root.glyph
         : String(root.row && (root.row.source || root.row.app) || "•").substring(0, 1).toUpperCase()
