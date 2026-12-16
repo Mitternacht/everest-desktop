@@ -255,6 +255,7 @@ Item {
     }
 
     LayerMaterial {
+      id: cardMaterial
       layerWindow: panel
       regionItem: card
       shell: root.shell
@@ -262,9 +263,10 @@ Item {
       active: root.opened
     }
 
+    // Liquid glass brings its own rim, hairline and shadow from the compositor.
     CardShadow {
       anchors.fill: card
-      visible: root.opticalMaterial
+      visible: root.opticalMaterial && !cardMaterial.liquid
       casts: false
       radius: card.radius
     }
@@ -282,7 +284,7 @@ Item {
       GlassRim {
         anchors.fill: parent
         radius: card.radius
-        visible: root.opticalMaterial
+        visible: root.opticalMaterial && !cardMaterial.liquid
       }
 
       MouseArea { anchors.fill: parent }

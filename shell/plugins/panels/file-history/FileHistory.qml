@@ -294,16 +294,22 @@ Item {
       width: Math.min(Style.space(1040), window.width - Style.gapsOut * 4)
       height: Math.min(Style.space(640), window.height - Style.gapsOut * 8)
       radius: Style.space(24)
-      color: Commons.Color.popups.background
+      // With blur off (Low Power Mode) no glass is drawn behind it, and the
+      // card is nearly solid where the theme's fill counts on blur.
+      color: Style.surfaceFill(Commons.Color.popups.background, Style.glassDrawn)
       borderSpec: Border.surfaceSpec("popups", "border", Commons.Color.popups.border, Math.max(1, Style.space(2)))
 
+      // Liquid glass brings its own rim from the compositor. On whether it is
+      // available rather than drawn right now: the material is active whenever
+      // this card shows, and the rim is not rebuilt on every open.
       Loader {
         anchors.fill: parent
-        active: !Style.reduceMotion
+        active: Style.glassDrawn && !cardMaterial.liquidAvailable
         sourceComponent: GlassRim { radius: card.radius }
       }
 
       LayerMaterial {
+        id: cardMaterial
         layerWindow: window
         regionItem: card
         shell: root.shell

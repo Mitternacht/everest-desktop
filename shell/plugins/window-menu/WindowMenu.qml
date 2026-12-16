@@ -215,13 +215,14 @@ Item {
   PanelWindow {
     id: popup
     screen: root.targetScreen
-    visible: !!root.targetScreen && (root.shown || card.opacity > 0)
+    visible: !!root.targetScreen && (root.shown || card.opacity > 0 || popup.pouring)
     color: "transparent"
     WlrLayershell.namespace: "everest-window-menu"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     exclusionMode: ExclusionMode.Ignore
-    // A closing menu stays mapped until its fade ends, without taking clicks.
+    // A closing menu stays mapped until its fade ends, or its glass is back in
+    // the button, without taking clicks.
     mask: Region { item: root.shown ? card : null }
 
     anchors {
@@ -232,28 +233,100 @@ Item {
     // screen.
     readonly property int cardLeft: Math.max(0, Math.min(Math.round(root.button.x - Style.space(10)), (root.targetScreen ? root.targetScreen.width : 0) - card.width))
     readonly property int cardTop: Math.max(0, Math.min(Math.round(root.button.y + root.button.height + Style.space(8)), (root.targetScreen ? root.targetScreen.height : 0) - card.height))
-    // The layer reaches past the card for its hairline; only the card takes input.
-    readonly property int room: root.opticalMaterial ? 2 : 0
+    // The layer reaches past the card for its hairline, and at liquid glass
+    // for the shadow the compositor draws inside the layer, with the glass a
+    // little past the card as it lands; only the card takes input.
+    readonly property int room: popup.liquid ? cardMaterial.shadowReach + Style.space(16) : root.opticalMaterial ? 2 : 0
+    // Where the layer starts on the screen: the card's place less that room.
+    readonly property int layerLeft: Math.max(0, popup.cardLeft - popup.room)
+    readonly property int layerTop: Math.max(0, popup.cardTop - popup.room)
     // qmllint disable unresolved-type
     margins {
-      left: Math.max(0, popup.cardLeft - popup.room)
-      top: Math.max(0, popup.cardTop - popup.room)
+      left: popup.layerLeft
+      top: popup.layerTop
     }
     // qmllint enable unresolved-type
     implicitWidth: card.x + card.width + popup.room
     implicitHeight: card.y + card.height + popup.room
 
+    // Liquid glass pours out of the button the menu hangs from: a bead on the
+    // button grows into the card on the house wobble, a little past it and
+    // back, and returns to the button without one, thinning out as it gets
+    // there. The choices never ride that. They wait until the glass is under
+    // them and fade in where they stand, and are gone at once as it leaves.
+    readonly property bool liquid: cardMaterial.liquidAvailable
+    readonly property bool pouring: liquid && pour.value > 0.03
+    readonly property bool covers: !liquid || (root.shown && pour.value >= 0.9)
+    property real reveal: 1
+    onCoversChanged: {
+      if (covers) {
+        revealIn.restart()
+      } else {
+        revealIn.stop()
+        reveal = 0
+      }
+    }
+    Component.onCompleted: reveal = covers ? 1 : 0
+
+    NumberAnimation {
+      id: revealIn
+      target: popup
+      property: "reveal"
+      to: 1
+      duration: Style.duration(120)
+      easing.type: Easing.OutCubic
+    }
+
+    // The way back is the panels': pulled twice as hard as the way out and
+    // damped dead, so the glass is in the button within a fifth of a second.
+    LiquidSpring {
+      id: pour
+      target: root.shown ? 1 : 0
+      enabled: popup.liquid
+      pullBack: 10
+      dampingBack: 0.62
+    }
+
     LayerMaterial {
+      id: cardMaterial
       layerWindow: popup
       regionItem: card
       shell: root.shell
       radius: card.radius
-      active: root.shown
+      active: root.shown || popup.pouring
+      strength: Math.max(0, Math.min(1, pour.value * 5))
+      // The button, in the layer's own coordinates.
+      originRect: Qt.rect(card.x + root.button.x - popup.cardLeft, card.y + root.button.y - popup.cardTop,
+                          root.button.width, root.button.height)
+      originRadius: Math.min(root.button.width, root.button.height) / 2
+      grow: pour.value
+      // A drop on its way, squaring off as it lands. Running past, it swells
+      // away from the button and stays on the screen, and its top edge, which
+      // came down from the button, stops on the card's.
+      roundness: 1
+      keepCover: true
+      growBounds: Qt.rect(0, 0,
+                          Math.min(popup.width, (root.targetScreen ? root.targetScreen.width : 0) - popup.layerLeft),
+                          Math.min(popup.height, (root.targetScreen ? root.targetScreen.height : 0) - popup.layerTop))
     }
 
+    // The card's fill in liquid glass. It has the glass's shape at every
+    // moment, so it swells and settles with it, and comes up with the choices.
+    Rectangle {
+      visible: popup.liquid && cardMaterial.active
+      x: cardMaterial.shapeRect.x
+      y: cardMaterial.shapeRect.y
+      width: cardMaterial.shapeRect.width
+      height: cardMaterial.shapeRect.height
+      radius: cardMaterial.shapeRadius
+      color: card.fill
+      opacity: popup.reveal
+    }
+
+    // Liquid glass brings its own rim, hairline and shadow from the compositor.
     CardShadow {
       anchors.fill: card
-      visible: root.opticalMaterial
+      visible: root.opticalMaterial && !cardMaterial.liquid
       casts: false
       radius: card.radius
       opacity: card.opacity
@@ -263,24 +336,32 @@ Item {
 
     BorderSurface {
       id: card
-      x: popup.cardLeft - Math.max(0, popup.cardLeft - popup.room)
-      y: popup.cardTop - Math.max(0, popup.cardTop - popup.room)
+      x: popup.cardLeft - popup.layerLeft
+      y: popup.cardTop - popup.layerTop
       width: content.width + Style.space(20)
       height: content.implicitHeight + Style.space(20)
       radius: Style.space(12)
-      color: Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), root.opticalMaterial ? Commons.Color.pickAlpha("glass.panel-alpha", 0.86) : 0.94)
+      readonly property color fill: Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), root.opticalMaterial ? Commons.Color.pickAlpha("glass.panel-alpha", 0.86) : 0.94)
+      color: popup.liquid ? "transparent" : fill
       borderSpec: root.opticalMaterial ? Border.none()
         : Border.surfaceSpec("menu", "border", Commons.Color.menu.border, Math.max(1, Style.space(1)))
 
       // It grows out of the button it hangs from, and leaves faster than it
-      // came.
+      // came. In liquid glass the growing is the glass's: the card stays its
+      // size and only fades in.
       transformOrigin: Item.TopLeft
-      opacity: root.shown ? 1 : 0
-      scale: root.shown ? 1 : 0.97
-      Behavior on opacity { NumberAnimation { duration: Style.duration(root.shown ? 180 : 120); easing.type: Easing.OutCubic } }
-      Behavior on scale { NumberAnimation { duration: Style.duration(root.shown ? 180 : 120); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut } }
+      opacity: popup.liquid ? popup.reveal : root.shown ? 1 : 0
+      scale: popup.liquid || root.shown ? 1 : 0.97
+      Behavior on opacity {
+        enabled: !popup.liquid
+        NumberAnimation { duration: Style.duration(root.shown ? 180 : 120); easing.type: Easing.OutCubic }
+      }
+      Behavior on scale {
+        enabled: !popup.liquid
+        NumberAnimation { duration: Style.duration(root.shown ? 180 : 120); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
+      }
 
-      GlassRim { anchors.fill: parent; radius: parent.radius; visible: root.opticalMaterial }
+      GlassRim { anchors.fill: parent; radius: parent.radius; visible: root.opticalMaterial && !cardMaterial.liquid }
 
       HoverHandler {
         id: cardHover

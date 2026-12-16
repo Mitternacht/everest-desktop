@@ -1560,9 +1560,10 @@ Item {
       onClicked: root.cancel()
     }
 
+    // Liquid glass brings its own rim, hairline and shadow from the compositor.
     CardShadow {
       anchors.fill: card
-      visible: root.glassCard
+      visible: root.glassCard && !cardMaterial.liquid
       casts: false
       radius: card.radius
     }
@@ -1576,13 +1577,17 @@ Item {
       y: panel.effectiveCardTop
       color: root.glassCard
         ? Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), Commons.Color.pickAlpha("glass.panel-alpha", Commons.Color.menu.background.a))
-        : root.background
+        : Style.surfaceFill(root.background, Style.glassDrawn)
       borderSpec: root.glassCard ? Border.none() : root.borderSpec
       padding: root.contentMargin
 
-      Loader { anchors.fill: parent; active: root.commandSurface && !Style.reduceMotion; sourceComponent: GlassRim { radius: root.cornerRadius } }
+      // On whether liquid glass is available rather than drawn right now: the
+      // material is active whenever this card shows, and the rim is not built
+      // and thrown away again on every open.
+      Loader { anchors.fill: parent; active: root.commandSurface && Style.glassDrawn && !cardMaterial.liquidAvailable; sourceComponent: GlassRim { radius: root.cornerRadius } }
 
       LayerMaterial {
+        id: cardMaterial
         layerWindow: panel
         regionItem: card
         shell: root.shell
