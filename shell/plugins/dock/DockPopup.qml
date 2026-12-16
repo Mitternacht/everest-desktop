@@ -26,7 +26,16 @@ PanelWindow {
   readonly property real gap: Style.space(10)
 
   readonly property bool materialConfigured: !!dockWindow && dockWindow.materialConfigured
-  readonly property bool opticalMaterial: !Style.reduceMotion && materialConfigured
+  // The near-clear card stands on glass the compositor draws behind it. With
+  // blur off (Low Power Mode) nothing is drawn there, and the card keeps its
+  // solid fill.
+  readonly property bool opticalMaterial: Style.glassDrawn && materialConfigured
+  // The Downloads stack is the one card here that is a registered glass
+  // shape: in liquid glass the compositor draws its rim, hairline and shadow.
+  // The Trash's menu registers none and keeps the shell's. It goes by liquid
+  // glass being there to draw, which it is for as long as the stack shows, so
+  // the rim is not built for the turn before the card maps.
+  readonly property bool liquidCard: mode === "downloads" && cardMaterial.liquidAvailable
 
   readonly property var files: {
     if (!folders || mode !== "downloads") return []
@@ -88,18 +97,22 @@ PanelWindow {
       onClicked: popup.tray.dismiss()
     }
 
+    // Liquid glass comes and goes with the card's fade, thinning as it leaves,
+    // rather than dropping back to the layer's plain blur for those frames.
     LayerMaterial {
+      id: cardMaterial
       layerWindow: popup
       regionItem: card
       shell: popup.dock ? popup.dock.shell : null
       radius: card.radius
       transformState: card.scale
-      active: popup.mode === "downloads" && popup.shown
+      active: popup.mode === "downloads" && (popup.shown || (cardMaterial.liquidAvailable && card.opacity > 0))
+      strength: card.opacity
     }
 
     CardShadow {
       anchors.fill: card
-      visible: card.visible && popup.opticalMaterial
+      visible: card.visible && popup.opticalMaterial && !popup.liquidCard
       radius: card.radius
       opacity: card.opacity
       scale: card.scale
@@ -143,7 +156,7 @@ PanelWindow {
       // Clicks on the card stay with it.
       MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
 
-      Loader { anchors.fill: parent; active: popup.opticalMaterial; sourceComponent: GlassRim { radius: card.radius } }
+      Loader { anchors.fill: parent; active: popup.opticalMaterial && !popup.liquidCard; sourceComponent: GlassRim { radius: card.radius } }
 
       Column {
         id: menuColumn

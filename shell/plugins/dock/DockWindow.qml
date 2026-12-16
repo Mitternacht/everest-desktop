@@ -97,7 +97,13 @@ PanelWindow {
   // Room inward of the dock for its menus, the tallest of which, the Dock's
   // settings, has five rows, and for icons magnification raises out of it.
   readonly property int popupRoom: Style.spacing.popupRowHeight * 5 + Style.spacing.sm * 2 + Style.normalBorderWidth * 2 + gap * 2 + dockMagnifier.room
+  // Liquid glass casts its shadows inside this layer, so the layer reaches
+  // that much further inward than the menus do. It goes by liquid glass being
+  // there to draw, not by a menu being open: the layer keeps one size.
+  readonly property int shadowRoom: glass && dockGlass.liquidAvailable ? dockGlass.shadowReach : 0
   property alias magnifier: dockMagnifier
+  // The Dock's liquid glass, for what stands in this layer from another file.
+  property alias glassGroup: dockGlass
   // The app slots' places among the Dock's slots, after the apps button.
   readonly property int appBase: showApps ? 1 : 0
   // A submenu opens beside the menu, which a vertical dock needs the width for.
@@ -322,6 +328,23 @@ PanelWindow {
   // marks to point that way.
   readonly property bool submenuBefore: submenu.x < menu.x
   property int visibleTooltips: 0
+  // The glass of the menu that is open, or of the last one that was: the pour
+  // of the slot it came out of. The menu's place and whether it is up, for the
+  // slots, which each hold the glass of the menu opened from them.
+  property DockPour menuPour: null
+  readonly property bool menuShown: menu.visible
+  readonly property rect menuRect: Qt.rect(menu.x, menu.y, menu.width, menu.height)
+  // How much of the theme's frost the body keeps. Liquid glass is tinted by the
+  // compositor, so the frost that kept acrylic from going grey would flatten it.
+  readonly property real bodyFrost: dockGlass.liquid ? 0.35 : 1
+
+  // What the menus are filled with. In liquid glass they are pieces of the
+  // Dock's clear glass, which leaves the backdrop sharp and a little enlarged:
+  // a fill thinner than this lets a bright page's text compete with the rows.
+  readonly property color menuFill: {
+    var fill = Commons.Color.popups.background
+    return dockGlass.liquid ? Util.alpha(fill, Math.max(fill.a, 0.82)) : fill
+  }
 
   onWorkspaceIdChanged: if (dock) dock.readMode(workspaceId)
   onShownChanged: {
@@ -409,9 +432,34 @@ PanelWindow {
   function submenuY(row, popup) {
     if (!row) return 0
     var top = menu.y + menuColumn.y + row.y - popup.contentTopInset
-    var low = window.position === "top" ? body.y + body.height + window.gap : window.gap
-    var high = window.position === "bottom" ? body.y - window.gap - popup.height : window.height - popup.height - window.gap
+    // The layer's inward edge is past the room kept for the glass's shadow.
+    var low = window.position === "top" ? body.y + body.height + window.gap
+      : window.gap + (window.position === "bottom" ? window.shadowRoom : 0)
+    var high = window.position === "bottom" ? body.y - window.gap - popup.height
+      : window.height - popup.height - window.gap - (window.position === "top" ? window.shadowRoom : 0)
     return Math.max(low, Math.min(high, top))
+  }
+
+  // The bead of glass a menu or a label pours out of: just inside the Dock's
+  // inward edge, under the middle of its slot, where the Dock hides it until
+  // it grows.
+  function beadAt(slot) {
+    if (!slot) return Qt.rect(0, 0, 0, 0)
+    var center = slot.mapToItem(window.contentItem, slot.width / 2, slot.height / 2)
+    var along = Math.round(window.iconSize * 0.6), across = Style.space(12)
+    if (window.vertical)
+      return Qt.rect(window.position === "left" ? body.x + body.width - across : body.x, center.y - along / 2, across, along)
+    return Qt.rect(center.x - along / 2, window.position === "top" ? body.y + body.height - across : body.y, along, across)
+  }
+
+  // The same for a submenu: a bead inside the menu, at the end of the row
+  // that opened it on the side the submenu stands.
+  function rowBead(row) {
+    if (!row) return Qt.rect(0, 0, 0, 0)
+    var across = Style.space(12), along = Math.round(row.height * 0.6)
+    var left = menu.x + menuColumn.x + row.x
+    return Qt.rect(window.submenuBefore ? left : left + row.width - across,
+                   menu.y + menuColumn.y + row.y + (row.height - along) / 2, across, along)
   }
 
   function popupY(slot, popup) {
@@ -438,8 +486,8 @@ PanelWindow {
     right: window.position !== "left"
   }
 
-  implicitWidth: window.vertical ? window.gap + window.slotSize + window.surfaceInset * 2 + window.popupRoom + window.submenuRoom : 0
-  implicitHeight: window.vertical ? 0 : window.gap + window.slotSize + window.surfaceInset * 2 + window.popupRoom
+  implicitWidth: window.vertical ? window.gap + window.slotSize + window.surfaceInset * 2 + window.popupRoom + window.submenuRoom + window.shadowRoom : 0
+  implicitHeight: window.vertical ? 0 : window.gap + window.slotSize + window.surfaceInset * 2 + window.popupRoom + window.shadowRoom
 
   mask: Region {
     item: window.contentShown ? body : null
@@ -461,6 +509,12 @@ PanelWindow {
     }
   }
 
+  // Keep the native shape attached until the existing tuck animation has
+  // carried the body fully off screen. Workspace changes hide it at once.
+  readonly property bool materialShown: glass && shown && body.tuck < slotSize + surfaceInset * 2 + gap
+
+  // The Dock's glass wherever liquid glass is not drawn. The group below has
+  // the layer when it is, and the two never hold it together.
   LayerMaterial {
     layerWindow: window
     regionItem: body
@@ -471,9 +525,97 @@ PanelWindow {
     clipToRegion: !bodyHover.hovered && !window.menuOpen && window.visibleTooltips === 0
     // Icons on clear glass, as on a Mac: the backdrop stays recognisable.
     glass: "clear"
-    // Keep the native shape attached until the existing tuck animation has
-    // carried the body fully off screen. Workspace changes hide it at once.
-    active: window.glass && window.shown && body.tuck < window.slotSize + window.surfaceInset * 2 + window.gap
+    active: window.materialShown && !dockGlass.liquidAvailable
+  }
+
+  // Liquid glass draws the Dock and what opens from it as one piece: the body,
+  // the menu and its submenu, and the label over an icon. Nothing outside a
+  // shape is blurred there, so the clip always holds. Only the body is a shape
+  // here; a menu, a submenu and a label are each a DockPour, which grows out
+  // of the Dock and flows back into it.
+  // An open menu is joined to the Dock by a neck of glass across the gap
+  // between them, which magnification widens: two edges join only while merge
+  // is more than twice what parts them. The neck rides a spring of its own, in
+  // step with the menu's glass: it stretches as that runs past its plate and
+  // settles with it.
+  LayerMaterialGroup {
+    id: dockGlass
+
+    // The light under the pointer comes up as it reaches the Dock or an icon
+    // raised out of it, and leaves a little quicker.
+    readonly property bool lit: liquid && window.contentShown && (bodyHover.hovered || magnifyHover.hovered)
+
+    layerWindow: window
+    shell: window.dock ? window.dock.shell : null
+    glass: "clear"
+    clipToRegion: true
+    active: window.materialShown
+    merge: Math.max(neck.reach, bud.reach) * 2.5 * (window.gap + dockMagnifier.overflow)
+    pointerIntensity: lit ? 1 : 0
+
+    Behavior on pointerIntensity {
+      enabled: dockGlass.liquidAvailable
+      NumberAnimation { duration: Style.duration(dockGlass.lit ? 160 : 110); easing.type: Easing.OutCubic }
+    }
+
+    // Thins with the body while the dock is dragged to another edge.
+    LayerMaterialShape { item: body; radius: window.surfaceRadius; strength: body.opacity }
+  }
+
+  LiquidSpring {
+    id: neck
+
+    // How far the glass reaches for the menu, as a share of the reach at
+    // rest. It is most of the way there while the menu's glass is still a
+    // bead, so the bead stands on the Dock with a fillet rather than a crease,
+    // and past 1 it follows the spring, so the neck thickens as the menu runs
+    // past its plate.
+    readonly property real reach: {
+      var v = Math.max(0, value)
+      return v < 1 ? 1 - Math.pow(1 - v, 3) : v
+    }
+
+    target: window.menuOpen ? 1 : 0
+    enabled: dockGlass.liquid
+    // Back as the menu's glass goes back.
+    pullBack: 10
+    dampingBack: 0.62
+  }
+
+  // A label buds off the Dock. It comes to rest clear of it, so the glass
+  // reaches for it only on the way: from nothing, to a neck the label hangs on
+  // as it leaves the Dock's edge, to nothing again. This spring is slower than
+  // the label's own, so the neck stretches and lets go after the label has
+  // landed; on the way back the two keep step, and the label is caught as it
+  // nears the Dock.
+  LiquidSpring {
+    id: bud
+
+    readonly property real reach: {
+      var v = Math.max(0, Math.min(1, value))
+      return 4 * v * (1 - v)
+    }
+
+    target: window.visibleTooltips > 0 ? 1 : 0
+    enabled: dockGlass.liquid
+    pull: 3
+    pullBack: 10
+    dampingBack: 0.62
+  }
+
+  // The submenu's glass comes out of the menu's, at the row that opened it,
+  // and moves with its choices from one row's to the next.
+  DockPour {
+    id: submenuPour
+    group: dockGlass
+    surface: window.contentItem
+    shown: submenu.visible
+    landing: Qt.rect(submenu.x, submenu.y, submenu.width, submenu.height)
+    source: shown ? window.rowBead(submenu.row) : Qt.rect(0, 0, 0, 0)
+    within: window.menuPour
+    radius: submenu.radius
+    order: 2
+    tint: window.menuFill
   }
 
   // The zone that brings an auto-hidden dock back and keeps it out. Tucked, it
@@ -684,9 +826,10 @@ PanelWindow {
 
     // The translucent tint lets the compositor's layer blur supply the
     // background material. The highlight is shell chrome, not refraction.
+    // Liquid glass brings its own rim, hairline and shadow from the compositor.
     CardShadow {
       anchors.fill: parent
-      visible: window.glass && window.opticalMaterial
+      visible: window.glass && window.opticalMaterial && !dockGlass.liquid
       radius: window.surfaceRadius
       casts: false
     }
@@ -699,8 +842,8 @@ PanelWindow {
       gradient: Gradient {
         // Over native glass the Dock is a light frost, so it reads as glass
         // rather than a dark hole on a dark wallpaper.
-        GradientStop { position: 0; color: window.opticalMaterial ? Util.alpha(Commons.Color.pick("glass.highlight", Commons.Color.foreground), Commons.Color.pickAlpha("glass.dock-top-alpha", 0.1)) : Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), window.materialConfigured ? 0.94 : 0.76) }
-        GradientStop { position: 1; color: window.opticalMaterial ? Util.alpha(Commons.Color.pick("glass.highlight", Commons.Color.foreground), Commons.Color.pickAlpha("glass.dock-bottom-alpha", 0.05)) : Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), window.materialConfigured ? 0.94 : 0.58) }
+        GradientStop { position: 0; color: window.opticalMaterial ? Util.alpha(Commons.Color.pick("glass.highlight", Commons.Color.foreground), window.bodyFrost * Commons.Color.pickAlpha("glass.dock-top-alpha", 0.1)) : Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), window.materialConfigured ? 0.94 : 0.76) }
+        GradientStop { position: 1; color: window.opticalMaterial ? Util.alpha(Commons.Color.pick("glass.highlight", Commons.Color.foreground), window.bodyFrost * Commons.Color.pickAlpha("glass.dock-bottom-alpha", 0.05)) : Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), window.materialConfigured ? 0.94 : 0.58) }
       }
 
       Rectangle {
@@ -713,7 +856,10 @@ PanelWindow {
         border.color: Util.alpha(Commons.Color.foreground, 0.03)
       }
 
-      Loader { anchors.fill: parent; active: window.opticalMaterial; sourceComponent: GlassRim { radius: window.surfaceRadius } }
+      // On whether liquid glass is available rather than drawn right now: it
+      // is drawn whenever the body is in sight, and the rim is not built and
+      // thrown away again each time an auto-hidden dock comes and goes.
+      Loader { anchors.fill: parent; active: window.opticalMaterial && !dockGlass.liquidAvailable; sourceComponent: GlassRim { radius: window.surfaceRadius } }
     }
 
     // Follows the pointer for magnification, over raised icons too, which
@@ -812,6 +958,41 @@ PanelWindow {
       text: slot.label
       x: window.popupX(slot, appTooltip) - slot.mapToItem(window.contentItem, 0, 0).x
       y: window.popupY(slot, appTooltip) - slot.mapToItem(window.contentItem, 0, 0).y
+    }
+
+    // The label and its fill wait for the glass to be under them. On the two
+    // items and not on the popup, whose own opacity it puts back as it closes.
+    Binding { target: appTooltip.contentItem; property: "opacity"; value: labelPour.reveal }
+    Binding { target: appTooltip.background; property: "opacity"; value: labelPour.reveal }
+
+    // In liquid glass the label is a small piece of the Dock's glass, under
+    // its own fill and border: a bead on the Dock's edge over the icon that
+    // grows into the label, quicker than a menu does and with less of a wobble.
+    DockPour {
+      id: labelPour
+      group: dockGlass
+      surface: window.contentItem
+      shown: appTooltip.visible
+      landing: Qt.rect(window.popupX(slot, appTooltip), window.popupY(slot, appTooltip), appTooltip.width, appTooltip.height)
+      source: shown ? window.beadAt(slot) : Qt.rect(0, 0, 0, 0)
+      order: 3
+      spring.pull: 9
+      spring.damping: 0.45
+    }
+
+    // The glass of the menu opened from this slot. It stays the slot's own as
+    // it flows back, so a menu opened from another icon meanwhile pours out of
+    // that one with glass of its own.
+    DockPour {
+      id: menuPour
+      group: dockGlass
+      surface: window.contentItem
+      shown: window.menuShown && window.menuSlot === slot
+      landing: window.menuRect
+      source: shown ? window.beadAt(slot) : Qt.rect(0, 0, 0, 0)
+      radius: menu.radius
+      tint: window.menuFill
+      onShownChanged: if (shown) window.menuPour = menuPour
     }
   }
 
@@ -1160,19 +1341,23 @@ PanelWindow {
     x: window.popupX(window.menuSlot, menu)
     y: window.popupY(window.menuSlot, menu)
     radius: Style.cornerRadius
-    color: Commons.Color.popups.background
+    // In liquid glass the fill is the glass's own and grows with it.
+    color: dockGlass.liquid ? "transparent" : window.menuFill
     borderSpec: window.opticalMaterial ? Border.none()
       : Border.surfaceSpec("popups", "border", Commons.Color.popups.border, Style.normalBorderWidth)
     padding: Style.spacing.sm
 
-    CardShadow { anchors.fill: parent; z: -1; visible: window.opticalMaterial; radius: parent.radius; casts: false }
-    GlassRim { anchors.fill: parent; visible: window.opticalMaterial; radius: parent.radius }
+    CardShadow { anchors.fill: parent; z: -1; visible: window.opticalMaterial && !dockGlass.liquid; radius: parent.radius; casts: false }
+    GlassRim { anchors.fill: parent; visible: window.opticalMaterial && !dockGlass.liquid; radius: parent.radius }
 
     Column {
       id: menuColumn
       x: menu.contentLeftInset
       y: menu.contentTopInset
       width: menu.width - menu.contentLeftInset - menu.contentRightInset
+      // The rows wait for the glass to be under them, then fade in where they
+      // stand.
+      opacity: window.menuPour ? window.menuPour.reveal : 1
 
       PopupMenuRow {
         id: positionRow
@@ -1294,19 +1479,20 @@ PanelWindow {
     x: window.submenuX(submenu)
     y: window.submenuY(row, submenu)
     radius: Style.cornerRadius
-    color: Commons.Color.popups.background
+    color: dockGlass.liquid ? "transparent" : window.menuFill
     borderSpec: window.opticalMaterial ? Border.none()
       : Border.surfaceSpec("popups", "border", Commons.Color.popups.border, Style.normalBorderWidth)
     padding: Style.spacing.sm
 
-    CardShadow { anchors.fill: parent; z: -1; visible: window.opticalMaterial; radius: parent.radius; casts: false }
-    GlassRim { anchors.fill: parent; visible: window.opticalMaterial; radius: parent.radius }
+    CardShadow { anchors.fill: parent; z: -1; visible: window.opticalMaterial && !dockGlass.liquid; radius: parent.radius; casts: false }
+    GlassRim { anchors.fill: parent; visible: window.opticalMaterial && !dockGlass.liquid; radius: parent.radius }
 
     Column {
       id: submenuColumn
       x: submenu.contentLeftInset
       y: submenu.contentTopInset
       width: submenu.width - submenu.contentLeftInset - submenu.contentRightInset
+      opacity: submenuPour.reveal
 
       Repeater {
         model: [["top", Commons.I18n.t("dock.positionTop")], ["bottom", Commons.I18n.t("dock.positionBottom")], ["left", Commons.I18n.t("dock.positionLeft")], ["right", Commons.I18n.t("dock.positionRight")]]

@@ -225,19 +225,25 @@ Item {
     }
 
     // The right-click menu paints into this layer outside the card, so blur is
-    // unrestricted while it is open.
+    // unrestricted while it is open. Liquid glass blurs nothing outside its
+    // shape, so there the clip always holds and the menu stands on a fill and
+    // an edge of its own. The glass leaves with the card when an app is
+    // dragged out toward the dock.
     LayerMaterial {
+      id: cardMaterial
       layerWindow: panel
       regionItem: card
       shell: root.dock ? root.dock.shell : null
       radius: card.radius
-      clipToRegion: !root.menuEntry
+      clipToRegion: cardMaterial.liquidAvailable || !root.menuEntry
+      strength: card.opacity
       active: root.opened
     }
 
+    // Liquid glass brings its own rim, hairline and shadow from the compositor.
     CardShadow {
       anchors.fill: card
-      visible: root.glass
+      visible: root.glass && !cardMaterial.liquid
       casts: false
       radius: card.radius
       opacity: card.opacity
@@ -251,12 +257,15 @@ Item {
       radius: root.cardRadius
       color: root.glass
         ? Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), Commons.Color.pickAlpha("glass.panel-alpha", Commons.Color.menu.background.a))
-        : Commons.Color.menu.background
+        : Style.surfaceFill(Commons.Color.menu.background, Style.glassDrawn)
       borderSpec: root.glass ? Border.none() : Border.surfaceSpec("menu", "border", Commons.Color.menu.border, root.borderWidth)
       padding: root.contentMargin
       opacity: root.dragging ? 0 : 1
 
-      Loader { anchors.fill: parent; active: root.glass; sourceComponent: GlassRim { radius: card.radius } }
+      // On whether liquid glass is available rather than drawn right now: it
+      // is drawn whenever the grid is open, and the rim is not built and
+      // thrown away again on every open.
+      Loader { anchors.fill: parent; active: root.glass && !cardMaterial.liquidAvailable; sourceComponent: GlassRim { radius: card.radius } }
 
       Behavior on opacity {
         id: cardFade
@@ -541,7 +550,13 @@ Item {
         : Math.min(root.menuPoint.x, panel.width - width - Style.gapsOut)
       y: Math.min(root.menuPoint.y, panel.height - height - Style.gapsOut)
       radius: Style.cornerRadius
-      color: Commons.Color.popups.background
+      // It is no shape of the card's liquid glass: past the card's edge
+      // nothing is blurred behind it, and over the card the grid shows
+      // through. Its rows need a fill at least this strong there, and it
+      // keeps its hairline and rim.
+      color: cardMaterial.liquid
+        ? Util.alpha(Commons.Color.popups.background, Math.max(Commons.Color.popups.background.a, 0.6))
+        : Style.surfaceFill(Commons.Color.popups.background, false)
       borderSpec: root.glass ? Border.none()
         : Border.surfaceSpec("popups", "border", Commons.Color.popups.border, Style.normalBorderWidth)
       padding: Style.spacing.sm
