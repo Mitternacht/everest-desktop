@@ -1,0 +1,208 @@
+diff --git a/BarPassElement.cpp b/BarPassElement.cpp
+index 99bf005..175e89e 100644
+--- a/BarPassElement.cpp
++++ b/BarPassElement.cpp
+@@ -15,7 +15,7 @@ std::vector<UP<IPassElement>> COmarchyFloatingBarPassElement::draw(Render::CRend
+   if (!deco || !monitor)
+     return {};
+ 
+-  deco->renderPass(ctx, monitor, data.a);
++  deco->renderPass(ctx, monitor, data.a, data.presentation);
+   return {};
+ }
+ 
+@@ -34,7 +34,7 @@ bool COmarchyFloatingBarPassElement::needsLiveBlur(Render::CRenderContext &ctx)
+   CHyprColor color = deco->m_cRealBarColor ? deco->m_cRealBarColor->value()
+                                            : deco->m_bForcedBarColor.value_or(CHyprColor{static_cast<uint64_t>(g_pOmarchyFloatingGlobalState->config.barColor->value())});
+   color.a *= data.a;
+-  const bool SHOULDBLUR = g_pOmarchyFloatingGlobalState->config.barBlur->value() && *PENABLEBLURGLOBAL && color.a < 1.F;
++  const bool SHOULDBLUR = deco->blurs() && *PENABLEBLURGLOBAL && color.a < 1.F;
+ 
+   return SHOULDBLUR;
+ }
+diff --git a/BarPassElement.hpp b/BarPassElement.hpp
+index be6bdfb..ad12441 100644
+--- a/BarPassElement.hpp
++++ b/BarPassElement.hpp
+@@ -1,6 +1,7 @@
+ #pragma once
+ #include <hyprland/src/helpers/memory/Memory.hpp>
+ #include <hyprland/src/render/pass/PassElement.hpp>
++#include <hyprland/src/render/WindowRenderPresentation.hpp>
+ 
+ class COmarchyFloatingHyprBar;
+ 
+@@ -9,6 +10,8 @@ public:
+   struct SBarData {
+     WP<COmarchyFloatingHyprBar> deco;
+     float a = 1.F;
++    // Everest: where the window is drawn this frame, for the glass it shares.
++    Render::SWindowRenderPresentation presentation;
+   };
+ 
+   COmarchyFloatingBarPassElement(const SBarData &data_);
+diff --git a/barDeco.cpp b/barDeco.cpp
+index 84bb541..41a414a 100644
+--- a/barDeco.cpp
++++ b/barDeco.cpp
+@@ -22,6 +22,7 @@
+ #include <hyprland/src/event/EventBus.hpp>
+ #include <hyprland/src/layout/LayoutManager.hpp>
+ #include <hyprland/src/render/OpenGL.hpp>
++#include <hyprland/src/render/ElementRenderer.hpp>
+ #include <hyprland/src/state/MonitorState.hpp>
+ 
+ #include "globals.hpp"
+@@ -791,11 +792,14 @@ void COmarchyFloatingHyprBar::draw(Render::CRenderContext &ctx, PHLMONITOR pMoni
+   if (!PWINDOW->m_ruleApplicator->decorate().valueOrDefault())
+     return;
+ 
+-  auto data = COmarchyFloatingBarPassElement::SBarData{m_self, a};
++  auto data = COmarchyFloatingBarPassElement::SBarData{m_self, a, presentation};
+   Render::IHyprRenderer::addPassElement(ctx, makeUnique<COmarchyFloatingBarPassElement>(data));
+ }
+ 
+-void COmarchyFloatingHyprBar::renderPass(Render::CRenderContext &ctx, PHLMONITOR pMonitor, const float &a) {
++bool COmarchyFloatingHyprBar::blurs() const { return m_bForcedBarBlur.value_or(g_pOmarchyFloatingGlobalState->config.barBlur->value()); }
++
++void COmarchyFloatingHyprBar::renderPass(Render::CRenderContext &ctx, PHLMONITOR pMonitor, const float &a,
++                                         const Render::SWindowRenderPresentation &presentation) {
+   const auto PWINDOW = m_pWindow.lock();
+   if (!PWINDOW || !pMonitor)
+     return;
+@@ -806,7 +810,7 @@ void COmarchyFloatingHyprBar::renderPass(Render::CRenderContext &ctx, PHLMONITOR
+   const auto PRECEDENCE = g_pOmarchyFloatingGlobalState->config.barPrecedenceOverBorder->value();
+   const auto ALIGNBUTTONS = g_pOmarchyFloatingGlobalState->config.barButtonsAlignment->value();
+   const auto ENABLETITLE = g_pOmarchyFloatingGlobalState->config.barTitleEnabled->value();
+-  const auto ENABLEBLUR = g_pOmarchyFloatingGlobalState->config.barBlur->value();
++  const auto ENABLEBLUR = blurs();
+   const auto INACTIVECOLOR = g_pOmarchyFloatingGlobalState->config.inactiveButtonColor->value();
+ 
+   if (INACTIVECOLOR > 0) {
+@@ -873,12 +877,25 @@ void COmarchyFloatingHyprBar::renderPass(Render::CRenderContext &ctx, PHLMONITOR
+   ctx.m_data.renderModif.applyToBox(blurBox);
+   CRegion blurDamage;
+   SP<Render::ITexture> blurredBG;
+-  if (SHOULDBLUR && ROUNDING && !ctx.m_data.damage.empty()) {
++  // Everest: the bar's part of the window's glass, so bar and window are one
++  // slab: the glass the compositor draws under the window's see-through body
++  // takes in the bar, and the bar draws the same glass in its own box. Its
++  // corners are the slab's, square ones included: with no rounding the bar
++  // still takes the slab's glass rather than blurring its own rect.
++  std::optional<Render::SBlurShape> slab;
++  if (SHOULDBLUR)
++    slab = Render::windowGlassShape(PWINDOW, pMonitor, presentation);
++  const int GLASSROUNDING = slab ? static_cast<int>(slab->radius) : static_cast<int>(scaledRounding);
++  if (SHOULDBLUR && (ROUNDING || slab) && !ctx.m_data.damage.empty()) {
+     blurDamage = ctx.m_data.damage;
+     blurDamage.intersect(blurBox);
+     if (!blurDamage.empty()) {
+       std::optional<Render::SBlurShape> shape;
+-      if (std::abs(blurBox.rot) < 0.0001F)
++      if (slab) {
++        ctx.m_data.renderModif.applyToBox(slab->box);
++        if (std::abs(slab->box.rot) < 0.0001F)
++          shape = slab;
++      } else if (std::abs(blurBox.rot) < 0.0001F)
+         shape = Render::SBlurShape{
+             .box           = blurBox,
+             .radius        = std::clamp(static_cast<float>(scaledRounding), 0.F, static_cast<float>(std::min(blurBox.w, blurBox.h)) * 0.5F),
+@@ -923,7 +940,7 @@ void COmarchyFloatingHyprBar::renderPass(Render::CRenderContext &ctx, PHLMONITOR
+                                  {
+                                      .damage                      = &blurDamage,
+                                      .a                           = a,
+-                                     .round                       = static_cast<int>(scaledRounding),
++                                     .round                       = GLASSROUNDING,
+                                      .roundingPower               = PWINDOW->presentation().roundingPower(),
+                                      .allowCustomUV               = true,
+                                      .allowDim                    = false,
+@@ -935,7 +952,7 @@ void COmarchyFloatingHyprBar::renderPass(Render::CRenderContext &ctx, PHLMONITOR
+   }
+ 
+   g_pHyprOpenGL->renderRect(ctx, titleBarBox, color,
+-                            {.round = static_cast<int>(scaledRounding), .roundingPower = PWINDOW->presentation().roundingPower(), .blur = SHOULDBLUR && !ROUNDING, .blurA = a});
++                            {.round = GLASSROUNDING, .roundingPower = PWINDOW->presentation().roundingPower(), .blur = SHOULDBLUR && !ROUNDING && !slab, .blurA = a});
+ 
+   // The icon and title are rendered at the monitor's scale. A window dragged
+   // between monitors of different scales is drawn on each, so one texture is
+@@ -1102,6 +1119,7 @@ void COmarchyFloatingHyprBar::updateRules() {
+ 
+   m_bForcedBarColor = std::nullopt;
+   m_bForcedTitleColor = std::nullopt;
++  m_bForcedBarBlur = std::nullopt;
+   m_hidden = false;
+ 
+   // no_bar hides the bar outright, or with "csd" only while the window draws
+@@ -1119,6 +1137,8 @@ void COmarchyFloatingHyprBar::updateRules() {
+   if (PWINDOW->m_ruleApplicator->m_otherProps.props.contains(g_pOmarchyFloatingGlobalState->barColorRuleIdx))
+     m_bForcedBarColor = CHyprColor(
+         Config::ParserUtils::parseColor(PWINDOW->m_ruleApplicator->m_otherProps.props.at(g_pOmarchyFloatingGlobalState->barColorRuleIdx)->effect).value_or(0));
++  if (PWINDOW->m_ruleApplicator->m_otherProps.props.contains(g_pOmarchyFloatingGlobalState->barBlurRuleIdx))
++    m_bForcedBarBlur = truthy(PWINDOW->m_ruleApplicator->m_otherProps.props.at(g_pOmarchyFloatingGlobalState->barBlurRuleIdx)->effect);
+   if (PWINDOW->m_ruleApplicator->m_otherProps.props.contains(g_pOmarchyFloatingGlobalState->titleColorRuleIdx))
+     m_bForcedTitleColor =
+         CHyprColor(Config::ParserUtils::parseColor(PWINDOW->m_ruleApplicator->m_otherProps.props.at(g_pOmarchyFloatingGlobalState->titleColorRuleIdx)->effect)
+diff --git a/barDeco.hpp b/barDeco.hpp
+index 917bace..12d238a 100644
+--- a/barDeco.hpp
++++ b/barDeco.hpp
+@@ -50,6 +50,9 @@ public:
+ 
+   void updateRules();
+   void onConfigReloaded();
++  // Whether the bar blurs what is behind it where it is see-through: the
++  // window's bar_blur rule, else the plugin's option.
++  bool blurs() const;
+ 
+   WP<COmarchyFloatingHyprBar> m_self;
+ 
+@@ -79,6 +82,7 @@ private:
+   bool m_bWindowHasFocus = false;
+   std::optional<CHyprColor> m_bForcedBarColor;
+   std::optional<CHyprColor> m_bForcedTitleColor;
++  std::optional<bool> m_bForcedBarBlur;
+ 
+   Time::steady_tp m_lastMouseDown{};
+ 
+@@ -86,7 +90,7 @@ private:
+ 
+   Vector2D cursorRelativeToBar();
+ 
+-  void renderPass(Render::CRenderContext &ctx, PHLMONITOR, float const &a);
++  void renderPass(Render::CRenderContext &ctx, PHLMONITOR, float const &a, const Render::SWindowRenderPresentation &presentation);
+   void renderBarTitle(const Vector2D &bufferSize, const float scale);
+   SP<Render::ITexture> iconTexture(const float scale);
+   float iconSize();
+diff --git a/globals.hpp b/globals.hpp
+index 9566639..acc88d9 100644
+--- a/globals.hpp
++++ b/globals.hpp
+@@ -40,6 +40,8 @@ struct SOmarchyFloatingGlobalState {
+   uint32_t nobarRuleIdx = 0;
+   uint32_t barColorRuleIdx = 0;
+   uint32_t titleColorRuleIdx = 0;
++  // Everest: a window's own bar_blur, over the global option.
++  uint32_t barBlurRuleIdx = 0;
+   // The bar whose top-edge resize cursor is showing. The cursor override is
+   // global, so only the bar that set it clears it.
+   COmarchyFloatingHyprBar *topEdgeCursorOwner = nullptr;
+diff --git a/main.cpp b/main.cpp
+index e4b2d44..1338acb 100644
+--- a/main.cpp
++++ b/main.cpp
+@@ -423,6 +423,7 @@ static PLUGIN_DESCRIPTION_INFO initializeOmarchyFloating(HANDLE handle) {
+   g_pOmarchyFloatingGlobalState->nobarRuleIdx = Desktop::Rule::windowEffects()->registerEffect("hyprbars:no_bar");
+   g_pOmarchyFloatingGlobalState->barColorRuleIdx = Desktop::Rule::windowEffects()->registerEffect("hyprbars:bar_color");
+   g_pOmarchyFloatingGlobalState->titleColorRuleIdx = Desktop::Rule::windowEffects()->registerEffect("hyprbars:title_color");
++  g_pOmarchyFloatingGlobalState->barBlurRuleIdx = Desktop::Rule::windowEffects()->registerEffect("hyprbars:bar_blur");
+ 
+   g_pOmarchyFloatingGlobalState->listeners.windowOpen = Event::bus()->m_events.window.open.listen([](PHLWINDOW w) { onNewWindow(w); });
+   g_pOmarchyFloatingGlobalState->listeners.windowUpdateRules = Event::bus()->m_events.window.updateRules.listen([](PHLWINDOW w) { onUpdateWindowRules(w); });
+@@ -476,6 +477,7 @@ static void exitOmarchyFloating() {
+ 
+   Desktop::Rule::windowEffects()->unregisterEffect(g_pOmarchyFloatingGlobalState->barColorRuleIdx);
+   Desktop::Rule::windowEffects()->unregisterEffect(g_pOmarchyFloatingGlobalState->titleColorRuleIdx);
++  Desktop::Rule::windowEffects()->unregisterEffect(g_pOmarchyFloatingGlobalState->barBlurRuleIdx);
+   Desktop::Rule::windowEffects()->unregisterEffect(g_pOmarchyFloatingGlobalState->nobarRuleIdx);
+   g_pOmarchyFloatingGlobalState.reset();
+ }

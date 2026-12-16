@@ -10,7 +10,7 @@ Four focused patches are carried: suppression of Omarchy's native titlebars in o
 
 `plugin.hymission.search_top_margin` defaults to `28` and is passed only to the helper's child environment with strict bounded parsing. Upstream 0.12 already places the search in a reserved header below the Spaces strip; the configured margin acts as a minimum top position while preserving that native placement. This avoids discarding the newer multi-monitor placement and focus-handling improvements when porting the profile. The helper/environment tests are part of the existing CTest target.
 
-The package requires exactly `hyprland=0.57.2-1.3` and its matching `11cbc6c577b84ffb1edf4df3fc5b6128c3ae6947` headers. Build and test in the isolated material VM after its compositor/header installation. Run the plugin's native hook verifier against the resulting exact compositor binary before live gesture acceptance.
+The package requires exactly `hyprland=0.57.2-1.4` and its matching `11cbc6c577b84ffb1edf4df3fc5b6128c3ae6947` headers. `omarchy-hymission 0.13.0-1.5` carries the same four patches as `0.13.0-1.4`: it is the rebuild for the liquid glass core, whose installed headers gain shader uniforms while `Render::SBlurContext` and the `blurMainFramebuffer` signature this plugin hooks stay as they were. Build and test in the isolated material VM after its compositor/header installation. Run the plugin's native hook verifier against the resulting exact compositor binary before live gesture acceptance.
 
 ## App Exposé filter
 
