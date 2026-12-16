@@ -31,7 +31,7 @@ SettingsPage {
   // Detached: a theme switch takes seconds, and must not be cut off by leaving
   // the pane. The theme name file reports when it has landed.
   function setTheme(name) {
-    if (slug(name) !== themeSlug) Quickshell.execDetached(["omarchy-theme-set", name])
+    if (slug(name) !== themeSlug) Util.execArgv(["omarchy-theme-set", name])
   }
 
   function setEdgeGlass(on) {

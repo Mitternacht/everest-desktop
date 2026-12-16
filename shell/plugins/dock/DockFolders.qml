@@ -87,7 +87,7 @@ Item {
   }
 
   function openFile(path) {
-    Util.execArgv(["uwsm-app", "--", "xdg-open", path])
+    Util.execArgv(["omarchy-launch-app", "--", "xdg-open", path])
   }
 
   onTrashEnabledChanged: {

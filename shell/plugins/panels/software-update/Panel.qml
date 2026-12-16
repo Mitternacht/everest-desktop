@@ -1,5 +1,4 @@
 import QtQuick
-import Quickshell
 import Quickshell.Io
 import Quickshell.Networking
 import Quickshell.Wayland
@@ -91,7 +90,7 @@ Item {
 
   function runInTerminal(command) {
     dismiss()
-    Quickshell.execDetached(["omarchy-launch-floating-terminal-with-presentation", command])
+    Util.execArgv(["omarchy-launch-floating-terminal-with-presentation", command])
   }
 
   function updateNow() { runInTerminal("omarchy-update") }

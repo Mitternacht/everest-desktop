@@ -19,7 +19,7 @@ source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/base-test.sh"
 # ydotool features may grant it.
 verify_input_group() {
   if id -nG | grep -qw input; then
-    if pacman -Q xpadneo-dkms &>/dev/null || pacman -Q xpadneo &>/dev/null || pacman -Q ydotool &>/dev/null; then
+    if pacman -Q xpadneo-dkms &>/dev/null || pacman -Q ydotool &>/dev/null; then
       pass "input group membership is backed by an opt-in feature"
     else
       fail "user is not in the input group" "no controller or ydotool support installed to justify it"
@@ -67,11 +67,11 @@ verify_sshd_hardening() {
   if ! OMARCHY_ACCEPTANCE_SUDO_PASSWORD="$OMARCHY_ACCEPTANCE_SUDO_PASSWORD" \
     OMARCHY_ACCEPTANCE_SSHD_KEY="$(cat "$key_file.pub")" SHELL=/bin/bash \
     script -qec 'printf "%s\n" "$OMARCHY_ACCEPTANCE_SUDO_PASSWORD" | sudo -S -v 2>/dev/null &&
-      omarchy-setup-security-sshd --key="$OMARCHY_ACCEPTANCE_SSHD_KEY"' /dev/null \
-    </dev/null >"$ARTIFACTS/setup-security-sshd.log" 2>&1; then
-    fail "omarchy-setup-security-sshd completes unattended" "$(tail -5 "$ARTIFACTS/setup-security-sshd.log")"
+      omarchy-security-sshd --key="$OMARCHY_ACCEPTANCE_SSHD_KEY"' /dev/null \
+    </dev/null >"$ARTIFACTS/security-sshd.log" 2>&1; then
+    fail "omarchy-security-sshd completes unattended" "$(tail -5 "$ARTIFACTS/security-sshd.log")"
   fi
-  pass "omarchy-setup-security-sshd completes unattended"
+  pass "omarchy-security-sshd completes unattended"
 
   systemctl is-active sshd.service >/dev/null || fail "sshd is running after setup"
   pass "sshd is running after setup"

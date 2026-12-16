@@ -90,9 +90,13 @@ PanelWindow {
   readonly property int gap: glass ? Math.max(0, Number(appearanceConfig.margin ?? Style.space(8))) : Style.spacing.xs
   readonly property int iconSize: Math.max(16, Math.min(96, Math.round(Number(appearanceConfig.iconSize) || 36 * Style.fontScale)))
   // Each app has a square slot with its icon in the middle, and the slots run
-  // straight to the edge of the dock.
+  // straight to the edge of the dock. Each slot also includes the gap at the
+  // screen edge. These offsets keep the icons, the shelf and the glass inset
+  // when the extra space comes before them.
   readonly property int slotSize: Math.max(iconSize, Math.round(Number(appearanceConfig.slotSize) || iconSize + Style.spacing.md * 2))
   readonly property int iconInset: Math.round((slotSize - iconSize) / 2)
+  readonly property int leftInset: position === "left" ? gap : 0
+  readonly property int topInset: position === "top" ? gap : 0
   // How large magnification makes the icon under the pointer.
   readonly property real magnifiedScale: Math.max(1, Math.min(128, Number(appearanceConfig.magnifiedSize) || iconSize * 1.6) / iconSize)
   // An app that is starting pulses down to this.
@@ -520,7 +524,7 @@ PanelWindow {
   // the layer when it is, and the two never hold it together.
   LayerMaterial {
     layerWindow: window
-    regionItem: body
+    regionItem: bodySurface
     shell: window.dock ? window.dock.shell : null
     radius: window.surfaceRadius
     // Qt ToolTip and the context menu paint into this same layer outside body.
@@ -562,7 +566,7 @@ PanelWindow {
     }
 
     // Thins with the body while the dock is dragged to another edge.
-    LayerMaterialShape { item: body; radius: window.surfaceRadius; strength: body.opacity }
+    LayerMaterialShape { item: bodySurface; radius: window.surfaceRadius; strength: body.opacity }
   }
 
   LiquidSpring {
@@ -739,10 +743,10 @@ PanelWindow {
     opacity: body.opacity
     color: Util.alpha(Commons.Color.background, 0.35)
     radius: Math.round(window.slotSize * 0.2)
-    x: window.vertical ? body.x : body.x - past
-    y: window.vertical ? body.y - past : body.y + inset
-    width: window.vertical ? body.width : body.width + past * 2
-    height: window.vertical ? body.height + past * 2 : body.height - inset * 2
+    x: window.vertical ? body.x + window.leftInset : body.x - past
+    y: window.vertical ? body.y - past : body.y + window.topInset + inset
+    width: window.vertical ? window.slotSize : body.width + past * 2
+    height: window.vertical ? body.height + past * 2 : window.slotSize - inset * 2
   }
 
   Item {
@@ -757,8 +761,10 @@ PanelWindow {
     LayoutMirroring.enabled: false
     LayoutMirroring.childrenInherit: true
 
-    width: slots.implicitWidth + window.surfaceInset * 2
-    height: slots.implicitHeight + window.surfaceInset * 2
+    // Across, it is a slot with its gap deep whatever slots it holds: the
+    // Downloads stack and the Trash take no gap of their own.
+    width: window.vertical ? window.slotSize + window.gap + window.surfaceInset * 2 : slots.implicitWidth + window.surfaceInset * 2
+    height: window.vertical ? slots.implicitHeight + window.surfaceInset * 2 : window.slotSize + window.gap + window.surfaceInset * 2
     // How far the dock is tucked past its edge. Auto-hide slides it, but only
     // on the workspace it was already out on: a dock that was not shown, or
     // one arriving with a switch of workspace, is where it belongs at once.
@@ -820,49 +826,60 @@ PanelWindow {
       easing.type: Easing.OutCubic
     }
 
-    x: window.position === "left" ? window.gap - tuck
-      : window.position === "right" ? window.width - width - window.gap + tuck
+    x: window.position === "left" ? -tuck
+      : window.position === "right" ? window.width - width + tuck
       : Math.round((window.width - width) / 2 + dockMagnifier.shift)
-    y: window.position === "top" ? window.gap - tuck
-      : window.position === "bottom" ? window.height - height - window.gap + tuck
+    y: window.position === "top" ? -tuck
+      : window.position === "bottom" ? window.height - height + tuck
       : Math.round((window.height - height) / 2 + dockMagnifier.shift)
 
-    // The translucent tint lets the compositor's layer blur supply the
-    // background material. The highlight is shell chrome, not refraction.
-    // Liquid glass brings its own rim, hairline and shadow from the compositor.
-    CardShadow {
-      anchors.fill: parent
-      visible: window.glass && window.opticalMaterial && !dockGlass.liquid
-      radius: window.surfaceRadius
-      casts: false
-    }
+    // What is drawn of the Dock: body less the gap at the screen edge, which
+    // the slots take only to be clicked at the edge.
+    Item {
+      id: bodySurface
 
-    BorderSurface {
-      anchors.fill: parent
-      visible: window.glass
-      radius: window.surfaceRadius
-      borderSpec: window.opticalMaterial ? Border.none() : Border.flat(Util.alpha(Commons.Color.foreground, 0.10), 1)
-      gradient: Gradient {
-        // Over native glass the Dock is a light frost, so it reads as glass
-        // rather than a dark hole on a dark wallpaper.
-        GradientStop { position: 0; color: window.opticalMaterial ? Util.alpha(Commons.Color.pick("glass.highlight", Commons.Color.foreground), window.bodyFrost * Commons.Color.pickAlpha("glass.dock-top-alpha", 0.1)) : Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), window.materialConfigured ? 0.94 : 0.76) }
-        GradientStop { position: 1; color: window.opticalMaterial ? Util.alpha(Commons.Color.pick("glass.highlight", Commons.Color.foreground), window.bodyFrost * Commons.Color.pickAlpha("glass.dock-bottom-alpha", 0.05)) : Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), window.materialConfigured ? 0.94 : 0.58) }
-      }
+      x: window.leftInset
+      y: window.topInset
+      width: body.width - (window.vertical ? window.gap : 0)
+      height: body.height - (window.vertical ? 0 : window.gap)
 
-      Rectangle {
+      // The translucent tint lets the compositor's layer blur supply the
+      // background material. The highlight is shell chrome, not refraction.
+      // Liquid glass brings its own rim, hairline and shadow from the compositor.
+      CardShadow {
         anchors.fill: parent
-        anchors.margins: 1
-        visible: !window.opticalMaterial
-        radius: Math.max(0, parent.radius - 1)
-        color: "transparent"
-        border.width: 1
-        border.color: Util.alpha(Commons.Color.foreground, 0.03)
+        visible: window.glass && window.opticalMaterial && !dockGlass.liquid
+        radius: window.surfaceRadius
+        casts: false
       }
 
-      // On whether liquid glass is available rather than drawn right now: it
-      // is drawn whenever the body is in sight, and the rim is not built and
-      // thrown away again each time an auto-hidden dock comes and goes.
-      Loader { anchors.fill: parent; active: window.opticalMaterial && !dockGlass.liquidAvailable; sourceComponent: GlassRim { radius: window.surfaceRadius } }
+      BorderSurface {
+        anchors.fill: parent
+        visible: window.glass
+        radius: window.surfaceRadius
+        borderSpec: window.opticalMaterial ? Border.none() : Border.flat(Util.alpha(Commons.Color.foreground, 0.10), 1)
+        gradient: Gradient {
+          // Over native glass the Dock is a light frost, so it reads as glass
+          // rather than a dark hole on a dark wallpaper.
+          GradientStop { position: 0; color: window.opticalMaterial ? Util.alpha(Commons.Color.pick("glass.highlight", Commons.Color.foreground), window.bodyFrost * Commons.Color.pickAlpha("glass.dock-top-alpha", 0.1)) : Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), window.materialConfigured ? 0.94 : 0.76) }
+          GradientStop { position: 1; color: window.opticalMaterial ? Util.alpha(Commons.Color.pick("glass.highlight", Commons.Color.foreground), window.bodyFrost * Commons.Color.pickAlpha("glass.dock-bottom-alpha", 0.05)) : Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), window.materialConfigured ? 0.94 : 0.58) }
+        }
+
+        Rectangle {
+          anchors.fill: parent
+          anchors.margins: 1
+          visible: !window.opticalMaterial
+          radius: Math.max(0, parent.radius - 1)
+          color: "transparent"
+          border.width: 1
+          border.color: Util.alpha(Commons.Color.foreground, 0.03)
+        }
+
+        // On whether liquid glass is available rather than drawn right now: it
+        // is drawn whenever the body is in sight, and the rim is not built and
+        // thrown away again each time an auto-hidden dock comes and goes.
+        Loader { anchors.fill: parent; active: window.opticalMaterial && !dockGlass.liquidAvailable; sourceComponent: GlassRim { radius: window.surfaceRadius } }
+      }
     }
 
     // Follows the pointer for magnification, over raised icons too, which
@@ -891,9 +908,14 @@ PanelWindow {
       }
     }
 
+    // The slots stand on the glass's inset on the side away from the screen
+    // edge, and so do the ones without a gap of their own.
     Grid {
       id: slots
-      anchors.centerIn: parent
+      x: window.position === "left" ? body.width - window.surfaceInset - width : window.surfaceInset
+      y: window.position === "top" ? body.height - window.surfaceInset - height : window.surfaceInset
+      horizontalItemAlignment: window.position === "left" ? Grid.AlignRight : Grid.AlignLeft
+      verticalItemAlignment: window.position === "top" ? Grid.AlignBottom : Grid.AlignTop
       columns: window.vertical ? 1 : Math.max(1, appRepeater.count + (window.showApps ? 1 : 0) + (extras.visible ? 1 : 0))
 
       AppsSlot { visible: window.showApps }
@@ -928,17 +950,18 @@ PanelWindow {
     readonly property real magScale: dockMagnifier.scaleAt(magIndex)
     readonly property real extra: dockMagnifier.extraAt(magIndex)
 
-    width: window.vertical ? window.slotSize : window.slotSize + extra
-    height: window.vertical ? window.slotSize + extra : window.slotSize
+    width: window.vertical ? window.slotSize + window.gap : window.slotSize + extra
+    height: window.vertical ? window.slotSize + extra : window.slotSize + window.gap
 
     MouseArea {
       id: mouse
       anchors.fill: parent
-      // Over the part of a magnified icon that stands out of the Dock too.
-      anchors.topMargin: window.position === "bottom" ? -slot.extra : 0
-      anchors.bottomMargin: window.position === "top" ? -slot.extra : 0
-      anchors.leftMargin: window.position === "right" ? -slot.extra : 0
-      anchors.rightMargin: window.position === "left" ? -slot.extra : 0
+      // Over the part of a magnified icon that stands out of the Dock too,
+      // and through the glass's inset to the screen edge.
+      anchors.topMargin: window.position === "bottom" ? -slot.extra : window.position === "top" ? -window.surfaceInset : 0
+      anchors.bottomMargin: window.position === "top" ? -slot.extra : window.position === "bottom" ? -window.surfaceInset : 0
+      anchors.leftMargin: window.position === "right" ? -slot.extra : window.position === "left" ? -window.surfaceInset : 0
+      anchors.rightMargin: window.position === "left" ? -slot.extra : window.position === "right" ? -window.surfaceInset : 0
       hoverEnabled: true
       cursorShape: Qt.PointingHandCursor
       acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
@@ -1082,8 +1105,8 @@ PanelWindow {
     // rather than taken from a font, so its edges stay crisp on the
     // transparent dock and it fills its slot like the app icons beside it.
     Item {
-      x: Math.round((appsSlot.width - width) / 2)
-      y: Math.round((appsSlot.height - height) / 2)
+      x: window.vertical ? window.leftInset + window.iconInset : Math.round((appsSlot.width - width) / 2)
+      y: window.vertical ? Math.round((appsSlot.height - height) / 2) : window.topInset + window.iconInset
       width: window.iconSize
       height: window.iconSize
       // The hover pop eases; magnification, which takes its place, follows
@@ -1227,8 +1250,8 @@ PanelWindow {
 
     // Apps are drawn in full, running or not, and one that is starting pulses.
     AppIcon {
-      x: Math.round((appSlot.width - width) / 2)
-      y: Math.round((appSlot.height - height) / 2)
+      x: window.vertical ? window.leftInset + window.iconInset : Math.round((appSlot.width - width) / 2)
+      y: window.vertical ? Math.round((appSlot.height - height) / 2) : window.topInset + window.iconInset
       width: window.iconSize
       height: window.iconSize
       source: window.dock && appSlot.modelData ? window.dock.iconFor(appSlot.modelData) : ""
@@ -1249,17 +1272,19 @@ PanelWindow {
       }
     }
 
+    // Under the icon on the screen side, inside the slot's square and not in
+    // the gap it takes at the edge.
     Rectangle {
       visible: window.glass && appSlot.windowCount > 0
       width: Style.space(4)
       height: width
       radius: width / 2
       x: window.vertical
-        ? (window.position === "left" ? Style.space(3) : appSlot.width - width - Style.space(3))
+        ? (window.position === "left" ? window.leftInset + Style.space(3) : window.slotSize - width - Style.space(3))
         : (appSlot.width - width) / 2 + appSlot.displayedShift
       y: window.vertical
         ? (appSlot.height - height) / 2 + appSlot.displayedShift
-        : (window.position === "top" ? Style.space(3) : appSlot.height - height - Style.space(3))
+        : (window.position === "top" ? window.topInset + Style.space(3) : window.slotSize - height - Style.space(3))
       color: appSlot.active ? Commons.Color.pick("glass.alpenglow", Commons.Color.accent) : Commons.Color.foreground
       opacity: appSlot.active ? 1 : 0.55
     }

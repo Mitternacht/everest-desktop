@@ -181,7 +181,7 @@ Item {
   }
 
   function setUp() {
-    Quickshell.execDetached(["omarchy-launch-floating-terminal-with-presentation", "omarchy-history-setup"])
+    Util.execArgv(["omarchy-launch-floating-terminal-with-presentation", "omarchy-history-setup"])
     dismiss()
   }
 

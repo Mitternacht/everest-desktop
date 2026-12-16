@@ -1,6 +1,6 @@
 # Everest boot splash, login screen and login session
 
-This makes Everest look like one product from power-on: the boot splash, the login screen, and an "Everest" session that starts the patched compositor for the daily user. A machine on SDDM and Plymouth gets themes called `everest`. A migrated machine, on greetd and `omarchy-splash`, gets an Everest appearance for Omarchy's own screens ([boot splash and login screen](../../docs/boot-splash.md#appearance)). Status: staged and tested without installing; no reboot, real login or physical hardware run has happened yet.
+This makes Everest look like one product from power-on: the boot splash, the login screen, and an "Everest" session that starts the patched compositor for the daily user. A machine on SDDM and Plymouth gets themes called `everest`. A migrated machine, on greetd and `omarchy-splash`, gets an Everest appearance for Omarchy's login screen ([appearance](../../docs/boot-splash.md#appearance)); its boot splash, `omarchy-splashd`, takes only the theme's colors. Status: staged and tested without installing; no reboot, real login or physical hardware run has happened yet.
 
 ## Install and revert
 
@@ -17,7 +17,7 @@ It writes only a new staging directory under `~/.cache/everest-login-boot/` and 
 | SDDM | The `everest` SDDM theme, an "Everest" Wayland session entry, and optionally an autologin override. |
 | greetd | The appearance in `/var/lib/omarchy/login/appearance`, optionally Everest as the default session, and optionally `omarchy-system-login` without autologin. Only where the installed Omarchy is this fork's, which can draw the appearance and start the session. |
 | Plymouth in the boot hooks | The `everest` Plymouth theme and `omarchy-boot-rebuild`. |
-| `omarchy-splash` in the boot hooks | The same appearance and `omarchy-boot-rebuild`. Only where the installed hook can carry it. |
+| `omarchy-splash` in the boot hooks | Nothing: `omarchy-splashd` draws no appearance, so the look starts at the login screen. |
 
 `omarchy-boot-rebuild` is the only rebuild ever printed ([boot](../../docs/boot.md)). Where it is not installed, the Plymouth theme is left out altogether and no rebuild or its revert is printed; the output says so.
 

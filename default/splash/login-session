@@ -1,12 +1,15 @@
 #!/bin/bash
 # The desktop session the login screen and autologin start: Omarchy's
-# Hyprland under uwsm, as default/wayland-sessions/omarchy.desktop runs it, or
+# Hyprland session, as default/wayland-sessions/omarchy.desktop runs it, or
 # Everest's where it is installed and chosen. The login screen names the choice;
 # autologin takes the machine's default from /var/lib/omarchy/login/session.
 choice=${1:-}
 if [[ -z $choice && -r /var/lib/omarchy/login/session ]]; then
   choice=$(head -n 1 /var/lib/omarchy/login/session)
 fi
+
+# greetd clears the session class after PAM, so restore it for the session start to export.
+export XDG_SESSION_CLASS=user
 
 # greetd runs this on the login screen's console, so output goes to the
 # journal instead of onto the screen while Hyprland starts.
@@ -21,4 +24,4 @@ if [[ $choice == "everest" && -x $everest ]]; then
   fi
 fi
 
-exec systemd-cat --identifier=omarchy-session uwsm start -g -1 -e -D Hyprland hyprland.desktop
+exec systemd-cat --identifier=omarchy-session omarchy-system-session start

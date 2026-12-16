@@ -61,7 +61,6 @@ cmd_position() {
   (( $# == 1 )) || fail "position takes a single value"
   [[ $position =~ ^(top|bottom|left|right)$ ]] || fail "position must be top, bottom, left, or right"
   commit "$NORMALIZE | .dock.position = \$position" --arg position "$position"
-  echo "Dock position set to $position"
 }
 
 # Minimized windows wait for the dock to bring them back, so with it turned off
@@ -89,7 +88,6 @@ cmd_visibility() {
   commit "$NORMALIZE | .dock.visibility = \$visibility | del(.dock.autohide)" --arg visibility "$visibility"
   [[ $visibility != "off" ]] || restore_minimized
   sync_glass
-  echo "Dock visibility set to $visibility"
 }
 
 cmd_magnification() {
@@ -103,7 +101,6 @@ cmd_magnification() {
   [[ $setting =~ ^(on|off)$ ]] || fail "magnification must be on or off"
   [[ $setting == "off" ]] || enabled=true
   commit "$NORMALIZE | .dock.magnification = \$enabled" --argjson enabled "$enabled"
-  echo "Dock magnification turned $setting"
 }
 
 # The file managers that browse trash:/// are shown that, with its Put Back; any
@@ -116,10 +113,10 @@ cmd_open_trash() {
   manager=$(xdg-mime query default inode/directory 2>/dev/null) || manager=""
   case $manager in
     org.gnome.Nautilus.desktop | nemo.desktop | thunar.desktop | caja-folder-handler.desktop | pcmanfm.desktop)
-      exec uwsm-app -- gtk-launch "$manager" trash:///
+      exec omarchy-launch-app -- gtk-launch "$manager" trash:///
       ;;
     *)
-      exec uwsm-app -- xdg-open "$files"
+      exec omarchy-launch-app -- xdg-open "$files"
       ;;
   esac
 }
@@ -136,7 +133,6 @@ cmd_pinned() {
   done
   commit "$NORMALIZE | .dock.pinned = (\$ids | reduce .[] as \$id ([]; if index([\$id]) then . else . + [\$id] end))" \
     --argjson ids "$(printf '%s\n' "${ids[@]}" | jq -R . | jq -s .)"
-  echo "Set the apps pinned to the dock"
 }
 
 desktop_id() {
@@ -151,7 +147,6 @@ cmd_pin() {
   id=$(desktop_id "$@")
   commit "$NORMALIZE | .dock.pinned = ($PINNED | if index([\$id]) then . else . + [\$id] end)" \
     --arg id "$id" --slurpfile defaults "$DEFAULTS_FILE"
-  echo "Pinned $id to the dock"
 }
 
 cmd_unpin() {
@@ -159,7 +154,6 @@ cmd_unpin() {
   id=$(desktop_id "$@")
   commit "$NORMALIZE | .dock.pinned = ($PINNED | map(select(. != \$id)))" \
     --arg id "$id" --slurpfile defaults "$DEFAULTS_FILE"
-  echo "Unpinned $id from the dock"
 }
 
 # Hyprland blurs behind the dock only while the dock-glassy toggle is on, so it
@@ -200,14 +194,12 @@ cmd_background() {
   [[ $background =~ ^(auto|glassy|none)$ ]] || fail "background must be auto, glassy, or none"
   commit "$NORMALIZE | .dock.background = \$background | del(.dock.backdrop)" --arg background "$background"
   sync_glass
-  echo "Dock background set to $background"
 }
 
 cmd_defaults() {
   (( $# == 0 )) || fail "defaults does not take arguments"
   commit "$NORMALIZE | .dock = \$defaults[0].dock" --slurpfile defaults "$DEFAULTS_FILE"
   sync_glass
-  echo "Dock restored to defaults"
 }
 
 command="${1:-}"

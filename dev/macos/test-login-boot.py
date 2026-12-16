@@ -329,13 +329,14 @@ class Installer(unittest.TestCase):
         '[default_session]\ncommand = "greeter alex"\nuser = "greeter"\n\n[initial_session]\ncommand = "login-session"\nuser = "alex"\n')
       found = install.detect_machine(system)
       self.assertEqual((found.login, found.splash, found.autologin_user, found.greeter_support), ("greetd", "omarchy-splash", "alex", False))
-      # This checkout is the Omarchy that supports the appearance.
+      # This checkout's login screen draws the appearance; its native boot
+      # splash (omarchy-splashd) takes only the theme's colors.
       (system / "usr/share/omarchy").mkdir(parents=True)
       (system / "usr/share/omarchy/default").symlink_to(HERE.parents[1] / "default")
       (system / "etc/initcpio/install").mkdir(parents=True)
       shutil.copy(HERE.parents[1] / "etc/initcpio/install/omarchy-splash", system / "etc/initcpio/install")
       found = install.detect_machine(system)
-      self.assertEqual((found.greeter_support, found.splash_support), (True, True))
+      self.assertEqual((found.greeter_support, found.splash_support), (True, False))
 
   def test_restaging_over_an_installed_everest_still_reverts_to_omarchy(self):
     with tempfile.TemporaryDirectory() as temporary:

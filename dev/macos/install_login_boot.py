@@ -237,7 +237,7 @@ def command_blocks(stage, session, user, avatar, face_exists, previous_theme, re
       skipped.append(("Boot splash", "omarchy-boot-rebuild is not installed, and it is the only rebuild that keeps every boot loader current. The splash is left as it is; update Omarchy, then stage again."))
   elif machine.splash == "omarchy-splash":
     if not machine.splash_support:
-      skipped.append(("Boot splash", "The boot image draws omarchy-splash, and the installed hook cannot carry an appearance. Install this fork's omarchy-settings package, then stage again. Plymouth themes do not apply here."))
+      skipped.append(("Boot splash", "The boot image draws omarchy-splashd, which takes only the theme's colors, so the Everest look starts at the login screen. Plymouth themes do not apply here."))
     elif rebuild:
       appearance = True
       steps.append(("Draw the boot splash as Everest", "Rebuilds the boot images; let it finish before rebooting.", [rebuild]))
