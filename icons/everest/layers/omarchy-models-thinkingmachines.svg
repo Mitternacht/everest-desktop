@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="omarchy-models-thinkingmachines" data-hue="night">
+  <title>Thinking Machines</title>
+  <g data-fill="#ececef"><g transform="translate(512 460) scale(1.5827) translate(-256.00 -256.00)"><path transform="translate(256 256) scale(1.2) translate(-256 -256) translate(131.749 131.749) scale(4.2119)" d="M29.5 2A10.5 10.5 0 0 1 40 12.5V15A4 4 0 0 0 44 19H46.5A10.5 10.5 0 0 1 46.5 40H44A4 4 0 0 0 40 44V46.5A10.5 10.5 0 0 1 19 46.5V44A4 4 0 0 0 15 40H12.5A10.5 10.5 0 1 1 23 29.5V32A4 4 0 0 0 27 36H32A4 4 0 0 0 36 32V27A4 4 0 0 0 32 23H29.5A10.5 10.5 0 1 1 29.5 2Z"/></g></g>
+  <g data-glass=".35" data-lift="1.8" data-part="cursor"><rect x="432" y="742" width="160" height="42" rx="21"/></g>
+</svg>

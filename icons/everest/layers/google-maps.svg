@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="google-maps" data-hue="paper">
+  <title>Google Maps</title>
+  <g data-fill="#34a853" data-lift="1"><path d="M668.3 561.1Q640 640 556 794Q512 868 468 794Q428 700 372 592L454.0 482.2A78 78 0 0 0 571.8 480.1Z"/></g>
+  <g data-fill="#fbbc05" data-lift="1"><path d="M360.4 566.5A204 204 0 0 1 331.9 334.2L443.1 393.4A78 78 0 0 0 454.0 482.2ZM360.4 566.5L372 592L454.0 482.2Z"/></g>
+  <g data-fill="#ea4335" data-lift="1"><path d="M331.9 334.2A204 204 0 0 1 554.4 230.5L528.2 353.7A78 78 0 0 0 443.1 393.4Z"/></g>
+  <g data-fill="#4285f4" data-lift="1"><path d="M554.4 230.5A204 204 0 0 1 668.3 561.1L571.8 480.1A78 78 0 0 0 528.2 353.7Z"/></g>
+</svg>

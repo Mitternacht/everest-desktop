@@ -404,20 +404,21 @@ Item {
               width: root.cellWidth
               height: root.cellHeight
 
-              Image {
+              AppIcon {
                 id: icon
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: root.cellPadding
                 width: root.iconSize
                 height: root.iconSize
-                sourceSize: Qt.size(root.iconSize * 2, root.iconSize * 2)
                 source: root.appLibrary ? root.appLibrary.iconSource(cell.modelData.icon) : ""
-                fillMode: Image.PreserveAspectFit
                 // Loaded with the cell, from Qt's image cache after the first
                 // open, so icons do not pop in after the grid has appeared.
                 asynchronous: false
-                smooth: true
-                mipmap: true
+                // The arrow keys raise an icon as the pointer does.
+                hovered: cell.selected
+                pressed: cellTap.pressed
+                pointerX: cellHover.hovered ? (cellHover.point.position.x - x) / width : 0.5
+                pointerY: cellHover.hovered ? (cellHover.point.position.y - y) / height : 0.5
               }
 
               // The selection marks the app's name, not the whole cell.
@@ -469,6 +470,7 @@ Item {
               }
 
               HoverHandler {
+                id: cellHover
                 acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
                 cursorShape: Qt.PointingHandCursor
                 onHoveredChanged: if (hovered && !root.dragging && !root.menuEntry) root.selectedIndex = cell.index
@@ -493,6 +495,7 @@ Item {
               }
 
               TapHandler {
+                id: cellTap
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
                 onTapped: function(point, button) {
                   root.selectedIndex = cell.index
@@ -525,17 +528,15 @@ Item {
       }
     }
     // The dragged app's icon, under the pointer.
-    Image {
+    AppIcon {
       visible: root.dragging && !!root.dragEntry
       x: root.dragPoint.x - width / 2
       y: root.dragPoint.y - height / 2
       width: root.iconSize
       height: root.iconSize
-      sourceSize: Qt.size(root.iconSize * 2, root.iconSize * 2)
       source: root.dragEntry && root.appLibrary ? root.appLibrary.iconSource(root.dragEntry.icon) : ""
-      fillMode: Image.PreserveAspectFit
-      smooth: true
-      mipmap: true
+      asynchronous: false
+      hovered: visible
     }
 
     // Right-click on an app: open it, or keep it in the dock or take it out.

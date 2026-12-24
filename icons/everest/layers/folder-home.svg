@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="user-home folder-home everest-folder-home" data-context="places" data-tile="none" data-hue="accent">
+  <title>Home</title>
+  <g data-fill="deep" data-lift="0"><path d="M88 268Q88 196 160 196H350Q382 196 404 220L444 264H864Q936 264 936 336V760Q936 832 864 832H160Q88 832 88 760Z"/></g>
+  <g data-fill="paper" data-lift="0.5"><rect x="156" y="318" width="712" height="380" rx="44"/></g>
+  <g data-fill="bright" data-glass="0.34" data-lift="1.1"><rect x="88" y="396" width="848" height="452" rx="76"/></g>
+  <g data-weight="0.1" data-fill="deep" data-lift="1.1" data-print=""><path d="M512 480Q526 480 538 490L668 600Q684 616 662 622H642V728Q642 760 610 760H562V676Q562 660 546 660H478Q462 660 462 676V760H414Q382 760 382 728V622H362Q340 616 356 600L486 490Q498 480 512 480Z"/></g>
+</svg>

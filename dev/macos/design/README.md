@@ -80,13 +80,13 @@ The motion profile and its measured limits are documented separately in `../moti
 
 The shell bundles its own mountain mark in `shell/Ui/assets`, with light and dark palettes and the artwork license. `MountainMark.qml` resolves those files directly, so the menu, command header and Controls heading do not depend on icon-theme activation completing at first login. Other configured menu icons still resolve through the user's selected icon theme.
 
-`packages/everest-icons/artwork/` contains23 original code-native SVG assets under MIT. They use a clipped summit/fold motif, glacier highlights, slate material and a restrained warm detail. Assets include the peak mark, Files, Terminal, Calculator, Notes, Settings, nine folder/trash variants and eight document/media/code/archive/PDF variants. SVG gradients are static; no raster filters or animation are required.
+`packages/everest-icons/artwork/` holds 32 original SVG assets under MIT: ten apps (the peak, Files, Browser, Agent, Terminal, Calculator, Notes, Settings, Calendar and Clock), thirteen folder and Trash variants, and nine file types. They are drawn by `render-package-icons.py` from the layered icon set in `icons/everest/layers`, which is the source to edit ([docs/icons.md](../../../docs/icons.md)). An account shows these until Omarchy has drawn the set in the account's own theme.
 
 The `everest-icons` package installs the actual icon theme `Everest`, with real desktop application aliases, Places aliases, and MIME aliases. Both theme `icons.theme` files and toolkit settings select `Everest`. The theme inherits `Adwaita,hicolor`; Chromium and other third-party identities remain the upstream installed artwork. It does not provide a Finder face or repaint third-party app logos into an invented Everest brand. The shell's selected-theme icon lookup must traverse inherited directories and symlinked app directories correctly, preferring appropriate scalable art over tiny symbolic assets.
 
 Package release2 also covers the profile's `omacalc` and `omawrite` icon names, so its Calculator and Notes pins use the original artwork rather than inherited stock tool icons.
 
-The menu mark source is `packages/everest-icons/artwork/everest-peak.svg`, installed as `everest-peak`. Original artwork is the canonical source; flat source links alongside the PKGBUILD satisfy makepkg's basename-based local source discovery. Source package creation dereferences those links into reproducible files.
+The menu mark is `shell/Ui/assets/everest-peak.svg`; the package's `everest-peak` is the same mountain as an app icon. Flat source links alongside the PKGBUILD satisfy makepkg's basename-based local source discovery. Source package creation dereferences those links into reproducible files.
 
 ## GTK integration and package provenance
 

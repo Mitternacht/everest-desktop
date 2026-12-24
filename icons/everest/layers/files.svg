@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="folio org.gnome.Nautilus nautilus system-file-manager file-manager everest-files" data-hue="blue">
+  <title>Files</title>
+  <g data-glass=".3" data-lift=".7"><path d="M208 344Q208 276 276 276H400Q430 276 450 296L488 334H748Q816 334 816 402V682Q816 750 748 750H276Q208 750 208 682Z"/></g>
+  <g data-fill="paper" data-lift="1"><rect x="270" y="396" width="484" height="280" rx="40"/></g>
+  <g data-fill="bright" data-glass=".22" data-lift="1.5"><rect x="208" y="470" width="608" height="298" rx="70"/></g>
+</svg>

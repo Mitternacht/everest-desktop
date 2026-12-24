@@ -35,6 +35,18 @@ The shape of liquid glass is the one thing that breaks the two rules above, on p
 - The way out does not wobble. It is damped hard, fades as it goes and is gone in 250ms or less.
 - With animations off the shell publishes no glass geometry, so none of this runs.
 
+## Icons
+
+App icons in a layered set are stacks of layers, and `shell/Ui/AppIcon.qml` is the only thing that moves them ([`docs/icons.md`](../../docs/icons.md)). Pass it the state it should show; don't animate an icon's layers or light from outside.
+
+- Hover: the layers lean toward the pointer by how high they lie and the light turns with it. It comes in 160ms, goes in 120ms, and in between follows the pointer as it is.
+- Press: the layers lie flat, in 160ms.
+- Launching: the light goes round once every 1.2s and the layers lean after it, for as long as the app is on its way; gears turn with it. This is the only loop, and it stops with `launching`.
+- Attention (`notice()`): the layers lift once, 180ms up and 260ms back. Never repeated.
+- A new theme's colors run over in 250ms in place. A different icon fades in over the old one, which stays until the new one has loaded.
+- Live icons (clock, calendar, battery) step to their new state without motion and wake only when it changes.
+- With animations off none of it moves; colors and live states still change.
+
 ## Patterns already in the shell
 
 Build on these rather than writing a new open/close animation:

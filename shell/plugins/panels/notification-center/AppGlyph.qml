@@ -68,27 +68,47 @@ Item {
   readonly property string sourcesKey: sources.join("\n")
   property int failed: 0
   onSourcesKeyChanged: failed = 0
+  function skip(url) { if (url === best && failed < sources.length) failed += 1 }
   readonly property string best: sources[failed] || ""
-  readonly property bool pictured: picture.status === Image.Ready && best !== ""
+  // An app's own icon, drawn as the Dock draws it, and not a message's picture.
+  readonly property bool faced: best !== "" && best !== sent && !Icons.isSymbolic(best)
+  readonly property bool pictured: (faced ? face.status : picture.status) === Image.Ready && best !== ""
   readonly property string glyph: String(root.row && root.row.glyph || "")
   readonly property bool systemMark: !root.pictured && root.glyph === "" && CenterModel.groupKey(root.row) === "system"
+
+  AppIcon {
+    id: face
+    anchors.fill: parent
+    visible: root.pictured && root.faced
+    source: root.faced ? root.best : ""
+    // Once this status has settled: changing the source while it does is a loop.
+    onStatusChanged: if (status === Image.Error) Qt.callLater(root.skip, root.best)
+  }
 
   Image {
     id: picture
     anchors.fill: parent
-    source: root.best
+    source: root.faced ? "" : root.best
     sourceSize.width: Math.round(root.size * 2)
     sourceSize.height: Math.round(root.size * 2)
     fillMode: Image.PreserveAspectFit
     asynchronous: true
     smooth: true
-    visible: root.pictured
+    visible: root.pictured && !root.faced
     onStatusChanged: if (status === Image.Error && root.failed < root.sources.length) root.failed += 1
+  }
+
+  // The desktop itself speaking, under a layered icon set.
+  AppIcon {
+    id: ownFace
+    anchors.fill: parent
+    visible: root.systemMark && layered
+    icon: root.systemMark ? "peak" : ""
   }
 
   Rectangle {
     anchors.fill: parent
-    visible: !root.pictured
+    visible: !root.pictured && !ownFace.visible
     radius: width * 0.28
     color: Util.alpha(Commons.Color.foreground, 0.12)
 

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="omaview eog org.gnome.eog org.gnome.Loupe" data-hue="blue">
+  <title>Media Viewer</title>
+  <g data-glass="0.5" data-lift="0.7"><rect x="214" y="262" width="596" height="500" rx="92"/></g>
+  <g data-lift="1.6"><path d="M262 690L418 462Q440 430 464 462L560 596L612 532Q634 506 656 532L762 690Z"/></g>
+  <g data-fill="yellow" data-lift="2.2"><circle cx="650" cy="392" r="60"/></g>
+</svg>

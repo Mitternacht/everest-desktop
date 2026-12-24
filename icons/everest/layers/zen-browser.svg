@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="zen-browser zen" data-hue="#2b2a28">
+  <title>Zen Browser</title>
+  <g data-glass="0.55" data-lift="0.8"><g transform="translate(512 512) scale(1.2652) translate(-256.00 -256.00)"><path transform="translate(256 256) scale(1.2) translate(-256 -256) translate(85 85) scale(14.25)" d="M24 12c0 6.627 -5.373 12 -12 12S0 18.627 0 12S5.373 0 12 0s12 5.373 12 12ZM12 21.846c5.438 0 9.846 -4.408 9.846 -9.846S17.438 2.154 12 2.154S2.154 6.562 2.154 12S6.562 21.846 12 21.846Z"/></g></g>
+  <g data-glass="0.25" data-lift="1.3"><g transform="translate(512 512) scale(1.2652) translate(-256.00 -256.00)"><path transform="translate(256 256) scale(1.2) translate(-256 -256) translate(85 85) scale(14.25)" d="M20 12a8 8 0 1 1 -16 0a8 8 0 0 1 16 0ZM12 18.462a6.462 6.462 0 1 0 0 -12.924a6.462 6.462 0 0 0 0 12.924Z"/></g></g>
+  <g data-lift="1.8"><g transform="translate(512 512) scale(1.2652) translate(-256.00 -256.00)"><path transform="translate(256 256) scale(1.2) translate(-256 -256) translate(85 85) scale(14.25)" d="M12 16.615a4.615 4.615 0 1 0 0 -9.23a4.615 4.615 0 0 0 0 9.23ZM15.692 12a3.692 3.692 0 1 1 -7.384 0a3.692 3.692 0 0 1 7.384 0Z"/></g></g>
+</svg>

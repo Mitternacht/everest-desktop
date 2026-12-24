@@ -1,0 +1,197 @@
+#!/usr/bin/python3 -I
+"""Take a brand's mark out of a Papercraft icon, as flat shapes for a layered one.
+
+  dev/icons/import-mark --list NAME...     the shapes of a Papercraft icon, and the pieces of each
+  dev/icons/import-mark [NAME...]          writes the icons of marks.toml
+
+Papercraft draws each brand's own logo in the theme's colors with a hard shadow.
+marks.toml says, for each, which of its shapes make up which layer of an Everest
+icon and in what color; this drops the shadows, fits the mark to the tile's grid
+and writes icons/everest/layers/NAME.svg, with the logo's outlines untouched.
+"""
+
+import re
+import subprocess
+import sys
+import tomllib
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SVG = "{http://www.w3.org/2000/svg}"
+ET.register_namespace("", SVG[1:-1])
+KEEP = ("d", "x", "y", "width", "height", "rx", "ry", "cx", "cy", "r", "points", "fill-rule", "clip-rule", "stroke-width", "stroke-linecap", "stroke-linejoin")
+
+
+def shapes(name):
+  """Every shape that is not a shadow: what it is painted in, its transforms, and itself."""
+  text = (ROOT / f"icons/papercraft/{name}.svg.tpl").read_text()
+  root = ET.fromstring(re.sub(r"\{\{ icon_(\w+) \}\}", r"\1", text))
+  known = {node.get("id"): node for node in root.iter() if node.get("id")}
+  found = []
+
+  def paint(value, inherited):
+    if value is None:
+      return inherited
+    gradient = re.match(r"url\(#(\w+)\)", value)
+    if gradient:
+      stop = known[gradient[1]].find(f"{SVG}stop")
+      return stop.get("stop-color")
+    return value
+
+  def walk(node, transform, fill, stroke, rule, lines):
+    if node.tag == f"{SVG}defs":
+      return
+    lines = {**lines, **{key: node.get(key) for key in KEEP if key.startswith("stroke") and node.get(key)}}
+    transform = f"{transform} {node.get('transform', '')}".strip()
+    fill, stroke = paint(node.get("fill"), fill), paint(node.get("stroke"), stroke)
+    rule = node.get("fill-rule", rule)
+    if node.tag == f"{SVG}use":
+      where = f"translate({node.get('x', 0)} {node.get('y', 0)})" if node.get("x") or node.get("y") else ""
+      node, transform = known[node.get("href")[1:]], f"{transform} {where}".strip()
+      transform = f"{transform} {node.get('transform', '')}".strip()
+      rule = node.get("fill-rule", rule)
+    tag = node.tag.replace(SVG, "")
+    if tag in ("g", "svg", "symbol"):
+      for child in node:
+        walk(child, transform, fill, stroke, rule, lines)
+      return
+    if tag not in ("path", "rect", "circle", "ellipse", "polygon", "polyline", "line"):
+      return
+    line = fill == "none"
+    color = stroke if line else fill
+    if color == "shadow":
+      return
+    kept = {key: node.get(key) for key in KEEP if node.get(key) and not key.startswith("stroke")}
+    if rule and not line:
+      kept["fill-rule"] = rule
+    if line:
+      kept.update(fill="none", **lines)
+    found.append((color, transform, tag, kept))
+
+  walk(root, "", None, None, None, {})
+  return found
+
+
+def markup(shape):
+  color, transform, tag, kept = shape
+  inner = "".join(f' {key}="{value}"' for key, value in kept.items())
+  if transform:
+    inner = f' transform="{transform}"' + inner
+  return f"<{tag}{inner}/>"
+
+
+def pieces(shape):
+  """A path's subpaths, each a path that starts at a place of its own."""
+  color, transform, tag, kept = shape
+  tokens = re.findall(r"[A-Za-z]|[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?", re.sub(r"([aA])([^a-zA-Z]*)", lambda arc: arc[1] + arcs(arc[2]), kept["d"]))
+  counts = {"M": 2, "L": 2, "H": 1, "V": 1, "C": 6, "S": 4, "Q": 4, "T": 2, "A": 7, "Z": 0}
+  out, at, start, i, command = [], [0.0, 0.0], [0.0, 0.0], 0, ""
+  while i < len(tokens):
+    if tokens[i].isalpha():
+      command, i = tokens[i], i + 1
+    elif command in "Mm":
+      command = "L" if command == "M" else "l"
+    kind = command.upper()
+    values, i = tokens[i:i + counts[kind]], i + counts[kind]
+    base = at if command.islower() else [0.0, 0.0]
+    if kind == "Z":
+      at = list(start)
+      out[-1] += "Z"
+      continue
+    if kind == "H":
+      at = [base[0] + float(values[0]), at[1]]
+    elif kind == "V":
+      at = [at[0], base[1] + float(values[0])]
+    else:
+      at = [base[0] + float(values[-2]), base[1] + float(values[-1])]
+    if kind == "M":
+      start = list(at)
+      out.append(f"M{at[0]:g} {at[1]:g}")
+    else:
+      if out[-1].endswith("Z"):
+        out.append(f"M{start[0]:g} {start[1]:g}")
+      out[-1] += command + " ".join(values)
+  return [(color, transform, tag, {**kept, "d": d}) for d in out]
+
+
+def outlines(parts):
+  """The numbers of the pieces that lie inside no other: a mark without its holes."""
+  boxes = [bounds(markup(part)) for part in parts]
+  inside = lambda a, b: a is not b and b[0] <= a[0] and b[1] <= a[1] and a[0] + a[2] <= b[0] + b[2] and a[1] + a[3] <= b[1] + b[3]
+  return [i for i, box in enumerate(boxes) if not any(inside(box, other) for other in boxes)]
+
+
+def arcs(text):
+  """An arc's numbers with its two flags apart, which may be written with nothing between."""
+  number = r"[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?"
+  return " ".join(" ".join(arc) for arc in re.findall(rf"({number})[\s,]*({number})[\s,]*({number})[\s,]*([01])[\s,]*([01])[\s,]*({number})[\s,]*({number})", text))
+
+
+def bounds(drawing):
+  """What the shapes fill, measured on a picture of them."""
+  svg = f'<svg xmlns="{SVG[1:-1]}" width="1024" height="1024" viewBox="0 0 512 512"><g fill="#000" stroke="none">{drawing}</g></svg>'
+  # A line takes its paint from its stroke.
+  svg = re.sub(r'<(\w+)([^>]*) fill="none"', r'<\1\2 fill="none" stroke="#000"', svg)
+  png = subprocess.run(["rsvg-convert"], input=svg.encode(), capture_output=True, check=True).stdout
+  box = subprocess.run(["magick", "png:-", "-alpha", "extract", "-threshold", "30%", "-format", "%@", "info:"], input=png, capture_output=True, check=True).stdout.decode()
+  width, height, x, y = map(int, re.match(r"(\d+)x(\d+)\+(\d+)\+(\d+)", box).groups())
+  return x / 2, y / 2, width / 2, height / 2
+
+
+def main():
+  if sys.argv[1:2] == ["--list"]:
+    for name in sys.argv[2:]:
+      print(name)
+      for i, shape in enumerate(shapes(name)):
+        print(f"  {i} {shape[0]:9} {shape[2]:8} {' '.join(f'{v:.0f}' for v in bounds(markup(shape)))}")
+        parts = pieces(shape) if shape[2] == "path" else []
+        for j, part in enumerate(parts if len(parts) > 1 else []):
+          print(f"    piece {j:2}         {' '.join(f'{v:.0f}' for v in bounds(markup(part)))}")
+    return
+  table = tomllib.loads((ROOT / "dev/icons/marks.toml").read_text())
+  marks = dict(table["icon"])
+  for name, (title, color, *names) in table["plain"].items():
+    marks[name] = {"title": title, "hue": color, "names": names, "layers": [{"take": "main"}]}
+  for name, (title, color, *names) in table["backed"].items():
+    marks[name] = {"title": title, "hue": color, "names": names, "layers": [{"take": "main", "pieces": "outer", "fill": "bright", "glass": 0.78, "lift": 0.7}, {"take": "main", "lift": 1.6}]}
+  for name, (title, color, *names) in table["terminal"].items():
+    marks[name] = {"title": title, "hue": "night", "names": names, "size": 440, "move": [0, -52], "layers": [{"take": "main", "fill": color}],
+                   "extra": '  <g data-glass=".35" data-lift="1.8" data-part="cursor"><rect x="432" y="742" width="160" height="42" rx="21"/></g>'}
+  for name in sys.argv[1:] or sorted(marks):
+    spec = marks[name]
+    all_shapes = shapes(spec.get("from", name))
+    layers = []
+    for layer in spec["layers"]:
+      picked = [shape for i, shape in enumerate(all_shapes) if i in layer["take"]] if isinstance(layer.get("take"), list) else \
+        [shape for shape in all_shapes if shape[0] == layer.get("take")]
+      if "draw" not in layer and not picked:
+        raise SystemExit(f"{name}: nothing to take for {layer}")
+      if "pieces" in layer:
+        # Some of the subpaths of the one shape taken; a hole goes with its outline.
+        parts = pieces(picked[0])
+        wanted = outlines(parts) if layer["pieces"] == "outer" else layer["pieces"]
+        picked = [(*parts[0][:3], {**parts[0][3], "d": "".join(parts[i][3]["d"] for i in wanted)})]
+      if "colors" in layer:
+        # Several colors on one height: the layer keeps its own.
+        picked = [(*shape[:3], {**shape[3], "fill": color}) for shape, color in zip(picked, layer["colors"], strict=True)]
+        layer = {**layer, "fill": "own"}
+      layers.append((layer, "".join(map(markup, picked)) + layer.get("draw", "")))
+    x, y, width, height = bounds("".join(drawing for layer, drawing in layers))
+    # A mark takes the same room by eye: a wide or tall one reaches further
+    # than one that fills its square.
+    reach = max(width, height)
+    scale = spec.get("size", 520 + 90 * (1 - min(width, height) / reach)) / reach
+    dx, dy = spec.get("move", [0, 0])
+    place = f"translate({512 + dx:g} {512 + dy:g}) scale({scale:.4f}) translate({-(x + width / 2):.2f} {-(y + height / 2):.2f})"
+    out = [f'<svg xmlns="{SVG[1:-1]}" viewBox="0 0 1024 1024" data-names="{" ".join([name, *spec.get("names", [])])}" data-hue="{spec["hue"]}"{" data-bleed=\"\"" if spec.get("bleeds") else ""}>', f'  <title>{spec["title"]}</title>']
+    for layer, drawing in layers:
+      said = "".join(f' data-{key}="{"" if layer[key] is True else layer[key]}"' for key in ("fill", "glass", "lift", "print", "part") if key in layer)
+      out.append(f'  <g{said}><g transform="{place}">{drawing}</g></g>')
+    if "extra" in spec:
+      out.append(spec["extra"])
+    (ROOT / f"icons/everest/layers/{name}.svg").write_text("\n".join([*out, "</svg>"]) + "\n")
+
+
+if __name__ == "__main__":
+  main()

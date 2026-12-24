@@ -59,6 +59,9 @@ if [[ -f $toolkit_profile && $(<"$toolkit_profile") == "enabled" ]]; then
   gsettings set org.gnome.desktop.wm.preferences button-layout "close,minimize,maximize:"
   if [[ -f $THEME_DIR/icons.theme ]]; then
     icon_theme=$(<"$THEME_DIR/icons.theme")
+  elif [[ -f $HOME/.local/state/omarchy/current/icon-layers/layers.json ]]; then
+    # A layered icon set draws Everest's icons in any theme's colors.
+    icon_theme="Everest"
   fi
 fi
 

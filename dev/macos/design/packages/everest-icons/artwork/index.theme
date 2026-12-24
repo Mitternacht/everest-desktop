@@ -1,6 +1,6 @@
 [Icon Theme]
 Name=Everest
-Comment=Original alpine instrument artwork; third-party app identities remain upstream
+Comment=Original layered glass artwork; third-party app identities remain upstream
 Inherits=Adwaita,hicolor
 Directories=apps/scalable,places/scalable,mimetypes/scalable
 

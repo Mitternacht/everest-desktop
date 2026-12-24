@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="omarchy-agent-freebuff" data-hue="night">
+  <title>Freebuff</title>
+  <g data-fill="#7be07b"><g transform="translate(512 460) scale(1.5884) translate(-256.00 -256.00)"><path transform="translate(256 256) scale(1.2) translate(-256 -256) translate(124 124) scale(11)" d="M5.414 1.5H18.586Q20.25 1.547 21.352 2.648Q22.453 3.75 22.5 5.414V18.586Q22.453 20.25 21.352 21.352Q20.25 22.453 18.586 22.5H5.414Q3.75 22.453 2.648 21.352Q1.547 20.25 1.5 18.586V5.414Q1.547 3.75 2.648 2.648Q3.75 1.547 5.414 1.5ZM6.844 17.156H9.422V9.422H17.156V6.844H6.844ZM10.195 17.156H12.773V12.75H15.328V10.172H10.195Z"/></g></g>
+  <g data-glass=".35" data-lift="1.8" data-part="cursor"><rect x="432" y="742" width="160" height="42" rx="21"/></g>
+</svg>

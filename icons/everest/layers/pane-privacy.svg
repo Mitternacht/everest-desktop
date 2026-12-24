@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="" data-context="shell" data-hue="blue">
+  <title>Privacy &amp; Security</title>
+  <g data-glass="0.45" data-lift="0.9"><path d="M512 196Q528 196 544 204Q640 256 742 262Q780 266 780 304V484Q780 708 548 814Q512 832 476 814Q244 708 244 484V304Q244 266 282 262Q384 256 480 204Q496 196 512 196Z"/></g>
+  <g data-lift="1.8"><path d="M390 516L478 604L642 430" fill="none" stroke-width="80" stroke-linecap="round" stroke-linejoin="round"/></g>
+</svg>

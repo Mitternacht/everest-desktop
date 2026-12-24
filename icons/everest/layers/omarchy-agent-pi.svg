@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="omarchy-agent-pi" data-hue="night">
+  <title>Pi</title>
+  <g data-fill="#ececef"><g transform="translate(512 460) scale(1.5884) translate(-256.00 -256.00)"><path transform="translate(256 256) scale(1.2) translate(-256 -256) translate(124 124) scale(11)" d="M1.5 1.5H17.25V12H12V17.25H6.75V22.5H1.5ZM6.75 6.75V12H12V6.75ZM17.25 12H22.5V22.5H17.25Z"/></g></g>
+  <g data-glass=".35" data-lift="1.8" data-part="cursor"><rect x="432" y="742" width="160" height="42" rx="21"/></g>
+</svg>

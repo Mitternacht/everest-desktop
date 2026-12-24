@@ -47,6 +47,26 @@ for icon in "$work/set"/*.svg; do
 done
 omarchy-theme-set-templates --icons "$THEME" "$work/svg" "$work/set"
 
+# A layered set draws each icon under every name an app may ask for it by; one
+# drawing of each is enough here, its apps only.
+if [[ -d $SET_DIR/layers || -f $SET_DIR/set.toml ]]; then
+  mkdir "$work/layered"
+  if omarchy-theme-color --file "$THEME/colors.toml" --all | omarchy-theme-icon-layers "$work/layered" "$work/layers" "$SET_DIR"; then
+    count=0
+    while read -r name; do
+      if [[ -f $work/layered/$name.svg && ! -f $work/svg/$name.svg ]]; then
+        mv "$work/layered/$name.svg" "$work/svg/"
+        count=$(( count + 1 ))
+      fi
+    done < <(jq -r '.names | to_entries | unique_by(.value) | .[].key' "$work/layers/layers.json")
+
+    # So many would be a thin strip at nine across.
+    while (( COLUMNS * COLUMNS * CONTENT_HEIGHT < count * CONTENT_WIDTH )); do
+      COLUMNS=$(( COLUMNS + 1 ))
+    done
+  fi
+fi
+
 icons=()
 for icon in "$work/svg"/*.svg; do
   name=${icon##*/}

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="minecraft-launcher" data-hue="#7db8e8">
+  <title>Minecraft</title>
+  <g data-fill="#8a5f3f" data-lift="1"><g transform="translate(512 512) scale(1.2804) translate(-256.00 -254.75)"><polygon transform="translate(256 256) scale(1.2) translate(-256 -256)" points="106,168 256,254 256,428 106,342"/></g></g>
+  <g data-fill="#6d4830" data-lift="1"><g transform="translate(512 512) scale(1.2804) translate(-256.00 -254.75)"><polygon transform="translate(256 256) scale(1.2) translate(-256 -256)" points="256,254 406,168 406,342 256,428"/></g></g>
+  <g data-fill="#4f9a3a" data-lift="1" data-print=""><g transform="translate(512 512) scale(1.2804) translate(-256.00 -254.75)"><path transform="translate(256 256) scale(1.2) translate(-256 -256)" d="M106 168L256 254V292L224 274V258L192 240V268L158 248V224L132 209V230L106 215Z"/><path transform="translate(256 256) scale(1.2) translate(-256 -256)" d="M256 254L406 168V214L378 230V209L346 227V254L314 272V248L284 265V290L256 306Z"/></g></g>
+  <g data-fill="#7cc85a" data-lift="1.4" data-print=""><g transform="translate(512 512) scale(1.2804) translate(-256.00 -254.75)"><polygon transform="translate(256 256) scale(1.2) translate(-256 -256)" points="256,82 406,168 256,254 106,168"/></g></g>
+</svg>

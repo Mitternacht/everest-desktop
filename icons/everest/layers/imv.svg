@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="imv org.kde.gwenview" data-hue="cyan">
+  <title>Image Viewer</title>
+  <g data-fill="paper" data-lift="0.9"><rect x="236" y="282" width="552" height="460" rx="72"/></g>
+  <g data-fill="ink" data-lift="1.2" data-print=""><path d="M284 652L406 486Q426 460 446 486L528 594L584 526Q604 502 624 526L740 652V676Q740 694 722 694H302Q284 694 284 676Z"/></g>
+  <g data-fill="yellow" data-lift="1.8"><circle cx="632" cy="410" r="52"/></g>
+</svg>

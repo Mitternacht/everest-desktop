@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="org.gnome.DiskUtility gnome-disks drive-harddisk" data-hue="graphite">
+  <title>Disks</title>
+  <g data-glass="0.6" data-lift="0.6"><rect x="236" y="206" width="552" height="612" rx="104"/></g>
+  <g data-lift="1.4"><path fill-rule="evenodd" d="M316 446A196 196 0 1 0 708 446A196 196 0 1 0 316 446ZM460 446A52 52 0 1 0 564 446A52 52 0 1 0 460 446Z"/></g>
+  <g data-fill="orange" data-lift="2.4"><path d="M688 700L566 520" fill="none" stroke-width="62" stroke-linecap="round" stroke-linejoin="round"/><circle cx="690" cy="704" r="58"/></g>
+</svg>

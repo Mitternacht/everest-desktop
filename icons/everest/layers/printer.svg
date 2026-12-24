@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="printer cups system-config-printer" data-hue="graphite">
+  <title>Print Settings</title>
+  <g data-glass="0.35" data-lift="0.6"><rect x="334" y="216" width="356" height="260" rx="48"/></g>
+  <g data-lift="1.2"><rect x="204" y="396" width="616" height="284" rx="84"/></g>
+  <g data-fill="paper" data-lift="2"><rect x="320" y="568" width="384" height="240" rx="44"/></g>
+  <g data-fill="ink" data-lift="2.1" data-print=""><path d="M400 652H624M400 728H548" fill="none" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"/></g>
+</svg>

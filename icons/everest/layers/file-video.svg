@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="video-x-generic video-mp4 everest-file-video" data-context="mimetypes" data-tile="none" data-hue="magenta">
+  <title>Video</title>
+  <g data-fill="paper" data-lift="0.4"><path d="M312 104H590L800 314V836Q800 920 716 920H308Q224 920 224 836V188Q224 104 308 104Z"/></g>
+  <g data-fill="bright" data-glass="0.25" data-lift="1.2"><path d="M590 104L800 314H668Q590 314 590 236Z"/></g>
+  <g data-fill="deep" data-lift="1"><path d="M412 478Q412 432 454 456L672 590Q706 614 672 638L454 772Q412 796 412 750Z"/></g>
+</svg>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="plain" data-hue="graphite">
+  <title>Plain</title>
+  <g data-glass="0.7" data-lift="0.6"><rect x="226" y="236" width="572" height="552" rx="104"/></g>
+  <g data-lift="1.5"><path d="M330 368H452M330 464H510M330 560H416M330 656H476" fill="none" stroke-width="52" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <g data-glass="0.45" data-lift="1.5"><path d="M548 368H690M606 464H690M512 560H640" fill="none" stroke-width="52" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <g data-fill="yellow" data-lift="2.4"><rect x="612" y="596" width="46" height="128" rx="23"/></g>
+</svg>

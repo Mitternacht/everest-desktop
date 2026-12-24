@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="" data-context="shell" data-hue="graphite">
+  <title>Trackpad</title>
+  <g data-glass="0.5" data-lift="0.7"><rect x="196" y="226" width="632" height="572" rx="118"/></g>
+  <g data-fill="ink" data-lift="0.8" data-print=""><path d="M196 612H828M512 612V798" fill="none" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <g data-lift="1.7"><circle cx="512" cy="418" r="84"/></g>
+</svg>

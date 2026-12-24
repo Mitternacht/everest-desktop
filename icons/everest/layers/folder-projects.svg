@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="folder-development folder-projects folder-code everest-folder-projects" data-context="places" data-tile="none" data-hue="accent">
+  <title>Projects</title>
+  <g data-fill="deep" data-lift="0"><path d="M88 268Q88 196 160 196H350Q382 196 404 220L444 264H864Q936 264 936 336V760Q936 832 864 832H160Q88 832 88 760Z"/></g>
+  <g data-fill="paper" data-lift="0.5"><rect x="156" y="318" width="712" height="380" rx="44"/></g>
+  <g data-fill="bright" data-glass="0.34" data-lift="1.1"><rect x="88" y="396" width="848" height="452" rx="76"/></g>
+  <g data-weight="0.1" data-fill="deep" data-lift="1.1" data-print=""><path d="M454 536L370 620L454 704M570 536L654 620L570 704" fill="none" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/></g>
+</svg>

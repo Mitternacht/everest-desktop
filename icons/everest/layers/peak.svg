@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="application-x-executable everest-peak everest" data-hue="accent">
+  <title>Application</title>
+  <g data-glass="0.5" data-lift="0.8"><path d="M196 742L428 372Q452 334 476 372L716 742Q734 772 698 772H214Q178 772 196 742Z"/></g>
+  <g data-glass="0.28" data-lift="1.3"><path d="M330 742L584 296Q610 252 636 296L846 688Q880 772 806 772H350Q312 772 330 742Z"/></g>
+  <g data-lift="1.5"><path d="M506 434L584 296Q610 252 636 296L716 446L656 412L612 470L566 418Z"/></g>
+</svg>

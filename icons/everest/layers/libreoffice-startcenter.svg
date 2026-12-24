@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="libreoffice-startcenter libreoffice-main libreoffice" data-hue="#18a303">
+  <title>LibreOffice</title>
+  <g data-glass="0.18" data-lift="1"><g transform="translate(512 512) scale(1.2312) translate(-256.00 -256.00)"><path transform="translate(256 256) scale(1.2) translate(-256 -256)" d="M120 76H326L412 162V416A20 20 0 0 1 392 436H120A20 20 0 0 1 100 416V96A20 20 0 0 1 120 76Z"/></g></g>
+  <g data-fill="ink" data-lift="1" data-print=""><g transform="translate(512 512) scale(1.2312) translate(-256.00 -256.00)"><rect transform="translate(256 256) scale(1.2) translate(-256 -256)" x="142" y="188" width="100" height="96" rx="16"/><rect transform="translate(256 256) scale(1.2) translate(-256 -256)" x="262" y="188" width="100" height="96" rx="16"/><rect transform="translate(256 256) scale(1.2) translate(-256 -256)" x="142" y="302" width="100" height="96" rx="16"/><rect transform="translate(256 256) scale(1.2) translate(-256 -256)" x="262" y="302" width="100" height="96" rx="16"/></g></g>
+</svg>

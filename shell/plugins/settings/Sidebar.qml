@@ -98,9 +98,25 @@ Item {
           width: Style.space(22)
           height: width
           radius: Style.space(6)
-          color: entry.modelData.tint
+          color: paneIcon.layered ? "transparent" : entry.modelData.tint
+
+          // The pane's own icon in a layered icon set. Its tile is as large as
+          // the badge, inside the margin every icon has for its shadow.
+          AppIcon {
+            id: paneIcon
+            visible: layered
+            anchors.centerIn: parent
+            width: Style.space(24)
+            height: width
+            icon: "pane-" + entry.modelData.id
+            hovered: pointer.containsMouse
+            pressed: pointer.pressed
+            pointerX: pointer.containsMouse ? mapFromItem(pointer, pointer.mouseX, pointer.mouseY).x / width : 0.5
+            pointerY: pointer.containsMouse ? mapFromItem(pointer, pointer.mouseX, pointer.mouseY).y / height : 0.5
+          }
 
           Text {
+            visible: !paneIcon.layered
             textFormat: Text.PlainText
             anchors.centerIn: parent
             text: String.fromCodePoint(entry.modelData.glyph)

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="netflix" data-hue="#151113">
+  <title>Netflix</title>
+  <g data-fill="#b1060f" data-lift="1"><g transform="translate(512 512) scale(1.3879) translate(-256.00 -255.75)"><path transform="translate(256 256) scale(1.2) translate(-256 -256) translate(88 88) scale(14)" d="M13.887 0v9.172l4.715 13.33V0h-4.715z"/><path transform="translate(256 256) scale(1.2) translate(-256 -256) translate(88 88) scale(14)" d="M5.398 1.5V24c1.873 -.225 2.81 -.312 4.715 -.398V14.83L5.398 1.5z"/></g></g>
+  <g data-fill="#e50914" data-lift="1.8"><g transform="translate(512 512) scale(1.3879) translate(-256.00 -255.75)"><path d='M145 54H224L367 457H288Z'/></g></g>
+</svg>

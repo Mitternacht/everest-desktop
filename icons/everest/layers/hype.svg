@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="hype" data-hue="orange">
+  <title>Hype</title>
+  <g data-glass="0.7" data-lift="0.5"><rect x="300" y="252" width="424" height="240" rx="60"/></g>
+  <g data-glass="0.45" data-lift="1.1"><rect x="254" y="326" width="516" height="280" rx="66"/></g>
+  <g data-lift="1.8"><rect x="206" y="412" width="612" height="344" rx="76"/></g>
+  <g data-fill="ink" data-lift="2" data-print=""><path d="M352 508L330 656M446 508L424 656M302 552H470M294 614H462M556 552H706M556 624H652" fill="none" stroke-width="38" stroke-linecap="round" stroke-linejoin="round"/></g>
+</svg>

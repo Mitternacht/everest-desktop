@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="" data-context="shell" data-hue="red">
+  <title>Notifications</title>
+  <g data-glass="0.3" data-lift="0.8"><path d="M430 742H594Q584 826 512 826T430 742Z"/></g>
+  <g data-lift="1.6"><path d="M512 208Q552 208 556 250Q700 290 700 456V560Q700 598 736 634Q770 676 716 676H308Q254 676 288 634Q324 598 324 560V456Q324 290 468 250Q472 208 512 208Z"/></g>
+</svg>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="org.gnome.Calendar x-office-calendar office-calendar calendar evolution-calendar org.gnome.Evolution" data-live="calendar" data-bleed="" data-hue="paper">
+  <title>Calendar</title>
+  <g data-fill="red" data-lift="0" data-print=""><path d="M40 40H984V334H40Z"/></g>
+  <g data-fill="paper" data-lift="1"><rect x="318" y="164" width="92" height="92" rx="46"/><rect x="614" y="164" width="92" height="92" rx="46"/></g>
+  <g data-weight="1" data-fill="#4a4d52" data-lift="0.8" data-print="" data-part="days"><circle cx="512" cy="456" r="34"/><circle cx="626" cy="456" r="34"/><circle cx="740" cy="456" r="34"/><circle cx="284" cy="570" r="34"/><circle cx="398" cy="570" r="34"/><circle cx="512" cy="570" r="34"/><circle cx="626" cy="570" r="34"/><circle cx="740" cy="570" r="34"/><circle cx="284" cy="684" r="34"/><circle cx="398" cy="684" r="34"/><circle cx="512" cy="684" r="34"/><circle cx="740" cy="684" r="34"/><circle cx="284" cy="798" r="34"/><circle cx="398" cy="798" r="34"/><circle cx="512" cy="798" r="34"/></g>
+  <g data-fill="red" data-lift="1.6" data-part="today"><circle cx="626" cy="684" r="58"/></g>
+</svg>

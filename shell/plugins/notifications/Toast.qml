@@ -308,7 +308,7 @@ Item {
       // glyph an Omarchy sender asked for, else the first letter of the source.
       Item {
         id: thumb
-        readonly property bool pictured: picture.status === Image.Ready && best !== ""
+        readonly property bool pictured: (faced ? face.status : picture.status) === Image.Ready && best !== ""
         readonly property bool glyphed: !pictured && String(card.row.glyph || "").length > 0
         readonly property bool lettered: !pictured && !glyphed && !card.anonymous && !card.glyphLed
         // A one-line toast keeps its glyph at text size beside the line.
@@ -353,6 +353,7 @@ Item {
           }
           return ""
         }
+        function skip(url) { if (url === best && failed < sources.length) failed += 1 }
         readonly property var sources: {
           var appsRevision = DesktopEntries.applications.values.length
           var want = Icons.candidates(card.row)
@@ -370,6 +371,8 @@ Item {
         readonly property string best: sources[failed] || ""
         readonly property bool photo: best !== "" && best === sent
         readonly property bool mono: !photo && Icons.isSymbolic(best)
+        // An app's own icon, drawn as the Dock draws it.
+        readonly property bool faced: best !== "" && !photo && !mono
 
         Rectangle {
           anchors.fill: parent
@@ -400,13 +403,32 @@ Item {
           font.pixelSize: (thumb.compact ? Style.font.icon : Style.font.displayLarge)
         }
 
+        AppIcon {
+          id: face
+          // It lifts once as its notification lands.
+          property bool landed: false
+          // At its full size from the start, or it would load again as the slot grows.
+          anchors.centerIn: parent
+          width: thumb.slot
+          height: thumb.slot
+          visible: thumb.pictured && thumb.faced
+          source: thumb.faced && !card.reloading ? thumb.best : ""
+          onStatusChanged: {
+            // Once this status has settled: changing the source while it does is a loop.
+            if (status === Image.Error) Qt.callLater(thumb.skip, thumb.best)
+            if (status !== Image.Ready || landed) return
+            landed = true
+            notice()
+          }
+        }
+
         Image {
           id: picture
           anchors.fill: parent
-          visible: thumb.pictured
-          source: card.reloading ? "" : thumb.best
+          visible: thumb.pictured && !thumb.faced
+          source: card.reloading || thumb.faced ? "" : thumb.best
           onStatusChanged: if (status === Image.Error && thumb.failed < thumb.sources.length) thumb.failed += 1
-          // A photo fills its square; an app icon keeps its own shape.
+          // A photo fills its square; a symbol keeps its own shape.
           fillMode: thumb.photo ? Image.PreserveAspectCrop : Image.PreserveAspectFit
           // Constant, so the slot resizing never reloads the image.
           sourceSize.width: thumb.slot * Screen.devicePixelRatio

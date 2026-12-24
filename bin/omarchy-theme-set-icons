@@ -15,6 +15,12 @@
 # of the default set. A set that isn't there draws nothing, which is how the
 # `original` set brings every app's own icon back.
 #
+# A layered set, such as Everest's, keeps flat shapes in layers/ instead, or
+# names in set.toml the set whose shapes it shows another way.
+# omarchy-theme-icon-layers draws those: finished icons here, folders and file
+# types beside them, and the bare layers the shell lights itself. A plain icon
+# of the same name in the set goes over a layered one. See docs/icons.md.
+#
 # This runs after the theme is on screen, so drawing icons never holds up a
 # switch. The icons render into a scratch dir and each one replaces its
 # predecessor in ~/.local/state/omarchy/current/icons with a rename, so an app
@@ -32,6 +38,7 @@
 CURRENT="$HOME/.local/state/omarchy/current"
 THEME="$CURRENT/theme"
 ICONS="$CURRENT/icons"
+LAYERS="$CURRENT/icon-layers"
 MODEL_FALLBACKS="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/agent-local/icons"
 LINKS="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/apps"
 
@@ -88,6 +95,29 @@ run_batched mv -t "$scratch/out" -- "${static_svgs[@]}" || exit 1
 omarchy-theme-set-templates --icons "$THEME" "$scratch/out" "$scratch/set"
 
 mkdir -p "$ICONS" "$LINKS"
+
+# Layered icons go in with the rest, except where the set has a plain icon or
+# the user put one of their own among the links.
+layered=0
+for dir in "$BUILT_IN_SET" "$USER_SET"; do
+  if [[ -d $dir/layers || -f $dir/set.toml ]]; then
+    layered=1
+  fi
+done
+if (( layered )); then
+  {
+    printf '%s\n' "${!selected[@]}"
+    find "$LINKS" -maxdepth 1 -name '*.svg' ! -xtype l ! -lname "$ICONS/*" ! -lname "$MODEL_FALLBACKS/*" -printf '%f\n'
+  } | sed 's/\.svg$//' >"$scratch/skip"
+  if ! omarchy-theme-color --file "$THEME/colors.toml" --all |
+    omarchy-theme-icon-layers --skip "$scratch/skip" "$scratch/out" "$LAYERS" "$BUILT_IN_SET" "$USER_SET"; then
+    layered=0
+  fi
+fi
+if (( ! layered )); then
+  rm -rf "$LAYERS"
+fi
+
 declare -A drawn=()
 rendered_svgs=("$scratch/out"/*.svg)
 missing_links=()
@@ -124,6 +154,34 @@ for icon in "$ICONS"/*.svg; do
   fi
 done
 
+# The Everest profile's GTK icon theme comes ahead of hicolor, so there the
+# layered set takes the place of its packaged drawings, folders and file types
+# included. A directory of the user's own in the way stays.
+everest_icons="${LINKS%/hicolor/*}/Everest"
+profile="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/everest-toolkit"
+on_everest=0
+if [[ -f $profile && $(<"$profile") == "enabled" ]]; then
+  on_everest=1
+fi
+for context in apps places mimetypes; do
+  link="$everest_icons/$context/scalable"
+  target="$LAYERS/$context"
+  if [[ $context == "apps" ]]; then
+    target="$ICONS"
+  fi
+  if (( layered && on_everest )); then
+    if [[ ! -e $link && ! -L $link ]]; then
+      mkdir -p "${link%/*}"
+      ln -s "$target" "$link"
+      links_changed=1
+    fi
+  elif [[ -L $link && $(readlink "$link") == "$target" ]]; then
+    rm "$link"
+    rmdir --ignore-fail-on-non-empty "${link%/*}" "$everest_icons"
+    links_changed=1
+  fi
+done
+
 draw_rev=${EPOCHREALTIME//[!0-9]/}
 links_rev=0
 if [[ -r $CURRENT/icons.revision ]]; then
@@ -135,3 +193,21 @@ if (( links_changed )); then
 fi
 
 printf '%s\t%s\n' "$draw_rev" "$links_rev" >"$CURRENT/icons.revision"
+
+# GTK keeps the icons it has loaded until its icon theme changes, so a running
+# app is told it did, and at once that it changed back. A window that draws in
+# between shows other icons for that one frame. A plain set has nothing in the
+# Everest theme, so it only needs this when it takes over from a layered one.
+# The theme is picked as in omarchy-theme-set-gnome.
+if (( on_everest && (layered || links_changed) )) && [[ -n ${DBUS_SESSION_BUS_ADDRESS:-} ]]; then
+  icon_theme="Adwaita"
+  if [[ -f $THEME/icons.theme ]]; then
+    icon_theme=$(<"$THEME/icons.theme")
+  elif (( layered )); then
+    icon_theme="Everest"
+  fi
+  if [[ $(gsettings get org.gnome.desktop.interface icon-theme 2>/dev/null) == "'$icon_theme'" ]]; then
+    gsettings set org.gnome.desktop.interface icon-theme "hicolor"
+  fi
+  gsettings set org.gnome.desktop.interface icon-theme "$icon_theme"
+fi

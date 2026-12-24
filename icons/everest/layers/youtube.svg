@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="youtube" data-hue="paper">
+  <title>YouTube</title>
+  <g data-fill="#ff0033" data-lift="1"><g transform="translate(512 512) scale(1.5385) translate(-255.50 -256.00)"><rect x='54' y='114' width='403' height='284' rx='96'/></g></g>
+  <g data-fill="#ffffff" data-lift="1.6"><g transform="translate(512 512) scale(1.5385) translate(-255.50 -256.00)"><path transform="translate(256 256) scale(1.2) translate(-256 -256) translate(88 88) scale(14)" d="M9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></g></g>
+</svg>

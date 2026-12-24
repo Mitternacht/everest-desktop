@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="fantasi" data-hue="green">
+  <title>Fantasi</title>
+  <g data-glass="0.45" data-lift="0.8"><rect x="246" y="372" width="58" height="250" rx="29"/><rect x="332" y="262" width="58" height="330" rx="29"/><rect x="418" y="330" width="58" height="262" rx="29"/><rect x="504" y="226" width="58" height="380" rx="29"/><rect x="590" y="290" width="58" height="330" rx="29"/><rect x="676" y="214" width="58" height="390" rx="29"/><rect x="762" y="330" width="58" height="230" rx="29"/></g>
+  <g data-lift="1.9"><path d="M204 654Q300 700 420 636T660 604T828 528V640Q800 742 660 740T420 772T204 744Z"/></g>
+</svg>
