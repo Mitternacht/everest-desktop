@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="chromium org.chromium.Chromium" data-hue="paper">
+  <title>Chromium</title>
+  <g data-fill="own" data-lift="1"><g transform="translate(512 512) scale(1.4640) translate(-256.00 -256.00)"><path transform="translate(256 256) scale(1.2) translate(-256 -256) translate(88 88) scale(14)" d="M12 6.545H22.69A12 12 0 0 0 1.931 5.47L7.276 14.727Z" fill="#1a73e8"/><path transform="translate(256 256) scale(1.2) translate(-256 -256) translate(88 88) scale(14)" d="M7.276 14.727L1.931 5.47A12 12 0 0 0 11.379 23.985L16.724 14.727Z" fill="#669df6"/><path transform="translate(256 256) scale(1.2) translate(-256 -256) translate(88 88) scale(14)" d="M16.724 14.727L11.379 23.985A12 12 0 0 0 22.69 6.545H12Z" fill="#a4c8fb"/></g></g>
+  <g data-fill="paper" data-lift="1" data-print=""><g transform="translate(512 512) scale(1.4640) translate(-256.00 -256.00)"><circle transform="translate(256 256) scale(1.2) translate(-256 -256) translate(88 88) scale(14)" cx="12" cy="12" r="5.455"/></g></g>
+  <g data-fill="#1a73e8" data-lift="1.6"><g transform="translate(512 512) scale(1.4640) translate(-256.00 -256.00)"><circle transform="translate(256 256) scale(1.2) translate(-256 -256) translate(88 88) scale(14)" cx="12" cy="12" r="4.364"/></g></g>
+</svg>

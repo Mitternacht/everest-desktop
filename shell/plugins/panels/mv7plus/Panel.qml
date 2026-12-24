@@ -349,50 +349,29 @@ Panel {
     elide: Text.ElideRight
   }
 
-  // Equal-width segmented control built from the kit's Button, so selected,
-  // hover and press states all come from the theme's shared tokens.
-  component Segmented: Row {
+  // The kit's group of options over the whole width, driven by the panel's own
+  // cursor.
+  component Segmented: ButtonGroup {
     id: seg
 
-    property var options: []
-    property string value: ""
     property bool hasCursor: false
-    property real fontSize: Style.font.body
     property real padY: Style.space(4)
-    readonly property int chipWidth: options.length > 0
-      ? Math.floor((width - spacing * (options.length - 1)) / options.length)
-      : 0
 
     signal picked(string value)
     signal chipHovered(int index)
 
+    focusable: false
+    fills: true
     spacing: Style.spacing.sm
-
-    Repeater {
-      model: seg.options
-
-      delegate: Button {
-        required property var modelData
-        required property int index
-        // The last chip absorbs the rounding remainder so the group ends flush.
-        width: index === seg.options.length - 1
-          ? seg.width - (seg.chipWidth + seg.spacing) * index
-          : seg.chipWidth
-        text: modelData.label
-        selected: modelData.value === seg.value
-        hasCursor: seg.hasCursor && selected
-        bordered: true
-        horizontalPadding: Style.spacing.sm
-        verticalPadding: seg.padY
-        foreground: root.foreground
-        background: root.background
-        accent: root.accent
-        fontFamily: root.fontFamily
-        fontSize: seg.fontSize
-        onClicked: seg.picked(modelData.value)
-        onHovered: function(isHovered) { if (isHovered) seg.chipHovered(index) }
-      }
-    }
+    horizontalPadding: Style.spacing.sm
+    verticalPadding: padY
+    foreground: root.foreground
+    background: root.background
+    accent: root.accent
+    fontFamily: root.fontFamily
+    cursorIndex: hasCursor ? selectedOptionIndex() : -1
+    onChanged: function(value) { seg.picked(value) }
+    onHovered: function(index, isHovered) { if (isHovered) seg.chipHovered(index) }
   }
 
   // One compact setting: label left, control right. The row is the cursor

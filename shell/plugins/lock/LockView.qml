@@ -44,6 +44,11 @@ Item {
     ? Border.surfaceSpec("lock", "border-error", Commons.Color.lock.borderError, root.outlineThickness, "border-alpha")
     : Border.surfaceSpec("lock", "border-active", Commons.Color.lock.borderActive, root.outlineThickness, "border-alpha")
 
+  // On liquid glass the field is a smoked pane over the wallpaper, which is
+  // softened less there: a lens needs something to bend.
+  readonly property bool glass: Style.liquidGlass && plate.available
+  readonly property color placeholderColor: glass ? Util.alpha(Commons.Color.lock.text, 0.8) : Commons.Color.lock.placeholder
+
   // A video wallpaper shows its still poster: nothing plays behind the lock.
   readonly property bool video: Util.isVideoPath(root.backgroundPath)
 
@@ -139,11 +144,12 @@ Item {
     }
 
     MultiEffect {
+      id: backdrop
       anchors.fill: wallpaper
       source: wallpaper
       autoPaddingEnabled: false
       blurEnabled: root.loadBackground && wallpaper.ready
-      blur: 1.0
+      blur: root.glass ? 0.3 : 1.0
       blurMax: 128
       blurMultiplier: 1.25
       contrast: -0.08
@@ -156,14 +162,25 @@ Item {
       onPositionChanged: root.wakeRequested()
     }
 
+    GlassPlate {
+      id: plate
+      anchors.fill: inputField
+      visible: root.glass
+      behind: backdrop
+      base: Commons.Color.lock.background
+      corner: height / 2
+      shadowSize: 24
+      transform: shakeTransform
+    }
+
     BorderSurface {
       id: inputField
       width: root.fieldWidth
       height: root.fieldHeight
       anchors.centerIn: parent
-      color: Commons.Color.lock.background
-      borderSpec: root.inputBorderSpec
-      radius: Style.cornerRadius
+      color: root.glass ? "transparent" : Commons.Color.lock.background
+      borderSpec: root.glass && !root.errorState ? Border.none() : root.inputBorderSpec
+      radius: root.glass ? height / 2 : Style.cornerRadius
       clip: true
 
       transform: Translate {
@@ -244,7 +261,7 @@ Item {
         anchors.fill: passwordInput
         text: root.authenticatingPassword ? Commons.I18n.t("lock.checking") : (root.failureMessage.length > 0 ? root.failureMessage : root.placeholderText)
         visible: passwordInput.text.length === 0
-        color: root.authenticatingPassword ? Commons.Color.lock.text : (root.failureMessage.length > 0 ? Commons.Color.lock.textError : Commons.Color.lock.placeholder)
+        color: root.authenticatingPassword ? Commons.Color.lock.text : (root.failureMessage.length > 0 ? Commons.Color.lock.textError : root.placeholderColor)
         font.family: Style.font.family
         font.pixelSize: root.fieldFontSize
         font.italic: !root.authenticatingPassword && root.failureMessage.length > 0
@@ -263,11 +280,12 @@ Item {
         objectName: "fingerprintIndicator"
         textFormat: Text.PlainText
         anchors.right: parent.right
-        anchors.rightMargin: inputField.borderRight + 18
+        // The glass has no border but for an error: the icon stays put.
+        anchors.rightMargin: (root.glass ? root.outlineThickness : inputField.borderRight) + 18
         anchors.verticalCenter: parent.verticalCenter
         visible: root.fingerprintConfigured
         text: root.fingerprintUnavailable ? "󰺱" : "󰈷"
-        color: root.fingerprintUnavailable ? Commons.Color.lock.textError : Commons.Color.lock.placeholder
+        color: root.fingerprintUnavailable ? Commons.Color.lock.textError : root.placeholderColor
         font.family: Style.font.family
         font.pixelSize: Math.round(root.fieldFontSize * 1.1)
         horizontalAlignment: Text.AlignHCenter

@@ -95,3 +95,41 @@ assertEqual(wire.grownRadius(12, 16, 0.5, half, 1), 55, 'a round shape travels a
 assertEqual(wire.grownRadius(12, 16, 1, card, 1), 16, 'and has squared off when it lands')
 assert(wire.grownRadius(12, 16, 0.8, half, 1) > 14.8 && wire.grownRadius(12, 16, 0.8, half, 1) < 55, 'squaring off over the last stretch')
 JS
+
+# The controls' glass. Its shaders are compiled by hand (dev/shaders/build), so
+# an edit without a build would ship the old picture.
+(cd "$ROOT/shell/Ui/shaders" && sha256sum --quiet -c SOURCES.sha256) >/dev/null 2>&1 ||
+  fail "the shell's compiled shaders match their sources" "run dev/shaders/build and commit the .qsb files"
+pass "the shell's compiled shaders match their sources"
+
+run_node_test <<'JS'
+// Shared by every control, so it is a QML library, which Node cannot load as is.
+const source = require('fs').readFileSync(path.join(root, 'shell/Ui/LiquidGlass.js'), 'utf8').replace(/^\.pragma library/, '')
+const liquid = new Function(`${source}; return { SPRINGS, step, gooey }`)()
+const settle = (spring, seconds) => {
+  let at = { offset: -1, speed: 0 }
+  let most = -1
+  for (let t = 0; t < 2; t += seconds) {
+    at = liquid.step(at.offset, at.speed, spring.omega, spring.zeta, seconds)
+    most = Math.max(most, at.offset)
+  }
+  return { rest: Math.abs(at.offset), past: most }
+}
+for (const name of ['press', 'drag', 'slide', 'knob', 'value', 'attach']) {
+  const fast = settle(liquid.SPRINGS[name], 1 / 120)
+  const slow = settle(liquid.SPRINGS[name], 1 / 30)
+  assert(fast.rest < 0.001 && slow.rest < 0.001, `the ${name} spring comes to rest at any frame rate`, `${fast.rest} ${slow.rest}`)
+  assert(Math.abs(fast.past - slow.past) < 0.02, `the ${name} spring runs as far past at 30 frames a second as at 120`, `${fast.past} ${slow.past}`)
+}
+
+// A list pouring out of the trigger above it, and out of one below it.
+const trigger = { x: 0, y: 0, width: 200, height: 30 }
+const list = { x: 0, y: 34, width: 200, height: 180 }
+const landed = liquid.gooey(1, 0, trigger, list, 12)
+assertDeepEqual([landed.x, landed.y, landed.width, landed.height, landed.radius, landed.softness].map(Math.round), [0, 34, 200, 180, 12, 0],
+  'a list that has landed is where it was laid out, and lets go of its trigger')
+const first = liquid.gooey(0, 1, trigger, list, 12)
+assert(first.y >= 0 && first.y + first.height <= 30, 'it starts inside the trigger', JSON.stringify(first))
+const above = liquid.gooey(1, 0, { x: 0, y: 200, width: 200, height: 30 }, { x: 0, y: 16, width: 200, height: 180 }, 12)
+assertDeepEqual([above.y, above.height].map(Math.round), [16, 180], 'one that opens upward lands too')
+JS

@@ -152,6 +152,7 @@ Item {
   readonly property color glowWarm: root.shifted(root.phaseColor, 0.14, 0.0)
   readonly property color ink: Commons.Color.popups.text
   readonly property color mist: Commons.Color.background
+  readonly property bool onGlass: glass.liquidAvailable
   readonly property bool darkMist: root.mist.hslLightness < 0.5
   readonly property string lightBlend: root.darkMist ? "lighter" : "source-over"
   readonly property color glowCore: root.darkMist
@@ -306,7 +307,7 @@ Item {
 
   OverlayWindow {
     id: panel
-    shown: root.opened || root.presence > 0
+    shown: root.opened || root.presence > 0 || glass.present
     shownKeyboardFocus: root.confirmation ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     WlrLayershell.namespace: "omarchy-voice"
     mask: Region {
@@ -315,15 +316,29 @@ Item {
       Region { item: replyPreview.visible ? replyPreview : null }
     }
 
+    OverlayGlass {
+      id: glass
+      layerWindow: panel
+      shell: root.shell
+      shown: root.opened || root.presence > 0
+      merge: Style.space(22)
+      GlassCard { item: commandPreview; radius: commandPreview.radius; order: 0 }
+      GlassCard { item: replyPreview; radius: replyPreview.radius; order: 1; strength: replyPreview.opacity }
+      // What the effect draws stands on glass where it says: `plates`.
+      LayerMaterialShape { item: effectLoader.plates[0] || null; radius: item ? item.radius : 0; order: 2; strength: root.presence }
+      LayerMaterialShape { item: effectLoader.plates[1] || null; radius: item ? item.radius : 0; order: 3; strength: root.presence }
+    }
+
     Rectangle {
       id: commandPreview
       visible: root.confirmation !== ""
       anchors { top: parent.top; topMargin: 48; horizontalCenter: parent.horizontalCenter }
       width: Math.min(parent.width - 32, 780)
       height: Math.min(parent.height / 3, commandText.implicitHeight + 24)
-      color: Commons.Color.background
+      color: glass.fill(Commons.Color.background)
+      border.width: glass.liquidAvailable ? 0 : 1
       border.color: Commons.Color.accent
-      radius: 8
+      radius: glass.corner(8, Style.space(20))
       focus: visible
       onVisibleChanged: if (visible) forceActiveFocus()
       Keys.onEscapePressed: event => {
@@ -359,9 +374,10 @@ Item {
       anchors { bottom: parent.bottom; bottomMargin: Style.space(116); horizontalCenter: parent.horizontalCenter }
       width: Math.min(parent.width - Style.space(32), Style.space(620))
       height: Math.min(parent.height / 2, replyBody.implicitHeight + Style.space(24))
-      color: Commons.Color.background
+      color: glass.fill(Commons.Color.background)
+      border.width: glass.liquidAvailable ? 0 : 1
       border.color: Commons.Color.accent
-      radius: Style.space(8)
+      radius: glass.corner(Style.space(8), Style.space(20))
 
       Flickable {
         anchors { fill: parent; margins: Style.space(12) }
@@ -393,6 +409,7 @@ Item {
     Loader {
       id: effectLoader
       anchors.fill: parent
+      readonly property var plates: item && item.plates ? item.plates : []
 
       function loadActiveEffect() {
         setSource(root.effectSource, { hud: root })

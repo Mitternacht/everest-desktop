@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="omasnap applets-screenshooter org.gnome.Screenshot" data-hue="pink">
+  <title>Omasnap</title>
+  <g data-glass="0.6" data-lift="0.7"><rect x="292" y="292" width="440" height="440" rx="76"/></g>
+  <g data-lift="1.6"><path d="M226 372V300Q226 226 300 226H372M652 226H724Q798 226 798 300V372M798 652V724Q798 798 724 798H652M372 798H300Q226 798 226 724V652" fill="none" stroke-width="62" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <g data-lift="2.4"><circle cx="512" cy="512" r="104"/></g>
+</svg>

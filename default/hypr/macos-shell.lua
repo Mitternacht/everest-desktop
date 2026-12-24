@@ -5,7 +5,8 @@ end
 
 -- The reserved strip has only wallpaper behind it. A low tint over it reads as
 -- glass at no cost; a full-width acrylic lens bends light along the bar's
--- edges into a bright band.
+-- edges into a bright band. Liquid glass turns the blur back on for the
+-- capsules under the bar's widgets (macos-materials.lua).
 hl.layer_rule({ name = "everest-quiet-bar", match = { namespace = "^omarchy-bar$" }, blur = false, no_anim = true })
 
 hl.layer_rule({ name = "everest-osd-material", match = { namespace = "^omarchy-osd$" }, blur = true, ignore_alpha = 0.2, no_anim = true })
@@ -81,6 +82,15 @@ hl.layer_rule({
 hl.layer_rule({
   name = "everest-panel-material",
   match = { namespace = "^omarchy-keyboard-card-.+$" },
+  blur = true,
+  ignore_alpha = 0.2,
+  no_anim = true,
+})
+
+-- A bar widget's card, and the bar's tooltips (shell/Ui/GlassPopup.qml).
+hl.layer_rule({
+  name = "everest-popup-material",
+  match = { namespace = "^everest-(popup-.+|bar-tooltip)$" },
   blur = true,
   ignore_alpha = 0.2,
   no_anim = true,

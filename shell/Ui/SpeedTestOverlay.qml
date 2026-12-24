@@ -27,6 +27,7 @@ PanelWindow {
   property string unit: "Mbps"
   property string title: ""
   property string layerNamespace: "omarchy-speed-test"
+  property var shell: null
   property string runAgainTooltip: Commons.I18n.t("speedtest.measureAgain")
   property real leftValue: 0
   property real rightValue: 0
@@ -34,6 +35,8 @@ PanelWindow {
   property bool rightLive: false
   property string error: ""
   property bool open: false
+  // Closed, but its glass is still on its way out.
+  readonly property bool leaving: !open && glass.present
   // Full-scale latch points for the dials, smallest first. The first stop is
   // the base scale a fresh run starts from.
   property var scaleStops: [100, 250, 500, 1000, 2500, 5000, 10000]
@@ -70,12 +73,15 @@ PanelWindow {
   }
 
   // The scrim below is a fixed near-black regardless of theme, so text and
-  // ticks on it need a fixed light palette, not the themed bar.foreground.
-  readonly property color onScrim: "white"
-  readonly property color onScrimDim: Qt.rgba(1, 1, 1, 0.55)
-  readonly property color onScrimUrgent: "#ff6b6b"
+  // ticks on it need a fixed light palette, not the themed bar.foreground. On
+  // glass, which follows the theme, they wear the theme's.
+  readonly property color onScrim: glass.liquidAvailable ? Commons.Color.foreground : "white"
+  readonly property color onScrimDim: Util.alpha(onScrim, glass.liquidAvailable ? Style.glassSecondaryOpacity : 0.55)
+  readonly property color onScrimUrgent: glass.liquidAvailable ? Style.legibleInk(Commons.Color.urgent, Commons.Color.foreground, true) : "#ff6b6b"
 
-  visible: open
+  // On its way out it has let go of the keyboard and the pointer.
+  visible: open || glass.present
+  mask: Region { item: root.open ? backdrop : null }
   // The window is instantiated hidden, so re-acquire focus after mapping and
   // fire the ignition sweep once the surface is actually on screen.
   onOpenChanged: {
@@ -91,14 +97,30 @@ PanelWindow {
   exclusionMode: ExclusionMode.Ignore
   WlrLayershell.namespace: root.layerNamespace
   WlrLayershell.layer: WlrLayer.Overlay
-  WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+  WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+
+  // Each dial is a round of glass and the two lean into each other; what is
+  // written between and below them has a drop of its own.
+  OverlayGlass {
+    id: glass
+    layerWindow: root
+    shell: root.shell
+    shown: root.open
+    merge: Style.space(30)
+    GlassCard { item: leftDial.plate; radius: leftDial.plate.width / 2; order: 0 }
+    GlassCard { item: rightDial.plate; radius: rightDial.plate.width / 2; order: 1 }
+    GlassCard { item: titlePill; radius: titlePill.height / 2; order: 2 }
+    GlassCard { item: againPill; radius: againPill.height / 2; order: 3; strength: againButton.opacity }
+    GlassCard { item: errorPill; radius: Math.min(errorPill.height / 2, Style.space(16)); order: 4 }
+  }
 
   // Deep scrim: with no card behind them, the floating dials need the
   // backdrop to carry the contrast on any wallpaper, like the near-black
   // panel behind a real cluster.
   Rectangle {
+    id: backdrop
     anchors.fill: parent
-    color: Qt.rgba(0, 0, 0, 0.78)
+    color: glass.scrim(Qt.rgba(0, 0, 0, 0.78))
 
     MouseArea {
       anchors.fill: parent
@@ -132,7 +154,8 @@ PanelWindow {
       ColumnLayout {
         id: content
         anchors.fill: parent
-        spacing: Style.space(16)
+        spacing: Style.space(glass.liquidAvailable ? 30 : 16)
+        opacity: glass.reveal
 
         Text {
           textFormat: Text.PlainText
@@ -142,8 +165,10 @@ PanelWindow {
           font.family: root.fontFamily
           font.pixelSize: Style.font.caption
           font.weight: Font.DemiBold
-          Layout.fillWidth: true
+          Layout.fillWidth: !glass.liquidAvailable
+          Layout.alignment: Qt.AlignHCenter
           horizontalAlignment: Text.AlignHCenter
+          Drop { id: titlePill }
         }
 
         Row {
@@ -168,6 +193,9 @@ PanelWindow {
         // Centered on the dial pair. Fades rather than unmounts while a run
         // is in flight, so the cluster never shifts.
         Button {
+          id: againButton
+          Drop { id: againPill; sides: 0; ends: 0 }
+          rimLight: glass.liquid ? 0 : 1
           text: Commons.I18n.t("speedtest.runAgain")
           tooltipText: root.runAgainTooltip
           bordered: true
@@ -197,9 +225,21 @@ PanelWindow {
           Layout.fillWidth: true
           Layout.maximumWidth: Style.space(440)
           horizontalAlignment: Text.AlignHCenter
+          Drop { id: errorPill }
         }
       }
     }
+  }
+
+  // Where a line of text's own drop of glass goes: a little past it.
+  component Drop: Item {
+    property real sides: Style.space(14)
+    property real ends: Style.space(7)
+    anchors.fill: parent
+    anchors.leftMargin: -sides
+    anchors.rightMargin: -sides
+    anchors.topMargin: -ends
+    anchors.bottomMargin: -ends
   }
 
   // One floating cluster dial: an open 270° scale with the gap at the
@@ -221,9 +261,9 @@ PanelWindow {
     readonly property int tickCount: 46
     readonly property real arcWidth: Style.space(4)
     readonly property real arcRadius: diameter / 2 - arcWidth
-    readonly property color trackColor: Qt.rgba(1, 1, 1, 0.14)
-    readonly property color minorTickColor: Qt.rgba(1, 1, 1, 0.12)
-    readonly property color majorTickColor: Qt.rgba(1, 1, 1, 0.3)
+    readonly property color trackColor: Util.alpha(root.onScrim, 0.14)
+    readonly property color minorTickColor: Util.alpha(root.onScrim, 0.12)
+    readonly property color majorTickColor: Util.alpha(root.onScrim, 0.3)
     // The dial that isn't measuring yet sits dimmed until it gets a figure.
     readonly property bool engaged: live || value > 0
 
@@ -235,9 +275,19 @@ PanelWindow {
     readonly property real fraction: fullScale > 0 ? Math.max(0, Math.min(1, shown / fullScale)) : 0
     readonly property bool arcVisible: fraction > 0.004
 
+    // Where its round of glass goes: past the scale, so the label at its foot
+    // is inside the rim, and near enough to the other dial's to run into it.
+    readonly property Item plate: plateRoom
+
     width: diameter
     height: diameter
     opacity: engaged ? 1 : 0.5
+
+    Item {
+      id: plateRoom
+      anchors.fill: parent
+      anchors.margins: -Style.space(20)
+    }
 
     Behavior on opacity {
       NumberAnimation { duration: Style.duration(240); easing.type: Easing.OutCubic }

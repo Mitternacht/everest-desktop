@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="" data-context="shell" data-hue="magenta">
+  <title>Appearance</title>
+  <g data-glass="0.3" data-lift="0.8"><path fill-rule="evenodd" d="M212 512A300 300 0 1 0 812 512A300 300 0 1 0 212 512ZM284 512A228 228 0 1 0 740 512A228 228 0 1 0 284 512Z"/></g>
+  <g data-lift="1.5"><path d="M512 212A300 300 0 0 1 512 812Z"/></g>
+</svg>

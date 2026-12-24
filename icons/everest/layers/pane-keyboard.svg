@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="" data-context="shell" data-hue="graphite">
+  <title>Keyboard</title>
+  <g data-glass="0.55" data-lift="0.7"><rect x="168" y="292" width="688" height="440" rx="104"/></g>
+  <g data-lift="1.5"><rect x="250" y="372" width="92" height="88" rx="26"/><rect x="394" y="372" width="92" height="88" rx="26"/><rect x="538" y="372" width="92" height="88" rx="26"/><rect x="682" y="372" width="92" height="88" rx="26"/><rect x="250" y="498" width="92" height="88" rx="26"/><rect x="394" y="498" width="92" height="88" rx="26"/><rect x="538" y="498" width="92" height="88" rx="26"/><rect x="682" y="498" width="92" height="88" rx="26"/><rect x="330" y="620" width="364" height="58" rx="29"/></g>
+</svg>

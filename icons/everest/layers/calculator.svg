@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="omacalc org.gnome.Calculator gnome-calculator accessories-calculator everest-calculator" data-hue="orange">
+  <title>Calculator</title>
+  <g data-glass=".55" data-lift="1.2"><rect x="238" y="238" width="258" height="258" rx="72"/><rect x="528" y="238" width="258" height="258" rx="72"/><rect x="238" y="528" width="258" height="258" rx="72"/></g>
+  <g data-lift="1.2"><path d="M367 307V427M307 367H427M597 367H717M325 615L409 699M409 615L325 699" fill="none" stroke-width="54" stroke-linecap="round"/></g>
+  <g data-lift="1.2"><rect x="528" y="528" width="258" height="258" rx="72"/></g>
+  <g data-fill="ink" data-print="" data-lift="1.2"><path d="M603 620H711M603 694H711" fill="none" stroke-width="54" stroke-linecap="round"/></g>
+</svg>

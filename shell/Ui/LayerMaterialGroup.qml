@@ -37,11 +37,15 @@ Item {
   // now instead of forgetting the layer, which would hand it back to the
   // layer rule's blur. Only while liquid glass is available.
   property bool keepRegistered: false
+  // The same for a layer that covers more than its glass, a strip or a whole
+  // screen, and has a blur rule only for the sake of these shapes: as long as
+  // it is up it has glass inside them or none, whether the group is active and
+  // even with layer geometry switched off in Settings.
+  property bool onlyShapes: false
 
   readonly property int geometryApi: Number(Quickshell.env("OMARCHY_MATERIAL_GEOMETRY_API") || 0)
   readonly property bool groupApi: geometryApi >= 4
-  readonly property bool geometryEnabled: !Style.reduceMotion && !!shell && !!shell.shellConfig
-    && !!shell.shellConfig.materials && shell.shellConfig.materials.layerGeometry === true
+  readonly property bool geometryEnabled: !Style.reduceMotion && Util.layerGeometry(shell)
   // As on LayerMaterial: `liquid` is true exactly when the compositor draws
   // the rim, shadow and lens of this group's shapes.
   readonly property bool liquidAvailable: groupApi && geometryEnabled && Style.liquidGlass
@@ -52,7 +56,10 @@ Item {
   readonly property int shadowReach: 40
   readonly property string layerNamespace: layerWindow ? layerWindow.WlrLayershell.namespace : ""
   readonly property string monitorName: layerWindow && layerWindow.screen ? layerWindow.screen.name : ""
-  readonly property bool mapped: !!layerWindow && layerWindow.visible && root.active
+  readonly property bool onScreen: !!layerWindow && layerWindow.visible
+  readonly property bool mapped: onScreen && root.active
+  readonly property bool drawing: liquidAvailable && mapped
+  readonly property bool holding: onlyShapes && onScreen && groupApi && Style.liquidGlass
   property string publishedKey: ""
   property string publishedCommand: ""
   property bool updateQueued: false
@@ -96,14 +103,14 @@ Item {
     updateQueued = false
     if (destroying) return
     var key = Wire.key(layerNamespace, monitorName)
-    if (!liquidAvailable || !mapped || !layerNamespace || !monitorName) {
+    if ((!drawing && !holding) || !layerNamespace || !monitorName) {
       clear()
       return
     }
     if (publishedKey && publishedKey !== key) clear()
 
     var shapes = []
-    for (var i = 0; i < members.length; i++) {
+    for (var i = 0; drawing && i < members.length; i++) {
       var member = members[i].shape
       if (!member || !member.publishable) continue
       var rect = member.shapeRect
@@ -112,7 +119,7 @@ Item {
                     order: member.order, sequence: members[i].sequence })
     }
     shapes = Wire.orderShapes(shapes)
-    if (shapes.length === 0 && !keepRegistered) {
+    if (shapes.length === 0 && !keepRegistered && !holding) {
       clear()
       return
     }
@@ -133,7 +140,7 @@ Item {
   // Below liquid there is nothing to send and nothing of ours to take back.
   function queueUpdate() {
     if (updateQueued || destroying) return
-    if (!liquidAvailable && !publishedKey) return
+    if (!liquidAvailable && !holding && !publishedKey) return
     updateQueued = true
     Qt.callLater(root.publish)
   }
@@ -142,11 +149,15 @@ Item {
   // hands its layer to a LayerMaterial in the same turn (or takes it from
   // one) never erases what the other publishes.
   onLiquidAvailableChanged: {
-    if (!liquidAvailable) clear()
+    if (!liquidAvailable && !holding) clear()
     queueUpdate()
   }
   onMappedChanged: {
-    if (!mapped) clear()
+    if (!mapped && !holding) clear()
+    queueUpdate()
+  }
+  onHoldingChanged: {
+    if (!holding && !drawing) clear()
     queueUpdate()
   }
   onLayerNamespaceChanged: queueUpdate()

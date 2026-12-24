@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="rawmakase" data-hue="#3b4a44">
+  <title>RAWmakase</title>
+  <g data-fill="#17211d" data-lift="0.8"><g transform="translate(512 512) scale(1.6316) translate(-256.00 -256.00)"><circle cx='256' cy='256' r='190'/></g></g>
+  <g data-fill="paper" data-lift="1.4"><g transform="translate(512 512) scale(1.6316) translate(-256.00 -256.00)"><circle transform="translate(256 256) scale(1.2) translate(-256 -256) translate(256 256) scale(.528) translate(-512 -512)" cx="512" cy="512" r="262"/></g></g>
+  <g data-fill="#ff8a4a" data-lift="2"><g transform="translate(512 512) scale(1.6316) translate(-256.00 -256.00)"><circle transform="translate(256 256) scale(1.2) translate(-256 -256) translate(256 256) scale(.528) translate(-512 -512)" cx="512" cy="512" r="158"/></g></g>
+</svg>

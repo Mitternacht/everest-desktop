@@ -40,6 +40,9 @@ TextField {
   readonly property bool _hot: hovered || hasCursor
   readonly property var _borderSpec: Border.controlSpec(_focused ? "focus" : (_hot ? "hover-cursor" : "normal"), root.foreground, root.accent)
 
+  // On glass focus is a ring outside the field, so its text stays where it is.
+  readonly property var _edge: body.available ? Border.none() : _borderSpec
+
   readonly property bool _masked: password && !revealed
 
   // The password dot (U+25CF) is wider than a monospace cell, so masked
@@ -56,14 +59,22 @@ TextField {
   placeholderTextColor: Style.secondaryInk(foreground)
 
   readonly property real _trailingPadding: Math.max(horizontalPadding, trailingPadding)
-  leftPadding: (LayoutMirroring.enabled ? _trailingPadding : horizontalPadding) + Border.left(_borderSpec)
-  rightPadding: (LayoutMirroring.enabled ? horizontalPadding : _trailingPadding) + Border.right(_borderSpec)
-  topPadding: verticalPadding + Border.top(_borderSpec)
-  bottomPadding: verticalPadding + Border.bottom(_borderSpec)
+  leftPadding: (LayoutMirroring.enabled ? _trailingPadding : horizontalPadding) + Border.left(_edge)
+  rightPadding: (LayoutMirroring.enabled ? horizontalPadding : _trailingPadding) + Border.right(_edge)
+  topPadding: verticalPadding + Border.top(_edge)
+  bottomPadding: verticalPadding + Border.bottom(_edge)
 
   background: BorderSurface {
-    color: Style.controlFill(root._focused, root._hot, root.foreground, root.accent)
-    borderSpec: root._borderSpec
+    color: body.available ? "transparent" : Style.controlFill(root._focused, root._hot, root.foreground, root.accent)
+    borderSpec: body.available ? Border.none() : root._borderSpec
     radius: Style.cornerRadius
+
+    GlassField {
+      id: body
+      hot: root._hot
+      focused: root._focused
+      foreground: root.foreground
+      accent: root.accent
+    }
   }
 }

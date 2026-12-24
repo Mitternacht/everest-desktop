@@ -225,6 +225,13 @@ PanelWindow {
               radius: Style.space(10)
               color: cellMouse.containsMouse ? Util.alpha(Commons.Color.foreground, 0.1) : "transparent"
 
+              AppIcon {
+                anchors.fill: thumb
+                visible: !thumb.picture
+                source: visible && popup.dock ? popup.dock.themedIcon(Extras.fileIconNames(cell.modelData.name, cell.modelData.isDir)) : ""
+                hovered: cellMouse.containsMouse
+              }
+
               Image {
                 id: thumb
                 readonly property bool picture: !cell.modelData.isDir && Extras.isImage(cell.modelData.name)
@@ -233,8 +240,7 @@ PanelWindow {
                 y: Style.space(8)
                 width: Style.space(56)
                 height: width
-                source: picture ? Util.fileUrl(cell.modelData.path)
-                  : popup.dock ? popup.dock.themedIcon(Extras.fileIconNames(cell.modelData.name, cell.modelData.isDir)) : ""
+                source: picture ? Util.fileUrl(cell.modelData.path) : ""
                 sourceSize: Qt.size(width * 2, height * 2)
                 fillMode: Image.PreserveAspectFit
                 asynchronous: true
@@ -286,8 +292,16 @@ PanelWindow {
       }
     }
 
+    LayerMaterialGroup {
+      id: confirmGlass
+      layerWindow: popup
+      shell: popup.dock ? popup.dock.shell : null
+      active: confirm.opened
+    }
+
     ConfirmDialog {
       id: confirm
+      layerGroup: confirmGlass
       anchors.fill: parent
       opened: popup.mode === "confirm" && popup.wanted
       message: Commons.I18n.t("dock.emptyTrashConfirm")

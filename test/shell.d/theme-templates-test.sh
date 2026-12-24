@@ -133,8 +133,11 @@ printf 'drawn\n' >"$sets/papercraft/gliff.svg"
 ln -s "$test_tmp/gone/omacalc.svg" "$apps/omacalc.svg"
 mkdir -p "$test_tmp/stubs"
 printf '#!/bin/bash\nexit 0\n' >"$test_tmp/stubs/omarchy-notification-send"
-chmod +x "$test_tmp/stubs/omarchy-notification-send"
-icons() { HOME="$home" XDG_DATA_HOME="$home/.local/share" OMARCHY_PATH="$ROOT" PATH="$test_tmp/stubs:$ROOT/bin:$PATH" "$ROOT/bin/omarchy-$1" "${@:2}"; }
+cp "$test_tmp/stubs/omarchy-notification-send" "$test_tmp/stubs/gsettings"
+chmod +x "$test_tmp/stubs/"*
+# Without the session's bus: the scratch home does not keep gsettings from
+# writing the icon theme of the desktop someone is using.
+icons() { env -u DBUS_SESSION_BUS_ADDRESS HOME="$home" XDG_DATA_HOME="$home/.local/share" OMARCHY_PATH="$ROOT" PATH="$test_tmp/stubs:$ROOT/bin:$PATH" "$ROOT/bin/omarchy-$1" "${@:2}"; }
 set_icons() { icons theme-set-icons; }
 set_icons
 for tpl in "$ROOT"/icons/papercraft/*.tpl; do
@@ -214,6 +217,48 @@ for set in "$ROOT"/icons/*/; do
   done
 done
 pass "every built-in icon set draws its icons with all their colors resolved"
+
+# A layered set keeps flat shapes and the light is added when it is drawn: once
+# as finished icons for every app, and once as bare layers for the shell. A set
+# that names a base shows the base's icons another way, with its own on top.
+layers="$state/icon-layers"
+look() { jq -r "$1" "$layers/layers.json"; }
+icons icons-set Everest
+[[ $(look .appearance) == "dark" ]] || fail "a layered set follows a dark theme"
+[[ $(look '.names["foot"]') == "terminal" && -L $apps/foot.svg && -f $layers/sheets/terminal.svg ]] || fail "a layered icon goes by every name apps ask for it by"
+[[ -f $layers/places/user-trash.svg && ! -e $state/icons/user-trash.svg ]] || fail "a layered set's folders stay out of the app icons"
+[[ $(<"$apps/omacut.svg") == "mine" && $(look '.names["omacut"]') == "null" ]] || fail "a layered set leaves an icon the user put there, in the shell too"
+mkdir -p "$sets/smoke/layers"
+printf 'base = "everest"\nappearance = "tinted"\n' >"$sets/smoke/set.toml"
+printf 'plain\n' >"$sets/smoke/imv.svg"
+printf '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="custom-app" data-hue="green"><title>Custom</title><g><path d="M200 200H800V800Z"/></g></svg>\n' >"$sets/smoke/layers/custom.svg"
+printf '<svg xmlns="http://www.w3.org/2000/svg"><g data-lift="nan"/></svg>\n' >"$sets/smoke/layers/broken.svg"
+mkdir "$sets/smoke/layers/directory.svg"
+icons icons-set Smoke 2>/dev/null
+[[ $(look '.icons | has("custom") and (has("broken") or has("directory") | not)') == "true" ]] || fail "a source that cannot be drawn is left out and the rest are kept"
+[[ $(look .appearance) == "tinted" && -L $apps/custom-app.svg && -L $apps/foot.svg ]] || fail "a set over a layered base shows both sets' icons its own way"
+[[ $(<"$apps/imv.svg") == "plain" && $(look '.names["imv"]') == "null" ]] || fail "a plain icon in a layered set goes over the layered one"
+ln -s "$sets/smoke/layers/custom.svg" "$sets/smoke/layers/linked.svg"
+sed -i 's/custom-app/linked-app/' "$sets/smoke/layers/custom.svg"
+mv "$sets/smoke/layers/custom.svg" "$test_tmp/custom.svg"
+ln -sfn "$test_tmp/custom.svg" "$sets/smoke/layers/linked.svg"
+mkdir "$sets/smoke/.git"
+set_icons
+[[ ! -e $apps/linked-app.svg ]] || fail "a cloned layered set's symlinks are left out"
+rm -r "$sets/smoke"
+pass "a layered set is drawn for apps and, in layers, for the shell"
+
+# On the Everest profile the set also stands in for the packaged GTK theme.
+everest_theme="$home/.local/share/icons/Everest"
+mkdir -p "$home/.config/omarchy" "$everest_theme/places/scalable"
+printf 'enabled\n' >"$home/.config/omarchy/everest-toolkit"
+icons icons-set Everest
+[[ $(readlink "$everest_theme/apps/scalable") == "$state/icons" && -f $everest_theme/mimetypes/scalable/text-x-generic.svg ]] || fail "Everest's icon theme shows the layered set"
+[[ -d $everest_theme/places/scalable && ! -L $everest_theme/places/scalable ]] || fail "a user's own Everest icons stay in place"
+icons icons-set Papercraft
+[[ ! -e $layers && ! -L $everest_theme/apps/scalable && -d $everest_theme/places/scalable ]] || fail "a plain set takes the layers and their links away"
+rm -r "$home/.config/omarchy/everest-toolkit" "$everest_theme"
+pass "Everest's icon theme follows the layered set and gives way to a plain one"
 
 # A draw that waits its turn draws the set that is current when its turn
 # comes, so an older pick never lands after a newer one.
@@ -337,6 +382,8 @@ printf 'accent = "nope"\nbackground = "#1a1b26"\nforeground = "#a9b1d6"\n' >"$st
 set_icons
 [[ ! -e $state/icons/omawrite.svg && ! -L $apps/omawrite.svg ]] || fail "a theme that can't draw app icons brings the packaged ones back"
 [[ $(<"$state/icons/gliff.svg") == "drawn" ]] || fail "an icon that needs no colors stays under a theme that can't draw the rest"
+icons icons-set Everest
+[[ ! -e $state/icon-layers && ! -L $apps/foot.svg ]] || fail "a theme without a readable accent has no layered icons"
 pass "a theme that can't draw app icons brings the packaged ones back"
 
 if timeout 2s "$ROOT/bin/omarchy-theme-color" --file >/dev/null 2>&1; then

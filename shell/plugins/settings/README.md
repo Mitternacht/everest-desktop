@@ -39,7 +39,7 @@ A pane is a QML file named in `SettingsModel.js`, built on `SettingsPage`, `Sett
 
 ## Material
 
-The sidebar is the theme's `glass.tint` at `glass.panel-alpha` over the compositor's window blur. `LayerMaterial` is not used: it publishes shapes for layer-shell surfaces, and this is a toplevel window.
+The window is one slab of the compositor's window glass. Where the desktop draws liquid glass (`Style.glassControls`), the page is the theme's background at 40% over that glass, the titlebar takes the same see-through background (`settings_slab` in `default/hypr/macos-materials.lua`), and the sidebar and every group are panes with a hairline rim of their own (`GlassPad`). Elsewhere the page is opaque and only the sidebar is the theme's `glass.tint` at `glass.panel-alpha`. `LayerMaterial` is not used: it publishes shapes for layer-shell surfaces, and this is a toplevel window.
 
 ## Names
 

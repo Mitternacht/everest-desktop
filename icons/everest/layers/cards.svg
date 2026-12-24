@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="cards" data-hue="red">
+  <title>Cards</title>
+  <g data-glass="0.5" data-lift="0.7"><rect x="300" y="226" width="376" height="540" rx="76" transform="rotate(-12 488 496)"/></g>
+  <g data-fill="paper" data-lift="1.7"><rect x="360" y="256" width="376" height="540" rx="76" transform="rotate(7 548 526)"/></g>
+  <g data-fill="ink" data-lift="1.8" data-print=""><path d="M548 382Q596 456 646 500Q690 548 648 594T564 584Q566 626 594 660H502Q530 626 532 584Q490 636 448 594T450 500Q500 456 548 382Z" transform="rotate(7 548 526)"/></g>
+</svg>

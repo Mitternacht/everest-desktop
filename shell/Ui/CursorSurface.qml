@@ -27,8 +27,10 @@ BorderSurface {
 
   radius: Style.cornerRadius
 
-  color: hasCursor ? fill : (current ? currentFill : "transparent")
-  borderSpec: root.hasCursor
+  // On liquid glass the highlight is a pane of glass with a lit rim.
+  readonly property color shade: hasCursor ? fill : (current ? currentFill : "transparent")
+  color: pane.glass ? "transparent" : shade
+  borderSpec: pane.glass ? Border.none() : root.hasCursor
     ? Border.controlSpec("hover-cursor", root.foreground, root.accent)
     : (root.current
       ? Border.controlSpec("selected", root.foreground, root.accent)
@@ -38,5 +40,15 @@ BorderSurface {
 
   Behavior on color {
     ColorAnimation { duration: Style.duration(60) }
+  }
+
+  GlassPad {
+    id: pane
+    visible: glass
+    swells: false
+    corner: Math.min(root.radius, root.height / 2)
+    rim: root.hasCursor ? 0.8 : root.current || root.bordered ? 0.5 : 0
+    fill: root.shade
+    Behavior on fill { ColorAnimation { duration: Style.duration(60) } }
   }
 }

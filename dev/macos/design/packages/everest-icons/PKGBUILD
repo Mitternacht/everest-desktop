@@ -1,8 +1,8 @@
 # First-party original SVG artwork; no upstream installer or network sources.
 pkgname=everest-icons
 pkgver=20261102
-pkgrel=5
-pkgdesc='Original Summit glass application, folder and file icons for Everest'
+pkgrel=7
+pkgdesc='Original layered glass application, folder and file icons for Everest'
 arch=('any')
 license=('MIT')
 depends=('adwaita-icon-theme' 'hicolor-icon-theme')
@@ -12,6 +12,9 @@ source=(
   'everest-agent.svg'
   'everest-browser.svg'
   'everest-calculator.svg'
+  'everest-calendar.svg'
+  'everest-clock.svg'
+  'everest-file-app.svg'
   'everest-file-archive.svg'
   'everest-file-audio.svg'
   'everest-file-code.svg'
@@ -21,96 +24,108 @@ source=(
   'everest-file-video.svg'
   'everest-file.svg'
   'everest-files.svg'
+  'everest-folder-desktop.svg'
   'everest-folder-documents.svg'
   'everest-folder-downloads.svg'
   'everest-folder-home.svg'
   'everest-folder-music.svg'
   'everest-folder-pictures.svg'
   'everest-folder-projects.svg'
+  'everest-folder-public.svg'
+  'everest-folder-remote.svg'
   'everest-folder-videos.svg'
   'everest-folder.svg'
   'everest-notes.svg'
   'everest-peak.svg'
   'everest-settings.svg'
   'everest-terminal.svg'
+  'everest-trash-full.svg'
   'everest-trash.svg'
   'index.theme'
 )
 sha256sums=(
   'bd215b60ce62565f0ba6e91ae7f229f9843a7b49c303ce955e7af4532f553345'
-  'd376b0dbeda6b9779f1bd5711e6958599f64d358b2d07c4d6feff5a3d63d4a3d'
-  '8eb7f515c1e3f569481fb41e9c98f921f598879831a2c51285e4fd22e79ce2c4'
-  '807d5c3765480139d986ad29f3cb77882ade66e37dc8def82395e1d1df75b2b0'
-  '1bd3fdb03507ca416f68b6f17aac5380bc26c7931574a131cfd417ca527aec25'
-  '705a6a9ccddab947c8669223269e1db12da28ab073f6309b892af799eb31acdd'
-  '5df6fabf144fce55d0087703c40f960a098786c2009927d921eba6a8aacfa517'
-  '7108e0cabb02558c8457f425ac2808bce0e0b9041fff330b2b7c4f61754a1e1c'
-  'eca6f8f84dd4777314b4018213608b8983c320bbb738490c67611a730b0feb83'
-  '322b873d140f7eec15fc5165633f957fc7a49ffe095195ce1f0c9d3396dd8510'
-  'e1ada913855c405ed40c360d9d79594e0c3abd49ad3ef9c3d866533431461196'
-  'cc4a540043c886c8af81c0a7afe0a45fc7b666cc8a7274a04e80a0867055123e'
-  '0a3b610b6c375ca9d95f756b0eba548bfb3c047a46fa9a7a40ba9e3c6e58fe68'
-  '18394aedb712acc9da7558249712367c21b3e765fe508a5070583d0e22820ee8'
-  '476577c8e8e6eb399f836ff928b79ec2fa37cbc7b90e6ba05f061f4c9fa83e03'
-  '71fdc493db3d9f9047b85a0cda744f06b539ac264e1a40ad3a7c807a8c0aa2ab'
-  '36682ff0b4cb2858033e820188bf7b6aeb9d2f8b6ce918a97f5bd37e84fa5651'
-  'e80d63f782fef68d92b0cfc94ea4d9f9ca0571391e768a0925918fe5abf574d6'
-  'aa62b88b275ec4395bc7afbd6942a3a9bf7f256383e5774bad2907e18152276b'
-  '3743fe9a933c30c92104b8c50288b99a40cb6a445b9f13db9d3d7825cddb91b4'
-  'c8833bc58864c67709734a1543765ae079b4cf226284fc4e0969851a768fae9c'
-  '7e2ecf97b7f3381adb7d493cd5c40967777e8d488ebd75169b76ca5952411a95'
-  '84f59dd6cfac655999804c04e0c841d98c3fc93a9d1f8ac1148f4a81e97aaeec'
-  'd370188ccf060dc6ab0054ff2c8e0ea576d698771e070f65e2ac3d2ce524f7f3'
-  '8029875b82f809d528ac417e4a33c7a0a26ca4abc6f1acbe41833d7e110f0752'
-  'ce9d3069b629f4fd05c747cc9b00ef2bba1633a7a6b7f3837cf7bf727bc3865e'
-  '10aeba768f4911169dc0582b1aa8ff90ff9e75b6ffaaf35593a0ab45345e09f7'
+  '1dce4d25444751bb1d940719a87197a9a396c2ef75c5d21b913b37d8ceeb4982'
+  '5d48f18a30e40863eadd7e84cf1b9bc03a490006f902af9115baf4a9511b7305'
+  'f7b5923c67fd81823da3fc0be0b70dc19d52e4aab643abf1be683e79437648fa'
+  'f856e46fbdd349b676ae991a08f29a09334e901c9f22cf0c67d2d2049a0f3989'
+  '630b237b34be1e01d0ae8431defde1eb604111be2d0a4c433d183247edd19ad4'
+  '10c4e5e5274fd766a882530938163d04901b0ce8dcf942acb1ebfdcc55b55a39'
+  '282c13a2b7fba20155c713ab5a7d29256af7e9e9c64bcaeaef8dd54aa54c67d1'
+  '5c2f0be57c91583f682c15b97e8dae64ca18003f55d1eafd88e1122a17ea2f1c'
+  'df4f3f889b0e4efdeeb2dbfb50fa01b9b885c5c2af483ab867311e2c82a14787'
+  '05a574efcdc760702ec8eab57b8aecb1433f8ddd090cfbf7e22d2bf71d87f990'
+  'fcf268c61ae717c5f614edc86adce75d95e9cb38a796b4d9a2d47622c86a6155'
+  '004dc91980a444be26dad1165a693d0f938c1ad8d85dccc4772bddb1ec05f16c'
+  'b5ea16afa30fd17523bee89f4bd1d61f0bbf312b2786d70b906a98cfcc9d5e89'
+  '67198fa8208f2b2ad910c4c684608e37e324e2ed6b045b11ed233fce99f03333'
+  'db6fe336a5d024df64e1be69d95e35bf0d5edb03c8252307800e8a0a18d8374a'
+  'ec5a3eec4ca258303d395d703350ec4485e8d34053a59720d246ef1e308f439d'
+  '394aad27a5c945f5996534b0c48f3803f3c663820af1508171bc7a403a3cf213'
+  'dd9dd539a2c3b0df6fc3d0f1719dcb6284cb6b81d3156a80d0be07b52ff7b4c0'
+  '4e752180221c91b0b44f889767a6ea0e97a22c3c541b5a06684fb238851835e4'
+  'e080e49a3906a982c3610cf87e1534ad233345676048c50cea435ea374be5751'
+  'ad91df734ce6dc36f68ff0f51bdd01c7763d937634679129dc5554c53f187a55'
+  '44b9a526e7710213a408ed64d7444d05c7dc4172a46fec3dda9d284997daef55'
+  'be0a7764fa1e9c92b41cc510b148c187569778c1f758590fd12fb7e93a831cf7'
+  '35be2b6e05d803b3e965c7999044cab2c7a0cdd98e1a872df7b4863049026c1d'
+  '36257b15d7d55559727b2ecd474a6a46bd6b71269c01238e569e1b030d04a242'
+  '2c401c64a4193ffc234150492874564eb31d54eeebe706e0c16bf6899b3e3fc1'
+  '4fc733764c744168434f6968dbb153df60c10272c75d41ceed2b140e854503dc'
+  'd3b695f68fe5a5630502fa27d8f0c48378d87a5d2b498ff0d5c8f28421abda0c'
+  '8b45ccb8d42c873e6d22fb041b83b05c5ad8a0e98a7021b74d8f73b1b7a88acf'
+  '45471aa422f1b4fcc6d9315964e3123120c817b345fab2f657637636ef2435ac'
+  '44e083cdb91d8ae0d58515f322735472ff9f5be03e60040cd04598bcb93e1dbf'
+  'a4f3ec7e0038da84d3dd4e0905bc15dc010188dbcea7017e9bc95fbc3fd0223f'
+  'c3e9e007bbe9f19c02845c1045ee61b1f85f92099121caca10cbf6a155502357'
 )
 
 package() {
-  local target="$pkgdir/usr/share/icons/Everest" name
+  local target="$pkgdir/usr/share/icons/Everest"
   install -Dm644 "$srcdir/index.theme" "$target/index.theme"
-  for name in everest-peak everest-files everest-browser everest-agent everest-terminal everest-calculator everest-notes everest-settings; do
-    install -Dm644 "$srcdir/$name.svg" "$target/apps/scalable/$name.svg"
-  done
-  for name in folder folder-documents folder-downloads folder-pictures folder-music folder-videos folder-projects folder-home trash; do
-    install -Dm644 "$srcdir/everest-$name.svg" "$target/places/scalable/everest-$name.svg"
-  done
-  for name in file file-text file-image file-audio file-video file-code file-archive file-pdf; do
-    install -Dm644 "$srcdir/everest-$name.svg" "$target/mimetypes/scalable/everest-$name.svg"
-  done
 
-  alias_icon() {
-    local directory=$1 artwork=$2 alias
+  # An icon, and every other name programs ask for it by.
+  install_icon() {
+    local directory="$target/$1/scalable" artwork=$2 alias
     shift 2
+    install -Dm644 "$srcdir/$artwork.svg" "$directory/$artwork.svg"
     for alias in "$@"; do
-      ln -s "$artwork.svg" "$target/$directory/scalable/$alias.svg"
+      ln -s "$artwork.svg" "$directory/$alias.svg"
     done
   }
-  alias_icon apps everest-files org.gnome.Nautilus system-file-manager file-manager nautilus folio
-  alias_icon apps everest-terminal foot footclient utilities-terminal terminal org.gnome.Terminal xdg-terminal-exec omarchy-terminal
-  alias_icon apps everest-browser omarchy-browser web-browser
-  alias_icon apps everest-agent omarchy-agent
-  alias_icon apps everest-calculator omacalc org.gnome.Calculator gnome-calculator accessories-calculator
-  alias_icon apps everest-notes omawrite org.gnome.TextEditor org.gnome.gedit gedit accessories-text-editor text-editor
-  alias_icon apps everest-settings preferences-system systemsettings org.gnome.Settings
-  alias_icon apps everest-peak application-x-executable
-  alias_icon places everest-folder folder folder-open folder-remote folder-saved-search inode-directory folder-desktop user-desktop
-  alias_icon places everest-folder-home user-home folder-home
-  alias_icon places everest-folder-documents folder-documents folder-templates
-  alias_icon places everest-folder-downloads folder-download folder-downloads
-  alias_icon places everest-folder-pictures folder-pictures
-  alias_icon places everest-folder-music folder-music
-  alias_icon places everest-folder-videos folder-videos
-  alias_icon places everest-folder-projects folder-development folder-projects
-  alias_icon places everest-trash user-trash user-trash-full
-  alias_icon mimetypes everest-file application-octet-stream unknown
-  alias_icon mimetypes everest-file-text text-x-generic text-plain application-rtf
-  alias_icon mimetypes everest-file-image image-x-generic image-png image-jpeg image-svg+xml
-  alias_icon mimetypes everest-file-audio audio-x-generic audio-mpeg audio-flac
-  alias_icon mimetypes everest-file-video video-x-generic video-mp4
-  alias_icon mimetypes everest-file-code text-x-script text-x-python text-html text-css application-javascript application-json application-x-shellscript
-  alias_icon mimetypes everest-file-archive package-x-generic application-zip application-x-tar application-x-compressed-tar
-  alias_icon mimetypes everest-file-pdf application-pdf
+  # Written by render-package-icons.py.
+  install_icon apps everest-peak application-x-executable everest
+  install_icon apps everest-files folio org.gnome.Nautilus nautilus system-file-manager file-manager
+  install_icon apps everest-browser omarchy-browser web-browser internet-web-browser map-globe applications-internet
+  install_icon apps everest-agent omarchy-agent
+  install_icon apps everest-terminal foot footclient utilities-terminal terminal org.gnome.Terminal xdg-terminal-exec omarchy-terminal
+  install_icon apps everest-calculator omacalc org.gnome.Calculator gnome-calculator accessories-calculator
+  install_icon apps everest-notes omawrite org.gnome.TextEditor org.gnome.gedit gedit accessories-text-editor text-editor
+  install_icon apps everest-settings preferences-system systemsettings org.gnome.Settings
+  install_icon apps everest-calendar org.gnome.Calendar x-office-calendar office-calendar calendar evolution-calendar org.gnome.Evolution
+  install_icon apps everest-clock org.gnome.clocks clock clocks preferences-system-time gnome-clocks
+  install_icon places everest-folder folder folder-open folder-saved-search inode-directory folder-new
+  install_icon places everest-folder-desktop user-desktop folder-desktop
+  install_icon places everest-folder-documents folder-documents folder-templates
+  install_icon places everest-folder-downloads folder-download folder-downloads
+  install_icon places everest-folder-home user-home folder-home
+  install_icon places everest-folder-music folder-music folder-sound
+  install_icon places everest-folder-pictures folder-pictures folder-image
+  install_icon places everest-folder-projects folder-development folder-projects folder-code
+  install_icon places everest-folder-public folder-publicshare folder-public
+  install_icon places everest-folder-remote folder-remote network-server network-workgroup folder-network
+  install_icon places everest-folder-videos folder-videos folder-video
+  install_icon places everest-trash user-trash trash-empty
+  install_icon places everest-trash-full user-trash-full trash-full
+  install_icon mimetypes everest-file application-octet-stream unknown text-x-preview
+  install_icon mimetypes everest-file-app application-x-sharedlib application-vnd.appimage application-x-desktop
+  install_icon mimetypes everest-file-archive package-x-generic application-zip application-x-tar application-x-compressed-tar
+  install_icon mimetypes everest-file-audio audio-x-generic audio-mpeg audio-flac
+  install_icon mimetypes everest-file-code text-x-script text-x-python text-html text-css application-javascript application-json application-x-shellscript application-x-executable-script
+  install_icon mimetypes everest-file-image image-x-generic image-png image-jpeg image-svg+xml
+  install_icon mimetypes everest-file-pdf application-pdf
+  install_icon mimetypes everest-file-text text-x-generic text-plain application-rtf x-office-document
+  install_icon mimetypes everest-file-video video-x-generic video-mp4
   install -Dm644 "$srcdir/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   gtk-update-icon-cache -t -f "$target"
 }

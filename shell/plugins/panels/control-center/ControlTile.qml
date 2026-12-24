@@ -26,6 +26,11 @@ BorderSurface {
   // What stands on the platter fades in by this once its glass has landed.
   property real reveal: 1
   readonly property bool hot: mouse.containsMouse && available
+  // Under the pointer the glass swells, and lights up where it is pressed; the
+  // compositor's shape of the tile swells along by these.
+  readonly property bool lively: glass && Style.glassControls && pad.available
+  readonly property real swellX: lively ? pad.reachX : 0
+  readonly property real swellY: lively ? pad.reachY : 0
   readonly property real fillAlpha: !glass ? (hot ? 0.12 : 0.07)
     : hot && mouse.pressed ? 0.14 : hot ? 0.11 : 0.04
   // A compact tile's title and state sit on its lower edge, so the states of a
@@ -46,14 +51,28 @@ BorderSurface {
 
   implicitHeight: root.compact ? root.compactHeight : Style.space(64)
   radius: Style.space(18)
-  color: Util.alpha(Commons.Color.foreground, root.fillAlpha)
-  borderSpec: root.hasCursor ? Border.flat(Util.alpha(Commons.Color.accent, 0.8), 1) : Border.none()
+  color: root.lively ? "transparent" : Util.alpha(Commons.Color.foreground, root.fillAlpha)
+  borderSpec: root.hasCursor ? Border.flat(Style.focusInk(Commons.Color.accent), 2) : Border.none()
   opacity: (available ? 1 : 0.6) * reveal
 
   Accessible.role: Accessible.CheckBox
   Accessible.name: title + ", " + subtitle
   Accessible.checkable: true
   Accessible.checked: checked
+
+  GlassPad {
+    id: pad
+    visible: root.lively
+    hovered: root.hot
+    pressed: root.hot && mouse.pressed && !root.busy
+    pressX: mouse.mouseX
+    pressY: mouse.mouseY
+    corner: root.radius
+    fill: Util.alpha(Commons.Color.foreground, root.hot ? 0.065 : 0.03)
+    rim: 0
+
+    Behavior on fill { ColorAnimation { duration: Style.duration(120); easing.type: Easing.InOutQuad } }
+  }
 
   MouseArea {
     id: mouse
@@ -73,7 +92,8 @@ BorderSurface {
     width: Style.space(root.compact ? 34 : 38)
     height: width
     radius: width / 2
-    x: Style.space(root.compact ? 12 : 13)
+    anchors.left: parent.left
+    anchors.leftMargin: Style.space(root.compact ? 12 : 13)
     y: root.compact ? Style.space(12) : Math.round((root.height - height) / 2)
     color: root.checked ? root.activeColor : Util.alpha(Commons.Color.foreground, 0.12)
     Behavior on color {

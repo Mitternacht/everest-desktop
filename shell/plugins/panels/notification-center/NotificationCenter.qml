@@ -498,9 +498,18 @@ Panel {
     height: Style.space(26)
     radius: height / 2
     opacity: enabled ? 1 : 0.5
-    color: checked ? activeColor : Util.alpha(Commons.Color.foreground, pillMouse.containsMouse ? (root.opticalMaterial ? Style.glassFillLimit : 0.18) : 0.1)
+    readonly property color tone: checked ? activeColor : Util.alpha(Commons.Color.foreground, pillMouse.containsMouse ? (root.opticalMaterial ? Style.glassFillLimit : 0.18) : 0.1)
+    color: pillPad.glass ? "transparent" : tone
     Behavior on color {
       ColorAnimation { duration: Style.duration(160); easing.type: Easing.OutCubic }
+    }
+
+    GlassPad {
+      id: pillPad
+      visible: glass
+      mouse: pillMouse
+      fill: pill.tone
+      Behavior on fill { ColorAnimation { duration: Style.duration(160); easing.type: Easing.OutCubic } }
     }
 
     Accessible.role: pill.glyph !== "" ? Accessible.CheckBox : Accessible.Button

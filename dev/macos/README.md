@@ -10,7 +10,7 @@ This opt-in desktop combines familiar Command-style window and application behav
 | Hyprutils | `0.14.3-1.1`, matching native analytic spring implementation |
 | Hymission | `0.13.0-1.5`, source `8eec039db1b6f22a7ea569ec62e484daa5a44ae3`, ABI guard, explicit search, keyboard focus/release fixes, responsive exit, reduced-motion policy and an App Exposé class filter |
 | Titlebars | `0.7.4-1.5`, source `7e901cb8f3e9b5c04fac26ffc36a93f209307521`, opt-in client minimize capability and request routing; screen-edge snap zones and preview, frame placement, button-menu events and the minimize flight |
-| Toolkit | `everest-gtk-theme 20261102-4` and original `everest-icons 20261102-4`, pinned recipes/checksums and license files |
+| Toolkit | `everest-gtk-theme 20261102-4` and original `everest-icons 20261102-7`, pinned recipes/checksums and license files |
 | Desktop | This fork's single Quickshell process, opt-in app switcher and Control Center, default `everest-dark` and paired `everest` themes |
 
 Native recipes require exact compositor headers/packages; plugins compare the complete running/header ABI before installing hooks. The material extension changes blur shape without changing existing class layouts or hook signatures. The shell submits bounded logical card geometry only when it changes. On the `1.4` core a layer registers a group of up to 16 shapes and the compositor draws them as [liquid glass](packages/hyprland-0.57/README.md#everest-liquid-glass): one lens pass over a reduced-resolution backdrop, with the rim light, the shadow and the necks between merging shapes. Virtio's alpha-format workaround requires an explicit VM marker.

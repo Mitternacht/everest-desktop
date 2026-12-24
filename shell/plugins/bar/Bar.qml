@@ -118,8 +118,16 @@ Item {
   // moves.
   readonly property bool consoleFading: consoleBlendAnimation.running || consoleBlend !== (consoleShown ? 1 : 0)
 
+  // A bar without a background of its own stands on liquid glass where the
+  // compositor draws it: a capsule under each group of widgets, which bends the
+  // wallpaper at its rim. The capsule keeps the theme's text readable by
+  // itself, so neither the wallpaper's own text color nor the mist is needed.
+  readonly property bool capsules: (requestedTransparent || glassy) && Style.liquidGlass && !Style.reduceMotion
+    && Number(Quickshell.env("OMARCHY_MATERIAL_GEOMETRY_API") || 0) >= 4
+    && Util.layerGeometry(shell)
+
   // Alpha is mixed too, so translucent theme text stays translucent.
-  property color barForeground: useTransparentForeground ? Util.mix(transparentForeground, themeForeground, consoleBlend) : themeForeground
+  property color barForeground: capsules ? Commons.Color.foreground : useTransparentForeground ? Util.mix(transparentForeground, themeForeground, consoleBlend) : themeForeground
   property bool foregroundAnimationWanted: true
   readonly property bool foregroundAnimationEnabled: foregroundAnimationWanted && !consoleFading
   property color background: Commons.Color.bar.background
@@ -1909,7 +1917,7 @@ Item {
   // on the bar's one color fade. It is tinted with the bar's fill color. A
   // background switch's cover sits above the mist windows and draws the mist
   // itself from these (BackgroundIntro).
-  property real mistLevel: barMist && !barHidden ? 1 : 0
+  property real mistLevel: barMist && !barHidden && !capsules ? 1 : 0
   Behavior on mistLevel { NumberAnimation { duration: root.colorFadeDuration; easing.type: root.colorFadeEasing } }
   function mistDepthFor(screen) {
     return Math.round(thicknessFor(screen) * 1.5)
@@ -1945,6 +1953,37 @@ Item {
       opacity: root.mistLevel
       tint: root.background
       edge: root.position
+    }
+  }
+
+  // The glass under one group of widgets: from `start` along the bar, `length`
+  // long, a hair in from the bar's edges and rounded to a capsule. Its ends
+  // follow the group on a spring, so it flows as widgets come and go.
+  component BarCapsule: Item {
+    id: capsule
+
+    property LayerMaterialGroup glass: null
+    property real start: 0
+    property real length: 0
+    property int order: 0
+    readonly property real reach: Style.space(5)
+    readonly property real inset: Style.space(3)
+    readonly property bool wanted: root.capsules && length > Style.space(6)
+
+    GlassSpring { id: head; springs: root.capsules; target: capsule.start - capsule.reach; rate: 24; firmness: 0.62; precision: 0.05 }
+    GlassSpring { id: tail; springs: root.capsules; target: capsule.start + capsule.length + capsule.reach; rate: 24; firmness: 0.62; precision: 0.05 }
+
+    x: root.vertical ? inset : head.value
+    y: root.vertical ? head.value : inset
+    width: root.vertical ? parent.width - inset * 2 : Math.max(0, tail.value - head.value)
+    height: root.vertical ? Math.max(0, tail.value - head.value) : parent.height - inset * 2
+
+    LayerMaterialShape {
+      group: capsule.glass
+      item: capsule
+      active: capsule.wanted
+      radius: Math.min(capsule.width, capsule.height) / 2
+      order: capsule.order
     }
   }
 
@@ -2166,6 +2205,34 @@ Item {
       id: noInputRegion
     }
 
+    // The widget under the pointer, for the light that follows it along the
+    // bar. Kept once the pointer leaves, so the light fades where it was.
+    property var hotSlot: null
+    property bool hot: false
+    // What a capsule's end takes of the bar beyond its widgets.
+    readonly property real capsuleRoom: root.capsules ? Style.space(4) : 0
+    function noteHover(slot, hovered) {
+      if (hovered) {
+        if (!hot) hotPlace.fresh = true
+        hotSlot = slot
+        hot = true
+      } else if (hotSlot === slot) {
+        hot = false
+      }
+    }
+
+    LayerMaterialGroup {
+      id: barGlass
+      layerWindow: barWindow
+      shell: root.shell
+      active: root.capsules && barWindow.settle === "" && !barWindow.resizeDue
+      onlyShapes: true
+      // The strip ends at the capsules' feet: there is no room for a shadow.
+      shadow: false
+      merge: Style.space(10)
+      strength: 1 - root.consoleBlend
+    }
+
     // The bar itself, along its screen edge.
     Item {
       id: barStrip
@@ -2178,7 +2245,7 @@ Item {
 
       Rectangle {
         anchors.fill: parent
-        color: root.transparent ? "transparent" : (root.glassy ? root.glassBackground : root.background)
+        color: root.transparent || root.capsules ? "transparent" : (root.glassy ? root.glassBackground : root.background)
       }
 
       // Fills a clear or glassy bar with the theme background while the Quake
@@ -2191,6 +2258,44 @@ Item {
         opacity: root.consoleBlend
       }
 
+      // The light under the pointer glides from widget to widget and swells a
+      // little as it lands; pressed, it lights up where the press is.
+      Item {
+        id: hotPlace
+        readonly property bool wanted: root.capsules && barWindow.hot && !!barWindow.hotSlot && !barWindow.dragActive
+        property bool fresh: true
+        readonly property rect spot: {
+          var slot = barWindow.hotSlot
+          // Read only to re-run when the widget, or its section, moves.
+          // qmllint disable confusing-expression-statement
+          hotWatcher.transform
+          // qmllint enable confusing-expression-statement
+          return slot ? slot.mapToItem(barStrip, Qt.rect(0, 0, slot.width, slot.height)) : Qt.rect(0, 0, 0, 0)
+        }
+        TransformWatcher { id: hotWatcher; a: barStrip; b: barWindow.hotSlot || null }
+        readonly property real inset: Style.space(4) + 1
+        visible: opacity > 0
+        opacity: wanted ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: Style.duration(hotPlace.wanted ? 90 : 160); easing.type: Easing.OutCubic } }
+
+        onSpotChanged: if (fresh) { hotStart.jump(hotStart.target); hotLength.jump(hotLength.target); fresh = false }
+        GlassSpring { id: hotStart; springs: root.capsules; target: root.vertical ? hotPlace.spot.y : hotPlace.spot.x; rate: 26; firmness: 0.62; precision: 0.05 }
+        GlassSpring { id: hotLength; springs: root.capsules; target: root.vertical ? hotPlace.spot.height : hotPlace.spot.width; rate: 22; firmness: 0.55; precision: 0.05 }
+
+        x: root.vertical ? inset : hotStart.value
+        y: root.vertical ? hotStart.value : inset
+        width: root.vertical ? barStrip.width - inset * 2 : hotLength.value
+        height: root.vertical ? hotLength.value : barStrip.height - inset * 2
+
+        GlassPad {
+          visible: root.capsules
+          pressed: hotPlace.wanted && barWindow.hotSlot.pressing === true
+          corner: Math.min(width, height) / 2
+          fill: Util.alpha(root.barForeground, 0.12)
+          rim: 0.7
+        }
+      }
+
       Loader {
         id: barContent
         anchors.fill: parent
@@ -2198,7 +2303,7 @@ Item {
         // On a clear bar a theme can lift its text and symbols off the
         // wallpaper with a soft shadow, light under dark text.
         readonly property real shadowAlpha: Commons.Color.pickAlpha("bar.text-shadow-alpha", 0)
-        layer.enabled: root.transparent && shadowAlpha > 0
+        layer.enabled: root.transparent && !root.capsules && shadowAlpha > 0
         layer.effect: MultiEffect {
           readonly property bool lightText: root.barForeground.r * 0.2126 + root.barForeground.g * 0.7152 + root.barForeground.b * 0.0722 > 0.5
           autoPaddingEnabled: false
@@ -2213,80 +2318,63 @@ Item {
       }
     }
 
-    PopupWindow {
+    // The name of the icon under the pointer, on glass of its own that swells
+    // into place beside the bar.
+    GlassPopup {
       id: tooltipWindow
 
-      visible: root.tooltipShown && root.tooltipTarget !== null && root.tooltipText !== "" && root.targetBelongsToWindow(root.tooltipTarget, barWindow)
-      color: "transparent"
-      implicitWidth: Math.ceil(tooltipBubble.implicitWidth)
-      implicitHeight: Math.ceil(tooltipBubble.implicitHeight)
+      readonly property bool wanted: root.tooltipShown && root.tooltipTarget !== null && root.tooltipText !== "" && root.targetBelongsToWindow(root.tooltipTarget, barWindow)
+      // Where the icon was when its name was asked for, kept while it fades.
+      property rect target: Qt.rect(0, 0, 0, 0)
+      property string words: ""
+      readonly property real gap: 6
 
-      // Each show maps a fresh surface at a whole-number scale before Qt receives
-      // the output's fractional one. Keep the bubble transparent until it matches the bar.
-      readonly property bool scaleReady: visible && Math.round(devicePixelRatio * 120) === Math.round(barWindow.devicePixelRatio * 120)
-      property bool revealed: false
-
-      // Only hiding resets it: at a whole-number scale the ratio dips to 1 after the first frame.
-      onVisibleChanged: if (!visible) revealed = false
-      onScaleReadyChanged: if (scaleReady) Qt.callLater(function() {
-        if (tooltipWindow.scaleReady) tooltipWindow.revealed = true
-      })
-
-      anchor {
-        window: barWindow
-        adjustment: PopupAdjustment.Slide
-        edges: Edges.Top | Edges.Left
-        gravity: Edges.Bottom | Edges.Right
-        rect.width: 1
-        rect.height: 1
-
-        onAnchoring: {
-          var target = root.tooltipTarget
-          if (!root.targetBelongsToWindow(target, barWindow)) return
-
-          var popupWidth = tooltipWindow.implicitWidth
-          var popupHeight = tooltipWindow.implicitHeight
-          var localX = target.width / 2 - popupWidth / 2
-          var localY = target.height + 6
-
-          if (root.position === "bottom") {
-            localY = -popupHeight - 6
-          } else if (root.position === "left") {
-            localX = target.width + 6
-            localY = target.height / 2 - popupHeight / 2
-          } else if (root.position === "right") {
-            localX = -popupWidth - 6
-            localY = target.height / 2 - popupHeight / 2
-          }
-
-          var point = barWindow.contentItem.mapFromItem(target, localX, localY)
-          // qmllint disable unresolved-type
-          tooltipWindow.anchor.rect.x = Math.round(point.x)
-          tooltipWindow.anchor.rect.y = Math.round(point.y)
-          // qmllint enable unresolved-type
-        }
+      function follow() {
+        var item = root.tooltipTarget
+        if (!wanted || !item) return
+        var at = barWindow.contentItem.mapFromItem(item, 0, 0)
+        target = Qt.rect(at.x + (root.position === "right" ? barWindow.screen.width - barWindow.width : 0),
+                         at.y + (root.position === "bottom" ? barWindow.screen.height - barWindow.height : 0), item.width, item.height)
+        words = root.tooltipText
+      }
+      onWantedChanged: follow()
+      Connections {
+        target: root
+        function onTooltipTargetChanged() { tooltipWindow.follow() }
+        function onTooltipTextChanged() { tooltipWindow.follow() }
       }
 
-      BorderSurface {
-        id: tooltipBubble
-        opacity: tooltipWindow.revealed ? 1 : 0
-        implicitWidth: tooltipLabel.implicitWidth + 20
-        implicitHeight: tooltipLabel.implicitHeight + 14
-        color: Commons.Color.tooltip.background
-        borderSpec: Border.surfaceSpec("tooltip", "border", Commons.Color.tooltip.border, 1)
-        radius: Style.cornerRadius
+      screen: barWindow.screen
+      beside: barWindow
+      shell: root.shell
+      surface: "everest-bar-tooltip"
+      shown: wanted
+      pours: false
+      // Never in the way of the pointer.
+      mask: Region {}
+      corner: liquid ? cardHeight / 2 : Style.cornerRadius
+      base: Commons.Color.tooltip.background
+      borderSpec: Border.surfaceSpec("tooltip", "border", Commons.Color.tooltip.border, 1)
+      from: root.position === "bottom" ? Item.Bottom : root.position === "left" ? Item.Left : root.position === "right" ? Item.Right : Item.Top
+      cardWidth: Math.ceil(tooltipLabel.implicitWidth + 20 + (liquid ? 4 : 0))
+      cardHeight: Math.ceil(tooltipLabel.implicitHeight + (liquid ? 10 : 14))
+      cardX: Math.round(root.position === "left" ? target.x + target.width + gap
+        : root.position === "right" ? target.x - gap - cardWidth
+        : Math.max(gap, Math.min(target.x + (target.width - cardWidth) / 2, screenWidth - cardWidth - gap)))
+      cardY: Math.round(root.position === "bottom" ? target.y - gap - cardHeight
+        : root.vertical ? Math.max(gap, Math.min(target.y + (target.height - cardHeight) / 2, screenHeight - cardHeight - gap))
+        : target.y + target.height + gap)
 
-        Text {
-          id: tooltipLabel
-          textFormat: Text.PlainText
-          anchors.centerIn: parent
-          text: root.tooltipText
-          color: Commons.Color.tooltip.text
-          font.family: root.fontFamily
-          font.pixelSize: Style.font.body
-          horizontalAlignment: Text.AlignHCenter
-          verticalAlignment: Text.AlignVCenter
-        }
+      Text {
+        id: tooltipLabel
+        textFormat: Text.PlainText
+        anchors.centerIn: parent
+        text: tooltipWindow.words
+        color: tooltipWindow.liquid ? Commons.Color.foreground : Commons.Color.tooltip.text
+        font.family: root.fontFamily
+        font.pixelSize: Style.font.body
+        horizontalAlignment: Text.AlignHCenter
+        verticalAlignment: Text.AlignVCenter
       }
     }
 
@@ -2298,7 +2386,12 @@ Item {
 
         WidgetPool { id: horizontalPool }
 
+        BarCapsule { glass: barGlass; order: 0; start: leftModules.x; length: leftModules.visible ? leftModules.width : 0 }
+        BarCapsule { glass: barGlass; order: 1; start: barWindow.centerBesideRight ? besideSections.x : centerModules.start; length: barWindow.centerBesideRight ? besideSections.width : centerModules.length }
+        BarCapsule { glass: barGlass; order: 2; start: rightModules.x; length: rightModules.visible ? rightModules.width : 0 }
+
         CenterModules {
+          id: centerModules
           anchors.fill: parent
           window: barWindow
           pool: horizontalPool
@@ -2306,10 +2399,11 @@ Item {
         }
 
         LeftModules {
+          id: leftModules
           window: barWindow
           pool: horizontalPool
           anchors.left: parent.left
-          anchors.leftMargin: Style.space(8)
+          anchors.leftMargin: Style.space(8) + barWindow.capsuleRoom
           anchors.verticalCenter: parent.verticalCenter
         }
 
@@ -2318,7 +2412,7 @@ Item {
           pool: horizontalPool
           id: rightModules
           anchors.right: parent.right
-          anchors.rightMargin: Style.space(8)
+          anchors.rightMargin: Style.space(8) + barWindow.capsuleRoom
           anchors.verticalCenter: parent.verticalCenter
         }
 
@@ -2328,12 +2422,13 @@ Item {
         // them. The gap lets a drop at the seam land in the section the pointer
         // is nearer to.
         CenterSections {
+          id: besideSections
           window: barWindow
           pool: horizontalPool
           active: barWindow.centerBesideRight
           besideRight: true
           anchors.right: rightModules.left
-          anchors.rightMargin: Style.space(4)
+          anchors.rightMargin: Style.space(4) + 2 * barWindow.capsuleRoom
           anchors.top: parent.top
           anchors.bottom: parent.bottom
         }
@@ -2348,25 +2443,32 @@ Item {
 
         WidgetPool { id: verticalPool }
 
+        BarCapsule { glass: barGlass; order: 0; start: topModules.y; length: topModules.visible ? topModules.height : 0 }
+        BarCapsule { glass: barGlass; order: 1; start: middleModules.start; length: middleModules.length }
+        BarCapsule { glass: barGlass; order: 2; start: bottomModules.y; length: bottomModules.visible ? bottomModules.height : 0 }
+
         CenterModules {
+          id: middleModules
           anchors.fill: parent
           window: barWindow
           pool: verticalPool
         }
 
         LeftModules {
+          id: topModules
           window: barWindow
           pool: verticalPool
           anchors.top: parent.top
-          anchors.topMargin: Style.space(8)
+          anchors.topMargin: Style.space(8) + barWindow.capsuleRoom
           anchors.horizontalCenter: parent.horizontalCenter
         }
 
         RightModules {
+          id: bottomModules
           window: barWindow
           pool: verticalPool
           anchors.bottom: parent.bottom
-          anchors.bottomMargin: Style.space(8)
+          anchors.bottomMargin: Style.space(8) + barWindow.capsuleRoom
           anchors.horizontalCenter: parent.horizontalCenter
         }
       }
@@ -2646,10 +2748,14 @@ Item {
     // False where a display notch has moved the center sections beside the
     // right one.
     property bool drawn: true
+    // Where its widgets start along the bar and how far they run.
+    readonly property real start: drawnSections.start
+    readonly property real length: drawnSections.length
 
     CenterGestureArea { anchors.fill: parent }
 
     CenterSections {
+      id: drawnSections
       anchors.fill: parent
       window: centerRoot.window
       pool: centerRoot.pool
@@ -2671,6 +2777,8 @@ Item {
     // shows nothing.
     property bool active: true
     property bool besideRight: false
+    readonly property real start: root.vertical ? beginList.y : beginList.x
+    readonly property real length: !active ? 0 : root.vertical ? beginList.height + centerBox.height + endList.height : beginList.width + centerBox.width + endList.width
 
     implicitWidth: root.vertical ? root.barSize : beginList.width + centerBox.width + endList.width
     implicitHeight: root.vertical ? beginList.height + centerBox.height + endList.height : root.barSize
@@ -3321,6 +3429,10 @@ Item {
     }
 
     HoverHandler { id: moduleHover }
+    // Lights the widget up on a bar of glass; one in the tray's drawer leaves
+    // that to the tray.
+    readonly property bool pressing: modulePointer.pressed || (!!activeItem && activeItem.heldButtons > 0)
+    onHoveredChanged: if (region !== "tray" && window && typeof window.noteHover === "function") window.noteHover(slot, hovered)
 
     // The widget at its own size. Lifted out by a drag, it folds away with
     // its room.

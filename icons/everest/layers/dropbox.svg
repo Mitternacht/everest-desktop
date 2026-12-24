@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="dropbox" data-hue="#0061fe">
+  <title>Dropbox</title>
+  <g data-glass="0.55" data-lift="0.8"><g transform="translate(512 512) scale(1.2854) translate(-256.00 -256.00)"><path transform="translate(256 256) scale(1.2) translate(-256 -256) translate(83 83) scale(14.4167)" d="M6 18.371l6.001 3.822l6 -3.822l-6 -3.822L6 18.371Z"/></g></g>
+  <g data-glass="0.3" data-lift="1.2"><g transform="translate(512 512) scale(1.2854) translate(-256.00 -256.00)"><path transform="translate(256 256) scale(1.2) translate(-256 -256) translate(83 83) scale(14.4167)" d="M0 13.274l6 3.822l6.001 -3.822L6 9.452l-6 3.822ZM18 9.452l-6 3.822l6 3.822l6 -3.822l-6 -3.822Z"/></g></g>
+  <g data-lift="1.7"><g transform="translate(512 512) scale(1.2854) translate(-256.00 -256.00)"><path transform="translate(256 256) scale(1.2) translate(-256 -256) translate(83 83) scale(14.4167)" d="M6 1.807L0 5.629l6 3.822l6.001 -3.822L6 1.807ZM18 1.807l-6 3.822l6 3.822l6 -3.822l-6 -3.822Z"/></g></g>
+</svg>

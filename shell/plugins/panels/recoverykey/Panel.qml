@@ -5,6 +5,7 @@ import Quickshell.Io
 import Quickshell.Wayland
 import qs.Commons
 import qs.Commons as Commons
+import qs.Ui
 
 // Full-screen disk recovery key overlay: displays the staged 24-character
 // recovery key large on a dimmed scrim with a one-click clipboard copy button
@@ -23,6 +24,8 @@ Item {
   property var manifest: null
 
   property bool opened: false
+  // Closed, but its glass is still on its way out: the shell keeps it loaded.
+  readonly property bool leaving: !opened && glass.present
   property bool demo: false
   property string recoveryKey: ""
   property bool copied: false
@@ -36,9 +39,10 @@ Item {
   readonly property string keyPath: stateDir ? stateDir + "/omarchy/disk-recovery-key" : ""
 
   // The scrim below is fixed near-black regardless of theme, so text on it
-  // uses a fixed light palette for contrast on any wallpaper.
-  readonly property color onScrim: "#ffffff"
-  readonly property color onScrimDim: Qt.rgba(1, 1, 1, 0.62)
+  // uses a fixed light palette for contrast on any wallpaper. On its card of
+  // glass, which follows the theme, it wears the theme's.
+  readonly property color onScrim: glass.liquidAvailable ? Commons.Color.foreground : "#ffffff"
+  readonly property color onScrimDim: glass.liquidAvailable ? Util.alpha(Commons.Color.foreground, Style.glassSecondaryOpacity) : Qt.rgba(1, 1, 1, 0.62)
   readonly property color onScrimMuted: Qt.rgba(1, 1, 1, 0.42)
   readonly property string fontFamily: Style.font.family
 
@@ -179,17 +183,28 @@ Item {
     Binding { target: window.contentItem; property: "LayoutMirroring.enabled"; value: Commons.I18n.rightToLeft }
     Binding { target: window.contentItem; property: "LayoutMirroring.childrenInherit"; value: true }
 
-    visible: root.opened
+    // On its way out it has let go of the keyboard and the pointer.
+    visible: root.opened || glass.present
+    mask: Region { item: root.opened ? backdrop : null }
     anchors { top: true; bottom: true; left: true; right: true }
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: "omarchy-recovery-key"
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+    WlrLayershell.keyboardFocus: root.opened ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+
+    OverlayGlass {
+      id: glass
+      layerWindow: window
+      shell: root.shell
+      shown: root.opened && !fadeOut.running
+      GlassCard { item: plate; radius: plate.radius }
+    }
 
     Rectangle {
+      id: backdrop
       anchors.fill: parent
-      color: Qt.rgba(0, 0, 0, 0.84)
+      color: glass.scrim(Qt.rgba(0, 0, 0, 0.84))
       opacity: root.veil
 
       MouseArea {
@@ -217,13 +232,23 @@ Item {
           (keyCatcher.width - Style.space(48)) / Math.max(1, width),
           (keyCatcher.height - Style.space(48)) / Math.max(1, height))
 
+        // The card of glass it all stands on; without glass it floats on the
+        // scrim.
+        Item {
+          id: plate
+          property real radius: Style.space(30)
+          anchors.fill: parent
+          anchors.margins: -Style.space(32)
+        }
+
         // Swallow clicks on the centered content so only the outer scrim dismisses.
-        MouseArea { anchors.fill: parent; onClicked: {} }
+        MouseArea { anchors.fill: glass.liquid ? plate : parent; onClicked: {} }
 
         ColumnLayout {
           id: content
           anchors.fill: parent
           spacing: Style.space(22)
+          opacity: glass.reveal
 
           ColumnLayout {
             Layout.alignment: Qt.AlignHCenter
@@ -262,17 +287,18 @@ Item {
             }
           }
 
-          // Solid opaque recovery key box so busy wallpapers never bleed behind the letters.
+          // A solid box for the recovery key, so busy wallpapers never bleed behind the letters.
           Rectangle {
             visible: root.formattedKey !== ""
             Layout.alignment: Qt.AlignHCenter
             Layout.topMargin: Style.space(4)
             implicitWidth: keyText.implicitWidth + Style.space(64)
             implicitHeight: keyText.implicitHeight + Style.space(44)
-            radius: Style.cornerRadius
-            color: Commons.Color.background
+            radius: glass.corner(Style.cornerRadius, Style.space(16))
+            // On the glass, whose frost keeps the wallpaper back, a well in it.
+            color: glass.liquidAvailable ? Util.alpha(Commons.Color.background, 0.42) : Commons.Color.background
             border.width: 1
-            border.color: root.copied ? Commons.Color.accent : Commons.Color.border
+            border.color: root.copied ? Commons.Color.accent : glass.liquidAvailable ? "transparent" : Commons.Color.popups.border
 
             Behavior on border.color {
               ColorAnimation { duration: Style.duration(160); easing.type: Easing.InOutQuad }
@@ -317,13 +343,14 @@ Item {
                 id: copyButton
                 implicitWidth: copyRow.implicitWidth + Style.space(40)
                 implicitHeight: copyRow.implicitHeight + Style.space(22)
-                radius: Style.cornerRadius
-                color: copyMouse.pressed
+                radius: glassed ? height / 2 : Style.cornerRadius
+                readonly property bool glassed: copyPad.glass
+                color: glassed ? "transparent" : copyMouse.pressed
                   ? Qt.darker(Commons.Color.accent, 1.15)
                   : copyMouse.containsMouse
                     ? Qt.lighter(Commons.Color.accent, 1.08)
                     : Commons.Color.accent
-                scale: copyMouse.pressed ? 0.97 : 1
+                scale: copyMouse.pressed && !glassed ? 0.97 : 1
 
                 Behavior on scale {
                   NumberAnimation { duration: Style.duration(160); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
@@ -332,17 +359,25 @@ Item {
                   ColorAnimation { duration: Style.duration(140); easing.type: Easing.InOutQuad }
                 }
 
+                GlassPad {
+                  id: copyPad
+                  visible: copyButton.glassed
+                  mouse: copyMouse
+                  fill: Style.legibleFill(Style.glassAccent(Commons.Color.accent), "#ffffff")
+                }
+
                 Row {
                   id: copyRow
+                  readonly property color ink: copyButton.glassed ? "#ffffff" : Commons.Color.background
                   anchors.centerIn: parent
                   spacing: Style.space(10)
 
                   Text {
                     text: root.copied ? "󰄬" : "󰆏"
                     textFormat: Text.PlainText
-                    color: Commons.Color.background
+                    color: copyRow.ink
                     font.family: root.fontFamily
-                    font.pixelSize: Style.font.bodyLarge
+                    font.pixelSize: Style.font.title
                     font.bold: true
                     anchors.verticalCenter: parent.verticalCenter
                   }
@@ -350,9 +385,9 @@ Item {
                   Text {
                     text: root.copied ? Commons.I18n.t("recoverykey.copied") : Commons.I18n.t("recoverykey.copyButton")
                     textFormat: Text.PlainText
-                    color: Commons.Color.background
+                    color: copyRow.ink
                     font.family: root.fontFamily
-                    font.pixelSize: Style.font.bodyLarge
+                    font.pixelSize: Style.font.title
                     font.bold: true
                     anchors.verticalCenter: parent.verticalCenter
                   }
@@ -373,15 +408,16 @@ Item {
                 id: dismissButton
                 implicitWidth: dismissLabel.implicitWidth + Style.space(40)
                 implicitHeight: copyButton.implicitHeight
-                radius: Style.cornerRadius
-                color: dismissMouse.pressed
+                radius: glassed ? height / 2 : Style.cornerRadius
+                readonly property bool glassed: copyButton.glassed
+                color: glassed ? "transparent" : dismissMouse.pressed
                   ? Qt.darker(Commons.Color.background, 1.1)
                   : dismissMouse.containsMouse
                     ? Qt.lighter(Commons.Color.background, 1.2)
                     : Commons.Color.background
-                border.width: 1
-                border.color: dismissMouse.containsMouse ? Commons.Color.accent : Commons.Color.border
-                scale: dismissMouse.pressed ? 0.97 : 1
+                border.width: glassed ? 0 : 1
+                border.color: dismissMouse.containsMouse ? Commons.Color.accent : Commons.Color.popups.border
+                scale: dismissMouse.pressed && !glassed ? 0.97 : 1
 
                 Behavior on scale {
                   NumberAnimation { duration: Style.duration(160); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
@@ -393,6 +429,12 @@ Item {
                   ColorAnimation { duration: Style.duration(140); easing.type: Easing.InOutQuad }
                 }
 
+                GlassPad {
+                  visible: dismissButton.glassed
+                  mouse: dismissMouse
+                  fill: Util.alpha(Commons.Color.foreground, dismissMouse.containsMouse ? Style.glassHoverFill : Style.glassRestFill)
+                }
+
                 Text {
                   id: dismissLabel
                   anchors.centerIn: parent
@@ -400,7 +442,7 @@ Item {
                   textFormat: Text.PlainText
                   color: Commons.Color.foreground
                   font.family: root.fontFamily
-                  font.pixelSize: Style.font.bodyLarge
+                  font.pixelSize: Style.font.title
                   font.bold: true
                 }
 

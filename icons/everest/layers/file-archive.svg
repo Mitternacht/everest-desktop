@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="package-x-generic application-zip application-x-tar application-x-compressed-tar everest-file-archive" data-context="mimetypes" data-tile="none" data-hue="orange">
+  <title>Archive</title>
+  <g data-fill="paper" data-lift="0.4"><path d="M312 104H590L800 314V836Q800 920 716 920H308Q224 920 224 836V188Q224 104 308 104Z"/></g>
+  <g data-fill="bright" data-glass="0.25" data-lift="1.2"><path d="M590 104L800 314H668Q590 314 590 236Z"/></g>
+  <g data-fill="deep" data-lift="1"><rect x="476" y="420" width="72" height="46" rx="16"/><rect x="476" y="494" width="72" height="46" rx="16"/><rect x="476" y="568" width="72" height="46" rx="16"/><path fill-rule="evenodd" d="M492 648H532A48 48 0 0 1 580 696V760A48 48 0 0 1 532 808H492A48 48 0 0 1 444 760V696A48 48 0 0 1 492 648ZM506 716H518A20 20 0 0 1 538 736V746A20 20 0 0 1 518 766H506A20 20 0 0 1 486 746V736A20 20 0 0 1 506 716Z"/></g>
+</svg>

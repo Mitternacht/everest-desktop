@@ -71,6 +71,13 @@ QtObject {
     return Qt.rgba(c.r, c.g, c.b, a)
   }
 
+  // Whether the configuration lets surfaces publish their glass to the native
+  // material package. A plugin's own shell object carries just this much of it.
+  function layerGeometry(shell) {
+    var materials = !shell ? null : shell.shellConfig ? shell.shellConfig.materials : shell.materials
+    return !!materials && materials.layerGeometry === true
+  }
+
   // Relative luminance (WCAG) of a Qt color, in 0..1.
   function luminance(color) {
     if (!color) return 0

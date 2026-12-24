@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="com.github.PintaProject.Pinta pinta org.kde.kolourpaint" data-hue="paper">
+  <title>Pinta</title>
+  <g data-fill="blue" data-lift="0.9"><path d="M250 690Q240 560 360 556T520 470T700 452Q768 470 740 560T560 700T330 770Q258 770 250 690Z"/></g>
+  <g data-fill="orange" data-lift="2"><path d="M470 566L700 270Q734 230 774 262T792 344L548 632Z"/></g>
+  <g data-fill="graphite" data-lift="2"><path d="M466 562L552 636Q520 742 372 744Q414 700 408 652Q404 588 466 562Z"/></g>
+</svg>

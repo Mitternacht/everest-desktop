@@ -351,4 +351,17 @@ for (const file of overlayFiles) {
   const namespace = /WlrLayershell\.namespace: "([^"]+)"/.exec(read(file))
   assert(namespace && unanimated.includes(namespace[1]), `${file} is exempt from Hyprland's layer animation`)
 }
+
+// So do the cards on a layer of their own, which move by themselves.
+const popupFiles = fs.readdirSync(path.join(root, 'shell'), { recursive: true })
+  .filter(file => file.endsWith('.qml') && file !== 'Ui/GlassPopup.qml')
+  .map(file => 'shell/' + file)
+  .filter(file => /\bGlassPopup \{/.test(read(file)))
+assert(popupFiles.length > 0, 'the shell uses the shared glass popup')
+const unanimatedLayer = new RegExp(`^(${noAnim ? noAnim[1] : ''})$`)
+for (const file of popupFiles) {
+  // A name put together from its owner has more to come after the prefix.
+  const surface = /^\s*surface: "([^"]+)"( \+)?/m.exec(read(file))
+  assert(surface && unanimatedLayer.test(surface[1] + (surface[2] ? 'x' : '')), `${file}'s popup is exempt from Hyprland's layer animation`)
+}
 JS

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="text-x-generic text-plain application-rtf x-office-document everest-file-text" data-context="mimetypes" data-tile="none" data-hue="blue">
+  <title>Text</title>
+  <g data-fill="paper" data-lift="0.4"><path d="M312 104H590L800 314V836Q800 920 716 920H308Q224 920 224 836V188Q224 104 308 104Z"/></g>
+  <g data-fill="bright" data-glass="0.25" data-lift="1.2"><path d="M590 104L800 314H668Q590 314 590 236Z"/></g>
+  <g data-fill="deep" data-lift="1"><path d="M348 480H676M348 584H676M348 688H676M348 792H520" fill="none" stroke-width="46" stroke-linecap="round" stroke-linejoin="round"/></g>
+</svg>

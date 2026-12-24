@@ -53,6 +53,7 @@ Item {
     anchors.left: parent.left
     anchors.right: parent.right
     anchors.bottom: parent.bottom
+    anchors.bottomMargin: glass ? Style.space(8) : 0
     clip: true
     boundsBehavior: Flickable.StopAtBounds
     model: sidebar.panes
@@ -62,6 +63,38 @@ Item {
       return -1
     }
     highlightFollowsCurrentItem: false
+    readonly property bool glass: Style.glassControls && lens.available
+    readonly property color picked: Style.legibleFill(Commons.Color.pick("glass.active", Commons.Color.accent), "#ffffff")
+
+    // The chosen pane's drop of tinted glass, which runs down the list to the
+    // next one: the edge it moves toward leads, the other follows.
+    Item {
+      id: drop
+      parent: list.contentItem
+      readonly property Item row: list.currentItem
+      readonly property real place: row ? row.y + row.gap + Style.space(1) : 0
+      property bool down: true
+      property real last: 0
+      onPlaceChanged: {
+        down = place >= last
+        last = place
+      }
+      visible: list.glass && !!row
+      x: Style.space(8)
+      y: head.value
+      width: list.width - x * 2
+      height: Math.max(Style.space(24), foot.value - head.value)
+
+      GlassSpring { id: head; target: drop.place; springs: drop.visible; rate: drop.down ? 20 : 30; firmness: drop.down ? 0.66 : 0.74; precision: 0.1 }
+      GlassSpring { id: foot; target: drop.place + Style.space(32); springs: drop.visible; rate: drop.down ? 30 : 20; firmness: drop.down ? 0.74 : 0.66; precision: 0.1 }
+
+      GlassPad {
+        id: lens
+        swells: false
+        corner: Style.space(10)
+        fill: list.picked
+      }
+    }
     onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
 
     WheelScroll {
@@ -79,6 +112,14 @@ Item {
 
       width: list.width
       height: Style.space(34) + gap
+      // On the pane a row on its way out of the list fades instead of being
+      // cut, but only once the cut comes near its words.
+      opacity: {
+        if (!list.glass || selected) return 1
+        var row = height - gap
+        var out = Math.max(list.contentY - y - gap, y + height - list.contentY - list.height)
+        return Math.max(0, Math.min(1, 1 - (out / row - 0.3) / 0.4))
+      }
 
       Rectangle {
         x: Style.space(8)
@@ -86,9 +127,23 @@ Item {
         width: parent.width - x * 2
         height: Style.space(32)
         radius: Style.space(8)
-        color: entry.selected ? Style.legibleFill(Commons.Color.pick("glass.active", Commons.Color.accent), "#ffffff")
+        color: list.glass ? "transparent"
+          : entry.selected ? list.picked
           : pointer.containsMouse ? Util.alpha(Commons.Color.foreground, 0.08)
           : "transparent"
+
+        GlassPad {
+          visible: list.glass
+          hovered: pointer.containsMouse
+          pressed: pointer.pressed
+          pressX: pointer.mouseX + pointer.x
+          pressY: pointer.mouseY
+          swells: false
+          corner: Style.space(10)
+          rim: pointer.containsMouse && !entry.selected ? 0.6 : 0
+          fill: Util.alpha(Commons.Color.foreground, pointer.containsMouse && !entry.selected ? 0.07 : 0)
+          Behavior on fill { ColorAnimation { duration: Style.duration(120); easing.type: Easing.InOutQuad } }
+        }
 
         Rectangle {
           id: badge
@@ -98,9 +153,25 @@ Item {
           width: Style.space(22)
           height: width
           radius: Style.space(6)
-          color: entry.modelData.tint
+          color: paneIcon.layered ? "transparent" : entry.modelData.tint
+
+          // The pane's own icon in a layered icon set. Its tile is as large as
+          // the badge, inside the margin every icon has for its shadow.
+          AppIcon {
+            id: paneIcon
+            visible: layered
+            anchors.centerIn: parent
+            width: Style.space(24)
+            height: width
+            icon: "pane-" + entry.modelData.id
+            hovered: pointer.containsMouse
+            pressed: pointer.pressed
+            pointerX: pointer.containsMouse ? mapFromItem(pointer, pointer.mouseX, pointer.mouseY).x / width : 0.5
+            pointerY: pointer.containsMouse ? mapFromItem(pointer, pointer.mouseX, pointer.mouseY).y / height : 0.5
+          }
 
           Text {
+            visible: !paneIcon.layered
             textFormat: Text.PlainText
             anchors.centerIn: parent
             text: String.fromCodePoint(entry.modelData.glyph)
@@ -119,6 +190,7 @@ Item {
           anchors.verticalCenter: parent.verticalCenter
           text: Model.paneTitle(entry.modelData.id, Commons.I18n.t)
           color: entry.selected ? "#ffffff" : Commons.Color.foreground
+          Behavior on color { enabled: list.glass; ColorAnimation { duration: Style.duration(120); easing.type: Easing.InOutQuad } }
           font.family: Style.font.family
           font.pixelSize: Style.font.body
           elide: Text.ElideRight
@@ -127,6 +199,9 @@ Item {
         MouseArea {
           id: pointer
           anchors.fill: parent
+          // To the pane's edges.
+          anchors.leftMargin: -parent.x
+          anchors.rightMargin: -parent.x
           hoverEnabled: true
           cursorShape: Qt.PointingHandCursor
           onClicked: sidebar.picked(entry.modelData.id)

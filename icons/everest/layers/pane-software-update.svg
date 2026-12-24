@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="" data-context="shell" data-hue="graphite">
+  <title>Software Update</title>
+  <g data-glass="0.5" data-lift="0.8"><path d="M759.2 380.5A280 280 0 0 1 264.8 643.5M264.8 643.5A280 280 0 0 1 759.2 380.5" fill="none" stroke-width="56" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <g data-lift="1.6"><path d="M512 350V640M388 536L512 660L636 536" fill="none" stroke-width="80" stroke-linecap="round" stroke-linejoin="round"/></g>
+</svg>

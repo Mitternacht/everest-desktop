@@ -15,6 +15,8 @@ Item {
   property var manifest: null
 
   property bool opened: false
+  // Closed, but its glass is still on its way out: the shell keeps it loaded.
+  readonly property bool leaving: !opened && glass.present
   property string filterText: ""
   property int selectedIndex: 0
   property bool cursorActive: false
@@ -166,12 +168,25 @@ Item {
   }
   OverlayWindow {
     id: panel
-    shown: root.opened
+    // A picker on its way out has let go of the keyboard and the pointer.
+    shown: root.opened || glass.present
+    shownKeyboardFocus: root.opened ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    mask: Region { item: root.opened ? backdrop : null }
     WlrLayershell.namespace: "omarchy-emojis"
 
+    OverlayGlass {
+      id: glass
+      layerWindow: panel
+      shell: root.shell
+      shown: root.opened
+      quick: true
+      GlassCard { item: card; radius: card.radius }
+    }
+
     Rectangle {
+      id: backdrop
       anchors.fill: parent
-      color: root.scrim
+      color: glass.scrim(root.scrim)
     }
 
     MouseArea {
@@ -183,10 +198,11 @@ Item {
       id: card
       width: root.cardWidth
       height: root.cardHeight
-      radius: root.cornerRadius
+      radius: glass.corner(root.cornerRadius, Style.space(22))
       anchors.centerIn: parent
-      color: root.background
-      borderSpec: root.borderSpec
+      color: glass.fill(root.background)
+      borderSpec: glass.border(root.borderSpec)
+      opacity: glass.reveal
       padding: root.contentMargin
 
       MouseArea { anchors.fill: parent; onClicked: {} }
@@ -255,7 +271,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             text: root.filterText || Commons.I18n.t("emojis.search")
             color: root.foreground
-            opacity: root.filterText ? 1 : 0.58
+            opacity: root.filterText ? 1 : Style.secondaryOpacity(glass.liquid, 0.58)
             font.family: root.fontFamily
             font.pixelSize: Style.font.heading
             elide: Text.ElideRight

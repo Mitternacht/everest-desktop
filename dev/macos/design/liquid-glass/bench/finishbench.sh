@@ -180,8 +180,7 @@ done
 # ---------------------------------------------------------------- settings
 # What default/hypr/macos-materials.lua ships, so the pictures and checks test
 # it; keep the two in step. Regular glass is for panels that carry text: a
-# fully frosted slab whose face moves toward the tint wherever the backdrop is
-# far from it, smoked when it is dark. Clear glass is for the Dock and beads:
+# fully frosted slab whose tone draws the backdrop towards smoke, or milk. Clear glass is for the Dock and beads:
 # the backdrop nearly sharp behind the full lens. Brightness, saturation, the
 # backdrop levels, the shift limit and the light and lens knobs belong to the
 # appearance or the whole compositor, not to the kind, as in its settings.
@@ -192,22 +191,22 @@ done
 levels=3
 # The compositor bounds every sampling shift by the larger of the regular and
 # the clear refraction (times 1.5): both kinds of glass see the same limit.
-maxrefraction="maxrefraction=24"
+maxrefraction="maxrefraction=36"
 shadow="shadow=0.24,28,8"
-optics="caustic=0.6 magnify=0.14 depth=0.6"
+optics="caustic=0.5 magnify=0.1 depth=1"
 plain="caustic=0 magnify=0 depth=0"
-light_common="rim=0.6 glow=0.18 noise=0.01 $optics"
+light_common="rim=0.58 glow=0.085 noise=0.01 $optics"
 # The prism: coloured light rising inside the glass from its lower edge, in the
 # recorder's colours. Faint on regular glass, which carries text; full on clear.
 prism_colors="prism_colors=ff8f2b,ff9f7f,ff79aa,f07af2,b78dff,8b9dff,18a4f5"
-prism_regular="prism=0.4 prism_reach=14 $prism_colors"
-prism_clear="prism=0.85 prism_reach=90 $prism_colors"
-dark_look="brightness=1.1 saturation=1.15 vibrancy=0.7 vibrancy_darkness=0.3 $maxrefraction"
-light_look="brightness=1.25 saturation=1.4 vibrancy=0.55 vibrancy_darkness=0.1 $maxrefraction"
-regular_dark="refraction=24 bulb=28 clarity=0 aberration=0.02 dim=1 tint=0c0d1259 $dark_look $light_common $prism_regular"
-clear_dark="refraction=24 bulb=28 clarity=0.9 aberration=0.025 dim=0.15 tint=0c0d1214 $dark_look $light_common $prism_clear"
-regular_light="refraction=24 bulb=28 clarity=0 aberration=0.02 dim=0.5 tint=f6f5f226 $light_look $light_common $prism_regular"
-clear_light="refraction=24 bulb=28 clarity=0.9 aberration=0.025 dim=0.15 tint=f4f6fa1a $light_look $light_common $prism_clear"
+prism_regular="prism=0.34 prism_reach=6 $prism_colors"
+prism_clear="prism=0.55 prism_reach=90 $prism_colors"
+dark_look="brightness=1 saturation=1.2 vibrancy=0 vibrancy_darkness=0.3 $maxrefraction"
+light_look="brightness=1 saturation=1.1 vibrancy=0 vibrancy_darkness=0.1 $maxrefraction"
+regular_dark="refraction=36 bulb=18 clarity=0 aberration=0.02 dim=1 tint=12141a08 $dark_look $light_common $prism_regular"
+clear_dark="refraction=30 bulb=20 clarity=0.9 aberration=0.042 dim=0.2 tint=12141a08 $dark_look $light_common $prism_clear"
+regular_light="refraction=36 bulb=18 clarity=0 aberration=0.02 dim=1 tint=f5f7fa08 $light_look $light_common $prism_regular"
+clear_light="refraction=30 bulb=20 clarity=0.9 aberration=0.042 dim=0.2 tint=f4f6fa08 $light_look $light_common $prism_clear"
 text_dark='#ECEDEF'
 text_light='#26323F'
 

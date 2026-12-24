@@ -60,10 +60,12 @@ hl.config({
     rounding_power = 2.4,
     shadow = {
       enabled = effects_enabled,
-      range = 34,
+      -- Soft and wide, as under the panels' glass: at half black it stood round
+      -- a see-through window as a dark frame.
+      range = 44,
       render_power = 3,
-      color = "rgba(00000088)",
-      color_inactive = "rgba(00000048)",
+      color = "rgba(0000005c)",
+      color_inactive = "rgba(00000038)",
       offset = { 0, 10 },
     },
     blur = {

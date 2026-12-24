@@ -458,6 +458,26 @@ QtObject {
   property bool acrylicLiquid: false
   readonly property bool liquidGlass: blurEnabled && acrylicLiquid
 
+  // Whether the shared controls (sliders, switches, segments, buttons) draw
+  // and move as liquid glass. They follow the desktop's glass and not the
+  // surface they stand on, so a switch looks the same in a panel and in
+  // Settings; without it they keep their flat look.
+  readonly property bool glassControls: liquidGlass && !reduceMotion
+  // The foreground's share in a glass button's fill, at rest and under the
+  // pointer. Its label stands on it, on a panel's glass (glassFillLimit).
+  readonly property real glassRestFill: 0.06
+  readonly property real glassHoverFill: 0.1
+  // The colours the glass's rim carries, from end to end: the compositor's
+  // prism (acrylic:prism_colors), so small glass and large glass wear one light.
+  property color prismFrom: "#ff8a5c"
+  property color prismVia: "#6fd3ff"
+  property color prismTo: "#c58bff"
+  // The accent as a glass control wears it: the theme's own active color,
+  // unless the control was given another accent.
+  function glassAccent(accent) {
+    return Qt.colorEqual(accent, Commons.Color.accent) ? Commons.Color.pick("glass.active", accent) : accent
+  }
+
   // Whether the compositor draws any glass behind see-through shell surfaces:
   // blur is on, and so are animations, which turn it off with them. Low Power
   // Mode turns blur off on its own. A card that keeps only a faint tint over
@@ -473,6 +493,13 @@ QtObject {
   // is behind it, as glass. A fill that is that solid already stays.
   function surfaceFill(fill, glass) {
     return glass || fill.a >= 0.92 ? fill : Qt.rgba(fill.r, fill.g, fill.b, 0.92)
+  }
+
+  // The same for a card with no liquid glass of its own under it: with Liquid
+  // Glass off in Settings, or animations off, it goes nearly solid; the older
+  // acrylic look keeps the theme's fill over its blur.
+  function plainFill(fill) {
+    return surfaceFill(fill, glassDrawn && !liquidGlass)
   }
 
   // Secondary text (a subtitle, a reading, a choice not taken) is the
@@ -533,6 +560,27 @@ QtObject {
     var backdrop = lightInk ? (glass ? 0.11 : 0.035) : 0.5
     var goal = lightInk ? Qt.rgba(1, 1, 1, color.a) : Qt.rgba(0, 0, 0, color.a)
     return towardContrast(color, goal, function(c) { return contrastRatio(Util.luminance(c), backdrop) })
+  }
+
+  // The label of a choice taken, off glass: the accent on a tint of itself. A
+  // theme made for glass has see-through cards, and over the wrong page its
+  // blue came to 3.3:1 there; it is taken to 5:1. Other themes keep theirs.
+  function selectedInk(foreground, accent) {
+    var ink = selectedStateColor(foreground, accent)
+    if (!Commons.Color.pick("glass.tint", "")) return ink
+    var lightInk = Util.luminance(Qt.color(foreground)) > 0.5
+    return towardContrast(ink, lightInk ? Qt.rgba(1, 1, 1, 1) : Qt.rgba(0, 0, 0, 1),
+      function(c) { return contrastRatio(Util.luminance(c), lightInk ? 0.065 : 0.44) })
+  }
+
+  // The accent as the keyboard's ring wears it: lightened beside light ink, or
+  // deepened beside dark, until it holds 3.1:1 where the glass is at its worst
+  // behind it, smoke over a white page or milk over a black one. As it is, the
+  // dark theme's #6CB6FF came to 2.5:1 there.
+  function focusInk(accent) {
+    var lightInk = Util.luminance(Commons.Color.foreground) > 0.5
+    var goal = lightInk ? Qt.rgba(1, 1, 1, 1) : Qt.rgba(0, 0, 0, 1)
+    return towardContrast(Util.alpha(accent, 1), goal, function(c) { return contrastRatio(Util.luminance(c), lightInk ? 0.15 : 0.43) }, 3.1)
   }
 
   // A fill under text (white on the glass's active blue) deepened, or lifted
@@ -613,6 +661,16 @@ QtObject {
     }
   }
 
+  // The first, middle and last of the prism's colours ("ffff8f2b ... 0deg",
+  // alpha first). Its ends run warm to cool, whatever is between.
+  function applyPrism(gradient) {
+    var colors = String(gradient || "").split(/\s+/).filter(function(word) { return /^[0-9a-f]{8}$/i.test(word) })
+    if (colors.length < 2) return
+    prismFrom = "#" + colors[0].slice(2)
+    prismVia = "#" + colors[Math.floor((colors.length - 1) / 2)].slice(2)
+    prismTo = "#" + colors[colors.length - 1].slice(2)
+  }
+
   function applyBatchOptionsJson(raw) {
     var chunks = String(raw || "").trim().split(/\n\s*\n/)
     for (var i = 0; i < chunks.length; i++) {
@@ -625,6 +683,7 @@ QtObject {
         else if (json.option === "animations:enabled") root.reduceMotion = json.bool === false
         else if (json.option === "decoration:blur:enabled") root.blurEnabled = json.bool === true
         else if (json.option === "decoration:blur:acrylic:liquid") root.acrylicLiquid = json.bool === true
+        else if (json.option === "decoration:blur:acrylic:prism_colors") root.applyPrism(json.gradient)
       } catch (e) {
         // hyprctl missing / Hyprland not running — leave the previous value.
       }
@@ -696,7 +755,7 @@ QtObject {
 
   property Process hyprctlProc: Process {
     id: hyprctlProc
-    command: ["hyprctl", "-j", "--batch", "getoption decoration:rounding ; getoption general:gaps_out ; getoption animations:enabled ; getoption decoration:blur:enabled ; getoption decoration:blur:acrylic:liquid"]
+    command: ["hyprctl", "-j", "--batch", "getoption decoration:rounding ; getoption general:gaps_out ; getoption animations:enabled ; getoption decoration:blur:enabled ; getoption decoration:blur:acrylic:liquid ; getoption decoration:blur:acrylic:prism_colors"]
     stdout: StdioCollector {
       waitForEnd: true
       onStreamFinished: root.applyBatchOptionsJson(text)

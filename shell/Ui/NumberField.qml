@@ -50,17 +50,28 @@ Column {
     readonly property bool _hot: root._hovered || root.hasCursor
     readonly property var _borderSpec: Border.controlSpec(_focused ? "focus" : (_hot ? "hover-cursor" : "normal"), root.foreground, root.accent)
 
-    leftPadding: Border.left(_borderSpec) + Style.spacing.controlPaddingX
-    rightPadding: Border.right(_borderSpec) + Style.spacing.controlPaddingX
-    topPadding: Border.top(_borderSpec)
-    bottomPadding: Border.bottom(_borderSpec)
+    // On glass focus is a ring outside the field, so its number stays put.
+    readonly property var _edge: body.available ? Border.none() : _borderSpec
+
+    leftPadding: Border.left(_edge) + Style.spacing.controlPaddingX
+    rightPadding: Border.right(_edge) + Style.spacing.controlPaddingX
+    topPadding: Border.top(_edge)
+    bottomPadding: Border.bottom(_edge)
 
     onValueModified: root.modified(value)
 
     background: BorderSurface {
-      color: Style.controlFill(spin._focused, spin._hot, root.foreground, root.accent)
-      borderSpec: spin._borderSpec
+      color: body.available ? "transparent" : Style.controlFill(spin._focused, spin._hot, root.foreground, root.accent)
+      borderSpec: body.available ? Border.none() : spin._borderSpec
       radius: Style.cornerRadius
+
+      GlassField {
+        id: body
+        hot: spin._hot
+        focused: spin._focused
+        foreground: root.foreground
+        accent: root.accent
+      }
 
       HoverHandler {
         onHoveredChanged: {
@@ -69,6 +80,28 @@ Column {
         }
       }
     }
+
+    // In the field's own ink: the style's arrows are black on every theme.
+    component Arrow: Item {
+      id: arrow
+      property var button
+      property alias glyph: sign.text
+      x: spin.mirrored ? 0 : spin.width - width
+      implicitWidth: Style.space(22)
+      implicitHeight: spin.height / 2
+
+      Text {
+        id: sign
+        textFormat: Text.PlainText
+        anchors.centerIn: parent
+        color: root.foreground
+        opacity: !arrow.enabled ? 0.35 : arrow.button.hovered || arrow.button.pressed ? 1 : 0.7
+        font.family: Style.font.family
+        font.pixelSize: Style.font.body
+      }
+    }
+    up.indicator: Arrow { button: spin.up; glyph: "󰅃" }
+    down.indicator: Arrow { button: spin.down; glyph: "󰅀"; y: spin.height / 2 }
 
     contentItem: TextInput {
       text: spin.displayText

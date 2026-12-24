@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="everest-lights" data-hue="night">
+  <title>Everest Lights</title>
+  <g data-fill="cyan" data-lift="1"><path d="M330 768Q230 628 270 476T436 262" fill="none" stroke-width="58" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <g data-fill="magenta" data-lift="1"><path d="M694 768Q794 628 754 476T588 262" fill="none" stroke-width="58" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <g data-fill="yellow" data-lift="2.2"><circle cx="512" cy="520" r="132"/></g>
+</svg>

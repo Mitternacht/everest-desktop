@@ -14,6 +14,8 @@ Item {
   property var manifest: null
 
   property bool opened: false
+  // Its glass is still on its way out: the shell keeps it loaded.
+  readonly property bool leaving: overlay.leaving
   property bool running: false
   property bool expectedStop: false
   property bool pendingRun: false
@@ -130,6 +132,8 @@ Item {
   }
 
   SpeedTestOverlay {
+    id: overlay
+    shell: root.shell
     fontFamily: Style.font.family
     layerNamespace: "omarchy-disk-speedtest"
     title: root.diskName

@@ -15,11 +15,7 @@ Item {
   // Over the profile's glass the grid is a card of it, like Spotlight: the
   // compositor draws the glass, so there is no scrim, fill or outline. With
   // blur off (Low Power Mode) there is no glass, and the grid is a solid card.
-  readonly property bool glass: {
-    var shell = dock ? dock.shell : null
-    return Style.glassDrawn && !!shell && !!shell.shellConfig && !!shell.shellConfig.materials
-      && shell.shellConfig.materials.layerGeometry === true
-  }
+  readonly property bool glass: Style.glassDrawn && !!dock && Util.layerGeometry(dock.shell)
   readonly property real cardRadius: glass ? Style.space(24) : Style.cornerRadius
   // Secondary text stays readable where the glass sits over a bright window,
   // and on the solid card (Style.secondaryOpacity).
@@ -226,20 +222,16 @@ Item {
       }
     }
 
-    // The right-click menu paints into this layer outside the card, so blur is
-    // unrestricted while it is open. Liquid glass blurs nothing outside its
-    // shape, so there the clip always holds and the menu stands on a fill and
-    // an edge of its own. The glass leaves with the card when an app is
-    // dragged out toward the dock.
+    // The glass leaves with the card when an app is dragged out toward the dock.
     LayerMaterial {
       id: cardMaterial
       layerWindow: panel
       regionItem: card
       shell: root.dock ? root.dock.shell : null
       radius: card.radius
-      clipToRegion: cardMaterial.liquidAvailable || !root.menuEntry
       strength: card.opacity
       active: root.opened
+      onlyShapes: true
     }
 
     // Liquid glass brings its own rim, hairline and shadow from the compositor.
@@ -259,7 +251,7 @@ Item {
       radius: root.cardRadius
       color: root.glass
         ? Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), Commons.Color.pickAlpha("glass.panel-alpha", Commons.Color.menu.background.a))
-        : Style.surfaceFill(Commons.Color.menu.background, Style.glassDrawn)
+        : Style.plainFill(Commons.Color.menu.background)
       borderSpec: root.glass ? Border.none() : Border.surfaceSpec("menu", "border", Commons.Color.menu.border, root.borderWidth)
       padding: root.contentMargin
       opacity: root.dragging ? 0 : 1
@@ -285,6 +277,8 @@ Item {
 
         anchors.fill: parent
         opened: !!root.uninstallEntry
+        behind: page
+        scrimRadius: card.radius
         z: 10
         message: Commons.I18n.t("common.uninstallConfirm").arg(root.uninstallEntry && root.appLibrary ? root.appLibrary.entryName(root.uninstallEntry) : "")
         confirmText: Commons.I18n.t("common.uninstall")
@@ -338,6 +332,7 @@ Item {
       }
 
       Column {
+        id: page
         width: root.gridWidth
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
@@ -351,7 +346,13 @@ Item {
           width: parent.width - root.cellGutter * 2
           height: root.headerHeight
           radius: root.glass ? height / 2 : Style.cornerRadius
-          color: Util.alpha(Commons.Color.menu.text, root.glass ? 0.09 : 0.06)
+          color: well.available ? "transparent" : Util.alpha(Commons.Color.menu.text, root.glass ? 0.09 : 0.06)
+
+          GlassField {
+            id: well
+            corner: height / 2
+            foreground: Commons.Color.menu.text
+          }
 
           Text {
             anchors.left: parent.left
@@ -404,20 +405,21 @@ Item {
               width: root.cellWidth
               height: root.cellHeight
 
-              Image {
+              AppIcon {
                 id: icon
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: root.cellPadding
                 width: root.iconSize
                 height: root.iconSize
-                sourceSize: Qt.size(root.iconSize * 2, root.iconSize * 2)
                 source: root.appLibrary ? root.appLibrary.iconSource(cell.modelData.icon) : ""
-                fillMode: Image.PreserveAspectFit
                 // Loaded with the cell, from Qt's image cache after the first
                 // open, so icons do not pop in after the grid has appeared.
                 asynchronous: false
-                smooth: true
-                mipmap: true
+                // The arrow keys raise an icon as the pointer does.
+                hovered: cell.selected
+                pressed: cellTap.pressed
+                pointerX: cellHover.hovered ? (cellHover.point.position.x - x) / width : 0.5
+                pointerY: cellHover.hovered ? (cellHover.point.position.y - y) / height : 0.5
               }
 
               // The selection marks the app's name, not the whole cell.
@@ -469,6 +471,7 @@ Item {
               }
 
               HoverHandler {
+                id: cellHover
                 acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
                 cursorShape: Qt.PointingHandCursor
                 onHoveredChanged: if (hovered && !root.dragging && !root.menuEntry) root.selectedIndex = cell.index
@@ -493,6 +496,7 @@ Item {
               }
 
               TapHandler {
+                id: cellTap
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
                 onTapped: function(point, button) {
                   root.selectedIndex = cell.index
@@ -525,85 +529,82 @@ Item {
       }
     }
     // The dragged app's icon, under the pointer.
-    Image {
+    AppIcon {
       visible: root.dragging && !!root.dragEntry
       x: root.dragPoint.x - width / 2
       y: root.dragPoint.y - height / 2
       width: root.iconSize
       height: root.iconSize
-      sourceSize: Qt.size(root.iconSize * 2, root.iconSize * 2)
       source: root.dragEntry && root.appLibrary ? root.appLibrary.iconSource(root.dragEntry.icon) : ""
-      fillMode: Image.PreserveAspectFit
-      smooth: true
-      mipmap: true
+      asynchronous: false
+      hovered: visible
+    }
+  }
+
+  // Right-click on an app: open it, or keep it in the dock or take it out. It
+  // stands on a layer of its own over the grid, so the glass behind it frosts
+  // the grid's icons and names, and it may hang past the card's edge.
+  GlassPopup {
+    id: menu
+
+    // The menu keeps its app on its way out.
+    property var entry: null
+    Binding on entry { when: !!root.menuEntry; value: root.menuEntry; restoreMode: Binding.RestoreNone }
+    readonly property bool pinned: !!entry && !!root.dock && root.dock.isPinned(String(entry.id || ""))
+    readonly property real inset: Style.spacing.sm
+
+    screen: panel.screen
+    beside: panel
+    shell: root.dock ? root.dock.shell : null
+    surface: "everest-popup-app-menu"
+    shown: !!root.menuEntry && !root.dragging
+    corner: Style.liquidGlass ? Style.space(14) : Style.cornerRadius
+    borderSpec: Border.surfaceSpec("popups", "border", Commons.Color.popups.border, Style.normalBorderWidth)
+    origin: Qt.rect(root.menuPoint.x - 4, root.menuPoint.y - 4, 8, 8)
+    cardWidth: Math.max(Style.space(160), menuColumn.implicitWidth) + inset * 2
+    cardHeight: menuColumn.implicitHeight + inset * 2
+    // Opens along the reading direction from the pointer.
+    cardX: Math.round(Commons.I18n.rightToLeft
+      ? Math.max(Style.gapsOut, root.menuPoint.x - cardWidth)
+      : Math.min(root.menuPoint.x, panel.width - cardWidth - Style.gapsOut))
+    cardY: Math.round(Math.min(root.menuPoint.y, panel.height - cardHeight - Style.gapsOut))
+
+    // Between the rows a click does nothing.
+    MouseArea {
+      objectName: "appGridMenu"
+      anchors.fill: parent
+      hoverEnabled: true
+      acceptedButtons: Qt.LeftButton | Qt.RightButton
     }
 
-    // Right-click on an app: open it, or keep it in the dock or take it out.
-    BorderSurface {
-      id: menu
-      objectName: "appGridMenu"
+    Column {
+      id: menuColumn
+      x: menu.inset
+      y: menu.inset
+      width: menu.cardWidth - menu.inset * 2
 
-      readonly property var entry: root.menuEntry
-      readonly property bool pinned: !!entry && !!root.dock && root.dock.isPinned(String(entry.id || ""))
-
-      visible: !!entry && !root.dragging
-      width: Math.max(Style.space(160), menuColumn.implicitWidth) + padding * 2
-      height: menuColumn.implicitHeight + padding * 2
-      // Opens along the reading direction from the pointer.
-      x: LayoutMirroring.enabled
-        ? Math.max(Style.gapsOut, root.menuPoint.x - width)
-        : Math.min(root.menuPoint.x, panel.width - width - Style.gapsOut)
-      y: Math.min(root.menuPoint.y, panel.height - height - Style.gapsOut)
-      radius: Style.cornerRadius
-      // It is no shape of the card's liquid glass: past the card's edge
-      // nothing is blurred behind it, and over the card the grid shows
-      // through. Its rows need a fill at least this strong there, and it
-      // keeps its hairline and rim.
-      color: cardMaterial.liquid
-        ? Util.alpha(Commons.Color.popups.background, Math.max(Commons.Color.popups.background.a, 0.6))
-        : Style.surfaceFill(Commons.Color.popups.background, false)
-      borderSpec: root.glass ? Border.none()
-        : Border.surfaceSpec("popups", "border", Commons.Color.popups.border, Style.normalBorderWidth)
-      padding: Style.spacing.sm
-
-      CardShadow { anchors.fill: parent; z: -1; visible: root.glass; casts: false; radius: parent.radius }
-      GlassRim { anchors.fill: parent; visible: root.glass; radius: parent.radius }
-
-      MouseArea {
-        anchors.fill: parent
-        hoverEnabled: true
-        acceptedButtons: Qt.LeftButton | Qt.RightButton
+      MenuRow {
+        text: Commons.I18n.t("dock.open")
+        onTriggered: {
+          var entry = menu.entry
+          root.close()
+          if (entry && root.dock) root.dock.launchEntry(entry)
+          else if (entry && root.appLibrary) root.appLibrary.launch(entry.id, root.appLibrary.entryName(entry))
+        }
       }
 
-      Column {
-        id: menuColumn
-        x: menu.contentLeftInset
-        y: menu.contentTopInset
-        width: menu.width - menu.contentLeftInset - menu.contentRightInset
-
-        MenuRow {
-          text: Commons.I18n.t("dock.open")
-          onTriggered: {
-            var entry = menu.entry
-            root.close()
-            if (entry && root.dock) root.dock.launchEntry(entry)
-            else if (entry && root.appLibrary) root.appLibrary.launch(entry.id, root.appLibrary.entryName(entry))
-          }
+      MenuRow {
+        visible: !!root.dock
+        text: menu.pinned ? Commons.I18n.t("dock.removeFromDock") : Commons.I18n.t("dock.keepInDock")
+        onTriggered: {
+          if (root.dock && menu.entry) root.dock.setPinned(String(menu.entry.id || ""), !menu.pinned)
+          root.menuEntry = null
         }
+      }
 
-        MenuRow {
-          visible: !!root.dock
-          text: menu.pinned ? Commons.I18n.t("dock.removeFromDock") : Commons.I18n.t("dock.keepInDock")
-          onTriggered: {
-            if (root.dock && menu.entry) root.dock.setPinned(String(menu.entry.id || ""), !menu.pinned)
-            root.menuEntry = null
-          }
-        }
-
-        MenuRow {
-          text: Commons.I18n.t("dock.uninstall")
-          onTriggered: root.requestUninstall(menu.entry)
-        }
+      MenuRow {
+        text: Commons.I18n.t("dock.uninstall")
+        onTriggered: root.requestUninstall(menu.entry)
       }
     }
   }

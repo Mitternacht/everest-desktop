@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Commons
 import qs.Commons as Commons
+import qs.Ui
 
 // One line of a settings card: a label with an optional description on the
 // left, controls on the right. `below` holds anything that needs the row's
@@ -40,8 +41,23 @@ Item {
     anchors.fill: parent
     anchors.margins: Style.space(3)
     radius: Style.space(7)
-    visible: row.clickable && (hover.hovered || row.activeFocus)
-    color: Util.alpha(Commons.Color.foreground, row.activeFocus ? 0.09 : 0.05)
+    readonly property bool glass: Style.glassControls && light.available
+    visible: row.clickable && (glass || hover.hovered || row.activeFocus)
+    color: glass ? "transparent" : Util.alpha(Commons.Color.foreground, row.activeFocus ? 0.09 : 0.05)
+
+    GlassPad {
+      id: light
+      visible: parent.glass
+      hovered: hover.hovered
+      pressed: tap.pressed
+      pressX: tap.point.position.x
+      pressY: tap.point.position.y
+      swells: false
+      corner: Style.space(11)
+      rim: hover.hovered || row.activeFocus ? 0.6 : 0
+      fill: Util.alpha(Commons.Color.foreground, row.activeFocus ? 0.09 : hover.hovered ? 0.05 : 0)
+      Behavior on fill { ColorAnimation { duration: Style.duration(120); easing.type: Easing.InOutQuad } }
+    }
   }
 
   HoverHandler {
@@ -55,6 +71,7 @@ Item {
     height: Math.max(Style.space(44), texts.implicitHeight + Style.space(18), controls.implicitHeight + Style.space(12))
 
     TapHandler {
+      id: tap
       enabled: row.clickable
       onTapped: row.clicked()
     }

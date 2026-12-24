@@ -18,12 +18,33 @@ Rectangle {
   implicitWidth: Style.space(34)
   implicitHeight: implicitWidth
   radius: Style.cornerRadius
-  color: Util.alpha(grey, 0.12)
-  border.width: hot ? Math.max(1, Style.hoverBorderWidth) : 0
+  readonly property bool glass: Style.glassControls && pad.available
+  color: glass ? "transparent" : Util.alpha(grey, 0.12)
+  border.width: hot && !glass ? Math.max(1, Style.hoverBorderWidth) : 0
   border.color: Commons.Color.accent
+
+  GlassPad {
+    id: pad
+    visible: heroButton.glass
+    hovered: heroMouse.containsMouse
+    pressed: heroMouse.pressed
+    pressX: heroMouse.mouseX
+    pressY: heroMouse.mouseY
+    corner: heroButton.radius
+    fill: Util.alpha(Commons.Color.foreground, heroButton.hot ? Style.glassHoverFill : Style.glassRestFill)
+
+    Behavior on fill { ColorAnimation { duration: Style.duration(120); easing.type: Easing.InOutQuad } }
+  }
+
+  GlassFocus {
+    visible: heroButton.glass
+    shown: heroButton.hasCursor && !heroMouse.containsMouse
+    corner: heroButton.radius
+  }
 
   Text {
     anchors.centerIn: parent
+    transform: Translate { x: pad.slip.x; y: pad.slip.y }
     textFormat: Text.PlainText
     text: heroButton.glyph
     color: heroButton.hot ? Commons.Color.accent : heroButton.grey

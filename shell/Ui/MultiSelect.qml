@@ -326,8 +326,16 @@ Item {
       readonly property bool _hot: triggerHover.hovered || root.hasCursor
       readonly property var _borderSpec: Border.controlSpec(trigger._focused ? "focus" : (trigger._hot ? "hover-cursor" : "normal"), root.foreground, root.accent)
 
-      color: Style.controlFill(trigger._focused, trigger._hot, root.foreground, root.accent)
-      borderSpec: _borderSpec
+      color: body.available ? "transparent" : Style.controlFill(trigger._focused, trigger._hot, root.foreground, root.accent)
+      borderSpec: body.available ? Border.none() : _borderSpec
+
+      GlassField {
+        id: body
+        hot: trigger._hot
+        focused: trigger._focused
+        foreground: root.foreground
+        accent: root.accent
+      }
 
       activeFocusOnTab: true
 
@@ -399,8 +407,8 @@ Item {
         property real _availableBelow: 0
         readonly property var _windowItem: trigger.Window.window ? trigger.Window.window.contentItem : null
         readonly property real _windowHeight: _windowItem ? _windowItem.height : 0
-        readonly property real _idealContent: resultList.contentHeight + Style.space(50)
-        readonly property real _maxRowsHeight: root.popupRowHeight * 6 + 5 * Style.spacing.labelGap + Style.space(50)
+        readonly property real _idealContent: resultList.contentHeight + Style.space(50) + 2 * popup.inset
+        readonly property real _maxRowsHeight: root.popupRowHeight * 6 + 5 * Style.spacing.labelGap + Style.space(50) + 2 * popup.inset
 
         function reposition() {
           if (!parent) return
@@ -419,11 +427,11 @@ Item {
         // Clamp to whatever fits below the trigger; don't force popupMinHeight
         // when there isn't room, otherwise the popup overflows the window.
         implicitHeight: Math.min(_availableBelow, _idealContent, _maxRowsHeight)
-        padding: Style.spacing.hairline
-        leftPadding: Border.left(root.popupBorderSpec) + Style.spacing.hairline
-        rightPadding: Border.right(root.popupBorderSpec) + Style.spacing.hairline
-        topPadding: Border.top(root.popupBorderSpec) + Style.spacing.hairline
-        bottomPadding: Border.bottom(root.popupBorderSpec) + Style.spacing.hairline
+        padding: inset
+        leftPadding: Border.left(root.popupBorderSpec) + popup.inset
+        rightPadding: Border.right(root.popupBorderSpec) + popup.inset
+        topPadding: Border.top(root.popupBorderSpec) + popup.inset
+        bottomPadding: Border.bottom(root.popupBorderSpec) + popup.inset
         focus: true
 
         Connections {
@@ -434,10 +442,28 @@ Item {
           function onHeightChanged() { popup.reposition() }
         }
 
+        // The list sits in from the glass's round corners.
+        readonly property real inset: Style.spacing.hairline + (drop.available ? Style.space(5) : 0)
         background: BorderSurface {
-          color: root.background
-          borderSpec: root.popupBorderSpec
+          color: drop.available ? "transparent" : root.background
+          borderSpec: drop.available ? Border.none() : root.popupBorderSpec
           radius: Style.cornerRadius
+
+          GlassDrop {
+            id: drop
+            anchors.fill: parent
+            popup: popup
+            trigger: trigger
+            base: root.background
+          }
+        }
+        exit: Transition {
+          NumberAnimation { property: "opacity"; to: 0; duration: Style.duration(drop.leaving); easing.type: drop.moving ? Easing.InExpo : Easing.OutCubic }
+        }
+        // In place before the glass starts to pour.
+        onAboutToShow: {
+          opacity = 1
+          reposition()
         }
 
         onOpened: {
@@ -452,6 +478,7 @@ Item {
 
         contentItem: Column {
           spacing: 0
+          opacity: drop.reveal
 
           Item {
             id: searchHeader
@@ -505,13 +532,20 @@ Item {
                 enabled: !root.loadingOptions
                 width: parent.height
                 height: parent.height
-                radius: Style.cornerRadius
-                color: refreshHover.hovered
+                radius: refreshGlass.glass ? height / 2 : Style.cornerRadius
+                color: refreshGlass.glass ? "transparent" : refreshHover.hovered
                   ? Style.hoverFillFor(root.foreground, root.accent)
                   : Style.normalFillFor(root.foreground, root.accent)
-                borderSpec: refreshHover.hovered
+                borderSpec: refreshGlass.glass ? Border.none() : refreshHover.hovered
                   ? Border.controlSpec("hover-cursor", root.foreground, root.accent)
                   : Border.controlSpec("normal", root.foreground, root.accent)
+
+                GlassPad {
+                  id: refreshGlass
+                  visible: glass
+                  mouse: refreshMouse
+                  fill: Util.alpha(root.foreground, Style.glassRestFill)
+                }
 
                 Text {
                   textFormat: Text.PlainText
@@ -531,7 +565,9 @@ Item {
 
                 HoverHandler { id: refreshHover }
                 MouseArea {
+                  id: refreshMouse
                   anchors.fill: parent
+                  hoverEnabled: refreshGlass.glass
                   cursorShape: Qt.PointingHandCursor
                   onClicked: root.refresh()
                 }
@@ -547,7 +583,7 @@ Item {
 
           Item {
             width: parent.width
-            height: popup.height - searchHeader.height - Style.spacing.xxs - 1
+            height: popup.availableHeight - searchHeader.height - 1
 
             Text {
               textFormat: Text.PlainText
@@ -614,6 +650,7 @@ Item {
 
                 width: resultList.width
                 height: Math.max(root.popupRowHeight, rowContent.implicitHeight + Style.spacing.rowPaddingX)
+                radius: drop.available ? Style.space(8) : 0
                 color: index === resultList.currentIndex
                   ? Style.hoverFillFor(root.foreground, root.accent)
                   : "transparent"
@@ -633,16 +670,34 @@ Item {
                     height: Style.space(16)
                     radius: Math.max(2, Style.cornerRadius / 2)
                     anchors.verticalCenter: parent.verticalCenter
-                    color: selected ? Style.selectedFillFor(root.foreground, root.accent) : "transparent"
-                    borderSpec: selected
+                    color: checkGlass.glass ? "transparent" : selected ? Style.selectedFillFor(root.foreground, root.accent) : "transparent"
+                    borderSpec: checkGlass.glass ? Border.none() : selected
                       ? Border.controlSpec("selected", root.foreground, root.accent)
                       : Border.controlSpec("normal", root.foreground, root.accent)
+
+                    // A small bead of glass that fills with the accent.
+                    GlassPad {
+                      id: checkGlass
+                      visible: glass
+                      corner: Style.space(5)
+                      fill: resultRow.selected ? Style.glassAccent(root.accent) : Util.alpha(root.foreground, Style.glassRestFill)
+                      Behavior on fill { ColorAnimation { duration: Style.duration(120) } }
+                    }
+                    // Empty, over a white page, its glass alone is not seen.
+                    Rectangle {
+                      visible: checkGlass.glass && !resultRow.selected
+                      anchors.fill: parent
+                      radius: Style.space(5)
+                      color: "transparent"
+                      border.width: 1
+                      border.color: Util.alpha(root.foreground, 0.72)
+                    }
 
                     Text {
                       anchors.centerIn: parent
                       visible: selected
                       text: "✓"
-                      color: Style.selectedStateColor(root.foreground, root.accent)
+                      color: checkGlass.glass ? "#ffffff" : Style.selectedStateColor(root.foreground, root.accent)
                       font.family: root.fontFamily
                       font.pixelSize: Math.round(checkbox.height * 0.85)
                       font.weight: Font.DemiBold

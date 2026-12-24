@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="" data-context="shell" data-hue="blue">
+  <title>Wi-Fi</title>
+  <g data-glass="0.4" data-lift="0.8"><path d="M225.6 422.8A420 420 0 0 1 798.4 422.8" fill="none" stroke-width="82" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <g data-lift="1.2"><path d="M326.5 531.1A272 272 0 0 1 697.5 531.1" fill="none" stroke-width="82" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <g data-lift="1.8"><circle cx="512" cy="712" r="84"/></g>
+</svg>

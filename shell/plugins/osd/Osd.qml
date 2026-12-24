@@ -169,7 +169,7 @@ Item {
       anchors.bottomMargin: root.dockReserve > 0 ? root.dockReserve + Style.space(12) : Style.space(67)
       color: root.opticalMaterial
         ? Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), Commons.Color.pickAlpha("glass.panel-alpha", 0.86))
-        : Style.surfaceFill(Commons.Color.popups.background, Style.glassDrawn)
+        : Style.plainFill(Commons.Color.popups.background)
       borderSpec: root.opticalMaterial ? Border.none()
         : Border.surfaceSpec("popups", "border", Commons.Color.popups.border, Math.max(1, Style.space(2)))
       radius: Style.cornerRadius

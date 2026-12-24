@@ -477,6 +477,7 @@ BarWidget {
 
   PopupCard {
     id: managePopup
+    part: "manage"
     anchorItem: root
     owner: root
     bar: root.bar
@@ -642,15 +643,15 @@ BarWidget {
 
   PopupCard {
     id: trayMenuPopup
+    part: "menu"
     anchorItem: root.activeTrayAnchor || root
     owner: root
     bar: root.bar
     open: root.trayMenuOpen
-    // The card fades out over 140ms (visible stays true for that whole time --
-    // see PopupCard's own visible: open || card.opacity > 0), so resetting on
-    // "open" would swap a live submenu for the root menu mid-fade: a visible
-    // flash, and a resize/reposition if the two have different geometry. Wait
-    // for the fade to actually finish. Switching to a different tray item
+    // The card takes a moment to leave (GlassPopup's `lingering`), so resetting
+    // on "open" would swap a live submenu for the root menu on the way out: a
+    // visible flash, and a resize/reposition if the two have different
+    // geometry. Wait until it is gone. Switching to a different tray item
     // still resets immediately, from openTrayMenu() itself.
     onVisibleChanged: if (!visible) root.resetTrayMenu()
     padding: Style.space(8)

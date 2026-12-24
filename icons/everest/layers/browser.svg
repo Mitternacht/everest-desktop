@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="omarchy-browser web-browser internet-web-browser map-globe applications-internet" data-hue="cyan">
+  <title>Browser</title>
+  <g data-glass="0.42" data-lift="0.8"><circle cx="512" cy="512" r="266"/></g>
+  <g data-lift="1.4"><path d="M512 272V752M272 512H752" fill="none" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="512" cy="512" rx="124" ry="240" fill="none" stroke-width="40"/></g>
+  <g data-fill="orange" data-lift="2.4"><circle cx="672" cy="392" r="74"/></g>
+</svg>

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="signed" data-hue="green">
+  <title>Signed</title>
+  <g data-fill="paper" data-lift="0.9"><rect x="270" y="216" width="484" height="592" rx="80"/></g>
+  <g data-fill="ink" data-lift="1" data-print=""><path d="M362 330H662M362 422H590" fill="none" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <g data-fill="green" data-lift="1.7"><path d="M348 668Q404 500 436 560T444 664Q486 676 530 588T576 652Q620 672 684 628" fill="none" stroke-width="46" stroke-linecap="round" stroke-linejoin="round"/></g>
+</svg>

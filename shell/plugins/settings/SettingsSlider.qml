@@ -15,8 +15,8 @@ PanelSlider {
   }
 
   implicitWidth: Style.space(220)
-  trackColor: Util.alpha(Commons.Color.foreground, activeFocus ? 0.3 : 0.14)
-  fillColor: Commons.Color.accent
+  trackColor: Util.alpha(Commons.Color.foreground, 0.14)
+  fillColor: glass ? Style.glassAccent(Commons.Color.accent) : Commons.Color.accent
   knobColor: Commons.Color.foreground
   tickColor: Commons.Color.background
   activeFocusOnTab: true

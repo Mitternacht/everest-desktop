@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="omarchy-agent-omp" data-hue="night">
+  <title>Oh My Pi</title>
+  <g data-fill="#ff9a5a"><g transform="translate(512 460) scale(1.5884) translate(-256.00 -256.00)"><path transform="translate(256 256) scale(1.2) translate(-256 -256) translate(124 124) scale(11)" d="M2.555 1.5H21.445V5.695H16.195V22.5H12V5.695H8.859V17.25H4.641V5.695H2.555Z"/></g></g>
+  <g data-glass=".35" data-lift="1.8" data-part="cursor"><rect x="432" y="742" width="160" height="42" rx="21"/></g>
+</svg>

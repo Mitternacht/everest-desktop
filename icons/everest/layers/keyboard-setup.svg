@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="fcitx org.fcitx.Fcitx5 input-keyboard" data-hue="graphite">
+  <title>Fcitx 5</title>
+  <g data-glass="0.6" data-lift="0.7"><rect x="190" y="320" width="644" height="384" rx="92"/></g>
+  <g data-lift="1.4"><rect x="258" y="386" width="78" height="74" rx="22"/><rect x="364" y="386" width="78" height="74" rx="22"/><rect x="470" y="386" width="78" height="74" rx="22"/><rect x="576" y="386" width="78" height="74" rx="22"/><rect x="682" y="386" width="78" height="74" rx="22"/><rect x="258" y="482" width="78" height="74" rx="22"/><rect x="364" y="482" width="78" height="74" rx="22"/><rect x="470" y="482" width="78" height="74" rx="22"/><rect x="576" y="482" width="78" height="74" rx="22"/><rect x="682" y="482" width="78" height="74" rx="22"/><rect x="258" y="578" width="78" height="74" rx="22"/></g>
+  <g data-fill="blue" data-lift="2"><rect x="364" y="578" width="290" height="74" rx="30"/></g>
+  <g data-fill="orange" data-lift="2"><rect x="682" y="578" width="78" height="74" rx="22"/></g>
+</svg>

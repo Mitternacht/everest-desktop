@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="monologue audio-recorder org.gnome.SoundRecorder" data-hue="red">
+  <title>Monologue</title>
+  <g data-glass="0.45" data-lift="0.8"><path fill-rule="evenodd" d="M226 512A286 286 0 1 0 798 512A286 286 0 1 0 226 512ZM298 512A214 214 0 1 0 726 512A214 214 0 1 0 298 512Z"/></g>
+  <g data-lift="1.8"><circle cx="512" cy="512" r="168"/></g>
+</svg>

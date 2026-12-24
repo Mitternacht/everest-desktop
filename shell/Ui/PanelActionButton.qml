@@ -69,18 +69,45 @@ BorderSurface {
       ? Border.controlSpec("hover-cursor", hoverColor, hoverColor)
       : (bordered ? Border.controlSpec("normal", foreground, Commons.Color.accent) : Border.none()))
 
-  color: _showFocusRing
+  readonly property bool glass: Style.glassControls && pad.available
+
+  color: glass ? "transparent" : _showFocusRing
     ? Style.focusFillFor(hoverColor, hoverColor)
     : (_hot && !outlined
       ? Style.hoverFillFor(hoverColor, hoverColor)
       : "transparent")
-  borderSpec: _borderSpec
+  borderSpec: glass ? Border.none() : _borderSpec
 
-  Behavior on color { ColorAnimation { duration: Style.duration(60) } }
+  Behavior on color {
+    enabled: !root.glass
+    ColorAnimation { duration: Style.duration(60) }
+  }
+
+  GlassPad {
+    id: pad
+    visible: root.glass
+    hovered: mouse.containsMouse && root.enabled
+    pressed: mouse.pressed
+    pressX: mouse.mouseX
+    pressY: mouse.mouseY
+    corner: root.radius
+    fill: Util.alpha(root.hoverColor, root._hot || root._showFocusRing ? Style.glassHoverFill : root.bordered ? Style.glassRestFill : 0)
+    rim: root._hot || root._showFocusRing || root.bordered ? 1 : 0
+
+    Behavior on fill { ColorAnimation { duration: Style.duration(100); easing.type: Easing.InOutQuad } }
+    Behavior on rim { NumberAnimation { duration: Style.duration(100); easing.type: Easing.InOutQuad } }
+  }
+
+  GlassFocus {
+    visible: root.glass
+    shown: root._showFocusRing || (root.hasCursor && root.enabled && !mouse.containsMouse)
+    corner: root.radius
+  }
 
   Image {
     visible: root.iconSource !== ""
     anchors.centerIn: parent
+    transform: Translate { x: pad.slip.x; y: pad.slip.y }
     width: Math.round(root.fontSize * 1.15)
     height: width
     sourceSize: Qt.size(width * 2, height * 2)
@@ -96,6 +123,7 @@ BorderSurface {
     // Snap to whole pixels so the glyph doesn't round away from the fill's center.
     x: Math.round((root.width - width) / 2)
     y: Math.round((root.height - height) / 2)
+    transform: Translate { x: pad.slip.x; y: pad.slip.y }
     text: root.iconText
     color: root.enabled
       ? (root._hot ? (root.outlined ? Commons.Color.accent : root.hoverColor) : root.foreground)

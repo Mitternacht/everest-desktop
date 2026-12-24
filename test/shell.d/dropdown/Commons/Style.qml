@@ -12,6 +12,15 @@ QtObject {
   property real hoverBorderAlpha: 1
   property real cornerRadius: 0
   property real touchpadScrollFactor: 3.0
+  property bool reduceMotion: false
+  // Flat: the glass on these controls needs a real scene graph.
+  property bool liquidGlass: false
+  property bool glassControls: false
+  property real glassRestFill: 0.08
+  property real glassFillLimit: 0.3
+  property color prismFrom: "#ff8f2b"
+  property color prismVia: "#f07af2"
+  property color prismTo: "#18a4f5"
   property QtObject spacing: QtObject {
     property int controlHeight: 28
     property int popupRowHeight: 28
@@ -35,6 +44,10 @@ QtObject {
   }
   function space(px) { return px }
   function duration(ms) { return 0 }
+  function glassAccent(accent) { return accent }
+  function hairline(ratio) { return 1 }
+  function secondaryInk(foreground) { return foreground }
+  function tracking(pixelSize) { return 0 }
   function normalStateColor(foreground, accent) { return foreground }
   function focusStateColor(foreground, accent) { return accent }
   function hoverStateColor(foreground, accent) { return accent }

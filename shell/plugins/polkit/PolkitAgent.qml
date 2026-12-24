@@ -11,6 +11,8 @@ import "PolkitModel.js" as PolkitModel
 Item {
   id: root
 
+  property var shell: null
+
   property string fontFamily: Style.font.menuFamily
   // Bound to the central [polkit] section in shell.toml via Commons.Color.qml.
   property color accent: Commons.Color.polkit.accent
@@ -419,13 +421,36 @@ Item {
     Binding { target: panel.contentItem; property: "LayoutMirroring.enabled"; value: Commons.I18n.rightToLeft }
     Binding { target: panel.contentItem; property: "LayoutMirroring.childrenInherit"; value: true }
 
-    visible: root.dialogVisible
+    // On its way out it has let go of the keyboard and the pointer.
+    visible: root.dialogVisible || glass.present
+    mask: Region { item: root.dialogVisible ? backdrop : null }
     anchors { top: true; bottom: true; left: true; right: true }
     color: "transparent"
     WlrLayershell.namespace: "omarchy-polkit"
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+    WlrLayershell.keyboardFocus: root.dialogVisible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     exclusionMode: ExclusionMode.Ignore
+
+    // The reason, the field and Cancel are three drops of one glass: Cancel
+    // comes out of the field's.
+    OverlayGlass {
+      id: glass
+      layerWindow: panel
+      shell: root.shell
+      shown: root.dialogVisible
+      merge: Style.space(16)
+      GlassCard { item: reasonPill; radius: reasonPill.radius; order: 0 }
+      GlassCard { item: card; radius: card.radius; order: 1 }
+      LayerMaterialShape {
+        item: cancelPill
+        radius: cancelPill.radius
+        order: 2
+        strength: Math.min(1, cancelPill.shown * 2)
+        originRect: Qt.rect(localRect.x, card.y + card.height - localRect.height, localRect.width, localRect.height)
+        originRadius: localRadius
+        grow: cancelPill.shown
+      }
+    }
 
     HoverHandler {
       onPointChanged: {
@@ -436,8 +461,9 @@ Item {
     }
 
     Rectangle {
+      id: backdrop
       anchors.fill: parent
-      color: root.scrim
+      color: glass.scrim(root.scrim)
     }
 
     MouseArea {
@@ -452,11 +478,12 @@ Item {
       id: card
       width: root.cardWidth
       height: root.cardHeight
-      radius: root.cornerRadius
+      radius: glass.corner(root.cornerRadius, Style.space(26))
       anchors.centerIn: parent
       anchors.horizontalCenterOffset: root.shakeOffset
-      color: root.background
-      borderSpec: root.borderSpec
+      color: glass.fill(root.background)
+      borderSpec: root.errorFlash ? root.borderSpec : glass.border(root.borderSpec)
+      opacity: glass.reveal
       padding: root.contentMargin
 
       MouseArea { anchors.fill: parent; onClicked: root.refocus() }
@@ -572,7 +599,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             text: root.errorFlash ? I18n.t("polkit.wrong") : (root.submitted ? I18n.t("polkit.checking") : I18n.t("polkit.enterPassword"))
             color: root.errorFlash ? Commons.Color.polkit.textError : root.foreground
-            opacity: root.errorFlash ? 1 : 0.36
+            opacity: root.errorFlash ? 1 : Style.secondaryOpacity(glass.liquid, 0.36)
             font.family: root.fontFamily
             font.pixelSize: Style.font.iconLarge
             elide: Text.ElideRight
@@ -592,6 +619,7 @@ Item {
     }
 
     Rectangle {
+      id: reasonPill
       // Waits for the agent with the mark when its line names it, unless a
       // label is already known.
       visible: !root.requesterPending || PolkitModel.singleLine(root.currentLabel) !== ""
@@ -605,9 +633,11 @@ Item {
       height: Math.max(Style.space(28), justificationLines.implicitHeight + Style.space(root.labelProgram !== "" ? 16 : 10))
       anchors.horizontalCenter: card.horizontalCenter
       anchors.bottom: card.top
-      anchors.bottomMargin: Style.space(10)
-      radius: root.cornerRadius
-      color: root.background
+      // Clear of the field's glass, or the two would lean into each other.
+      anchors.bottomMargin: Style.space(glass.liquidAvailable ? 18 : 10)
+      radius: glass.corner(root.cornerRadius, Math.min(height / 2, Style.space(18)))
+      color: glass.fill(root.background)
+      opacity: glass.reveal
       clip: true
 
       TextMetrics { id: labelMetrics; font: justificationText.font; text: justificationText.text }
@@ -627,7 +657,8 @@ Item {
           textFormat: Text.PlainText
           width: parent.width
           maximumLineCount: 1
-          text: root.authorizationLabel(root.currentMessage)
+          // What it asked for stays until the glass is gone.
+          Binding on text { when: root.dialogVisible; value: root.authorizationLabel(root.currentMessage); restoreMode: Binding.RestoreNone }
           color: root.foreground
           font.family: root.fontFamily
           font.pixelSize: root.labelProgram !== "" ? Style.font.body : Style.font.bodySmall
@@ -643,7 +674,7 @@ Item {
           visible: text !== ""
           text: root.labelProgram
           color: root.foreground
-          opacity: 0.6
+          opacity: Style.secondaryOpacity(glass.liquid, 0.6)
           font.family: root.fontFamily
           font.pixelSize: Style.font.bodySmall
           horizontalAlignment: Text.AlignHCenter
@@ -671,8 +702,8 @@ Item {
       anchors.horizontalCenter: card.horizontalCenter
       anchors.top: card.bottom
       anchors.topMargin: Style.space(10)
-      radius: root.cornerRadius
-      color: cancelMouse.containsMouse ? Qt.tint(root.background, Style.hoverFillFor(root.foreground, root.accent)) : root.background
+      radius: glass.corner(root.cornerRadius, height / 2)
+      color: glass.liquid ? Util.alpha(root.foreground, cancelMouse.containsMouse ? 0.11 : 0.03) : cancelMouse.containsMouse ? Qt.tint(root.background, Style.hoverFillFor(root.foreground, root.accent)) : root.background
       transform: Translate { y: -Style.space(4) * (1 - cancelPill.shown) }
 
       Behavior on color { ColorAnimation { duration: Style.duration(120); easing.type: Easing.InOutQuad } }
@@ -683,7 +714,7 @@ Item {
         anchors.centerIn: parent
         text: I18n.t("common.cancel")
         color: root.foreground
-        opacity: cancelMouse.containsMouse ? 1.0 : 0.72
+        opacity: cancelMouse.containsMouse ? 1.0 : Style.secondaryOpacity(glass.liquid, 0.72)
         font.family: root.fontFamily
         font.pixelSize: Style.font.bodySmall
         Behavior on opacity { NumberAnimation { duration: Style.duration(120); easing.type: Easing.InOutQuad } }
