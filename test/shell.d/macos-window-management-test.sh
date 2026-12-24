@@ -220,8 +220,173 @@ fullscreen(chromium, 0)
 moves = find("move")
 assert(#moves == 1 and moves[1].window == chromium and moves[1].workspace == "1" and moves[1].follow == false, "leaving full screen out of sight moved the view")
 assert(#find("focus") == 0, "leaving full screen out of sight focused another Space")
+
+-- The same half again steps through its shares, and any other key starts over
+-- at half.
+assert(M.next_share("left", nil, nil) == 1 / 2 and M.next_share("left", "left", 1 / 2) == 2 / 3, "the first press is not a half, or the second not two thirds")
+assert(M.next_share("left", "left", 2 / 3) == 1 / 3 and M.next_share("left", "left", 1 / 3) == 1 / 2, "the shares do not come round again")
+assert(M.next_share("right", "left", 2 / 3) == 1 / 2 and M.next_share("fill", "fill", 1 / 2) == 1 / 2, "another zone did not start at half")
+local wide, narrow = M.frame(area, "left", gaps, 2 / 3), M.frame(area, "right", gaps, 1 / 3)
+assert(wide.x == 1930 and narrow.x == wide.x + wide.w + 10 and narrow.x + narrow.w == 3830, "two thirds and a third do not fill the screen together")
+assert(math.abs(wide.w - 2 * narrow.w) <= 12, "the shares are not thirds")
+
+-- Where a window stands is read off its frame, and taking it to a display of
+-- another size keeps its zone and share, and the size it returns to fits.
+local small = { name = "DP-2", x = 3840, y = 0, width = 1280, height = 800, scale = 1, transform = 0, reserved = { left = 0, top = 28, right = 0, bottom = 0 } }
+local spot = M.frame(M.area(monitor), "right", gaps, 2 / 3)
+local travels = { address = "0xe", floating = true, fullscreen = 0, monitor = monitor, at = { x = 2000, y = 100 }, size = { x = 1500, y = 900 } }
+windows["0xe"] = travels
+-- Tiled from its own size, as a first press would.
+M.tile("right", "0xe")()
+travels.at, travels.size = { x = spot.x, y = spot.y }, { x = spot.w, y = spot.h }
+local zone, share = M.zone_of(travels)
+assert(zone == "right" and share == 2 / 3, "the zone and share of a tiled window were not recognised")
+dispatched = {}
+M.cross(travels, function() travels.monitor = small end)
+spot = M.frame(M.area(small), "right", gaps, 2 / 3)
+assert(dispatched[1].spec.x == spot.w and dispatched[1].spec.y == spot.h and dispatched[2].spec.x == spot.x, "a tiled window lost its zone on the other display")
+dispatched = {}
+M.tile("restore", "0xe")()
+assert(dispatched[1].spec.x == 1260 and dispatched[1].spec.y == 752 and dispatched[2].spec.x == 3850, "Return to Previous Size sent the window back to the display it left, or did not fit it")
+dispatched = {}
+M.cross(travels, function() end)
+assert(#dispatched == 0, "a window that stayed on its display was moved")
+windows["0xe"] = nil
+
+-- Window control: where the keys take a window and which Space they lead to.
+o.workspaces.move_window_to_monitor = function() return function() end end
+local C = dofile(root .. "/default/hypr/macos-window-control.lua")
+local function box(x, y, w, h) return { x = x, y = y, w = w, h = h } end
+
+assert(C.nudged(box(2000, 100, 400, 300), area, "left", 10).x == 1960, "a step to the left is not a step")
+assert(C.nudged(box(1950, 100, 400, 300), area, "left", 10).x == 1930, "a window did not stop at the margin")
+assert(C.nudged(box(1900, 100, 400, 300), area, "left", 10).x == 1900, "a window beyond the margin was pulled back")
+assert(C.nudged(box(1950, 100, 400, 300), area, "left", 10, true).x == 1910, "a window stopped at an edge another display lies beyond")
+
+local sized = C.resized(box(2000, 100, 400, 300), area, "right", 10)
+assert(sized.x == 2000 and sized.w == 440, "a window in the open did not grow to the right")
+sized = C.resized(box(3430, 100, 400, 300), area, "right", 10)
+assert(sized.x == 3390 and sized.x + sized.w == 3830, "a window against the right edge did not grow to the left")
+sized = C.resized(box(3430, 100, 400, 300), area, "left", 10)
+assert(sized.x == 3470 and sized.x + sized.w == 3830, "a window against the right edge left it as it shrank")
+sized = C.resized(box(2000, 100, 260, 300), area, "left", 10)
+assert(sized.w == 240, "a window shrank below the least size")
+assert(C.resized(box(2000, 100, 200, 300), area, "left", 10).w == 200, "a window already smaller than that was made larger")
+
+assert(C.beside(3, { 1, 3, 6 }, 1, 1, 10, true) == 6 and C.beside(3, { 1, 3, 6 }, -1, 1, 10, true) == 1, "the next Space is not the nearest one")
+assert(C.beside(6, { 1, 3, 6 }, 1, 1, 10, true) == 7, "there is no way past the last Space")
+assert(C.beside(6, { 1, 3, 6 }, 1, 1, 10, false) == nil, "an empty Space led to another empty one")
+assert(C.beside(10, { 10 }, 1, 1, 10, true) == nil and C.beside(11, { 11 }, -1, 11, 20, true) == nil, "a step left the display's own Spaces")
+assert(C.fresh({ 11, 13 }, 11, 20) == 14 and C.fresh({ 11, 12, 20 }, 11, 20) == 13, "a new Space did not come after the last, or in the first gap")
+assert(C.fresh({ 1, 2, 3 }, 1, 3) == nil, "a new Space was made where none is free")
+
+-- An application that stays larger than it was asked to be: the compositor
+-- gives it its least size around the middle, and it goes back to its edge.
+local put = M.held(box(1000, 100, 860, 600), box(980, 100, 900, 600), {})
+assert(put.x == 1000 and put.w == 900, "a window that refused a size did not keep its left edge")
+put = M.held(box(1000, 100, 860, 600), box(980, 100, 900, 600), { x = true })
+assert(put.x == 960 and put.x + put.w == 1860, "a window that refused a size did not keep its right edge")
+assert(M.held(box(1000, 100, 860, 600), box(1000, 100, 860, 600), {}) == nil, "a window that took its size was moved")
+assert(M.held(box(1000, 100, 860, 600), box(1400, 300, 900, 600), {}) == nil, "a window that was moved since was pulled back")
+sized = C.resized(box(2000, 100, 900, 600), area, "left", 10, { w = 900 })
+assert(sized.x == 2000 and sized.w == 900, "a window was asked again for less than it takes")
+
+-- No window is taken into a full-screen window's Space: closing the Space
+-- beside it goes further, or does nothing.
+local desk = { name = "DP-1", active_workspace = { id = 2 } }
+hl.get_active_monitor = function() return desk end
+hl.get_active_window = function() return nil end
+hl.get_workspaces = function()
+  local list = {}
+  for id in pairs(workspaces) do table.insert(list, { id = id, special = false, windows = 1, monitor = desk }) end
+  return list
+end
+o.workspaces.workspace_id = function(_, slot) return slot end
+local note = { address = "0x1", fullscreen = 0, workspace = { id = 2 }, tags = {} }
+local film = { address = "0x2", fullscreen = 2, workspace = { id = 3 }, tags = {} }
+local mail = { address = "0x3", fullscreen = 0, workspace = { id = 4 }, tags = {} }
+windows = { ["0x1"] = note, ["0x2"] = film, ["0x3"] = mail }
+workspaces = { [2] = true, [3] = false, [4] = false }
+dispatched = {}
+C.close_space()()
+moves = find("move")
+assert(#moves == 1 and moves[1].window == note and moves[1].workspace == "4", "a closed Space's window did not pass over the full-screen one")
+windows["0x3"], workspaces[4] = nil, nil
+dispatched = {}
+C.close_space()()
+assert(#dispatched == 0, "a Space with only a full-screen one beside it was closed")
+assert(C.beside(2, { 2, 3 }, 1, 1, 10, true, { [3] = true }) == 4, "a window was not taken past the full-screen Space")
+
+-- The mode as the compositor runs it: a bind of its submap, by key.
+local submap, mode, layers = "", {}, {}
+hl.unbind = function() end
+hl.bind = function(keys, run, options)
+  if not submap then mode[keys .. (options and options.release and " up" or "")] = { run = run, options = options or {} } end
+end
+hl.define_submap = function(_, define) submap = nil; define(); submap = "" end
+hl.get_current_submap = function() return submap end
+hl.get_layers = function() return layers end
+hl.dsp.submap = function(name) return function() submap = name == "reset" and "" or name end end
+hl.dispatch = function(value) if type(value) == "function" then value() else table.insert(dispatched, value) end end
+hl.get_cursor_pos = function() end
+hl.dsp.window = setmetatable(hl.dsp.window, { __index = function(_, kind) return function(spec) return event(kind, spec) end end })
+o.bind, o.rebind = function() end, function() end
+o.workspaces.focus = function() return function() end end
+o.workspaces.move_window = o.workspaces.focus
+C.setup()
+
+local toggle = C.mode()
+toggle()
+assert(submap ~= "", "window control did not begin")
+for _, input in ipairs({ "mouse:272", "mouse:274", "mouse_up", "mouse_down" }) do
+  assert(mode[input] and mode[input].options.non_consuming and mode[input].options.ignore_mods, input .. " does not reach the applications in the mode")
+end
+-- Super ends it, so that its shortcut is an ordinary one, Super+E's included.
+mode["Super_L"].run()
+assert(submap == "", "Super did not end the mode for its shortcut")
+toggle()
+assert(submap == "", "Super+E did not leave the mode")
+mode["Super_L up"].run()
+assert(mode["Super_L up"].options.locked, "a Super let go on the lock screen would spoil the next Super+E")
+toggle()
+assert(submap ~= "", "Super+E did not begin the mode again")
+
+-- What asks for the keyboard gets the keys, whether it opens so or asks later.
+dispatched = {}
+layers = { { mapped = true, keyboard_interactivity = 1 } }
+local passed = mode["X"].run()
+assert(submap == "" and passed and passed.pass_event and #dispatched == 0, "a letter for a password prompt worked the windows")
+layers = {}
+toggle()
+handlers["layer.opened"]({ keyboard_interactivity = 0 })
+assert(submap ~= "", "a notification ended the mode")
+handlers["layer.opened"]({ keyboard_interactivity = 1 })
+assert(submap == "", "a password prompt did not end the mode")
 LUA
 then
   fail "Halves, quarters and full-screen Spaces lay out and move Spaces as on a Mac"
 fi
 pass "Halves, quarters and full-screen Spaces lay out and move Spaces as on a Mac"
+
+# In a mode the compositor runs only the mode's own binds and those marked for
+# every submap. Without that mark a closed lid would not lock the laptop.
+if ! HOME="$(mktemp -d)" OMARCHY_PATH="$ROOT" lua - <<'LUA'
+package.path = os.getenv("OMARCHY_PATH") .. "/?.lua;" .. package.path
+local anywhere = {}
+hl = setmetatable({
+  dsp = setmetatable({}, { __index = function() return function() return {} end end }),
+  bind = function(keys, _, options)
+    if options.locked then anywhere[keys] = options.submap_universal == true end
+  end,
+}, { __index = function() return function() return {} end end })
+omarchy_macos_desktop = true
+require("default.hypr.helpers")
+require("default.hypr.bindings.media")
+require("default.hypr.bindings.utilities")
+assert(anywhere["switch:on:Lid Switch"] ~= nil and anywhere["XF86AudioMute"] ~= nil, "the lid or the volume keys are no longer bound for the lock screen")
+for keys, works in pairs(anywhere) do assert(works, keys .. " does nothing while window control is on") end
+LUA
+then
+  fail "The lid and the hardware keys work while window control is on"
+fi
+pass "The lid and the hardware keys work while window control is on"

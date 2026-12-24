@@ -2,7 +2,7 @@
 
 # omarchy:summary=Start or stop screen recording
 # omarchy:group=capture
-# omarchy:args=[--fullscreen] [--with-desktop-audio] [--with-microphone-audio] [--with-webcam] [--webcam-device=<device>] [--webcam-size=<small|medium|large>] [--resolution=<size>] [--stop-recording] [--status]
+# omarchy:args=[--fullscreen|--target=<monitor:NAME|region:WxH+X+Y>] [--with-desktop-audio] [--with-microphone-audio] [--with-webcam] [--webcam-device=<device>] [--webcam-size=<small|medium|large>] [--resolution=<size>] [--stop-recording] [--status]
 # omarchy:examples=omarchy screenrecord | omarchy capture screenrecording --with-desktop-audio
 # omarchy:aliases=omarchy screenrecord
 #
@@ -32,6 +32,7 @@ WEBCAM_DEVICE=""
 WEBCAM_SIZE="medium"
 RESOLUTION=""
 FULLSCREEN="false"
+TARGET=""
 STOP_RECORDING="false"
 STATUS="false"
 # Both of these live in the per-user runtime directory, which is 0700. What
@@ -67,6 +68,7 @@ for arg in "$@"; do
   --webcam-size=*) WEBCAM_SIZE="${arg#*=}" ;;
   --resolution=*) RESOLUTION="${arg#*=}" ;;
   --fullscreen) FULLSCREEN="true" ;;
+  --target=*) TARGET="${arg#*=}" ;;
   --stop-recording) STOP_RECORDING="true" ;;
   --status) STATUS="true" ;;
   esac
@@ -79,6 +81,11 @@ small | medium | large) ;;
   exit 1
   ;;
 esac
+
+if [[ -n $TARGET && ! $TARGET =~ ^(monitor:[A-Za-z0-9._-]+|region:[0-9]+x[0-9]+\+-?[0-9]+\+-?[0-9]+)$ ]]; then
+  echo "Invalid target: $TARGET (expected monitor:NAME or region:WxH+X+Y)" >&2
+  exit 1
+fi
 
 # --status only answers whether our recording runs, for the bar and the menu, so
 # it needs no recordings directory and never notifies.
@@ -220,6 +227,12 @@ screenrecording_needs_cpu_encoder() {
 # user cancelled the picker.
 select_capture_target() {
   local target
+  # Already picked, on Everest's screenshot toolbar.
+  if [[ -n $TARGET ]]; then
+    echo "$TARGET"
+    return
+  fi
+
   target=$(omarchy-capture-region smart --match-monitor) || return 1
 
   if [[ $target == monitor:* ]]; then

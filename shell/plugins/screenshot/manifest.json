@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "everest.screenshot",
+  "name": "Screenshots",
+  "version": "0.1.0",
+  "author": "Everest Desktop",
+  "description": "Opt-in screenshots as on a Mac: the crosshair, the toolbar and the floating thumbnail",
+  "kinds": ["service"],
+  "entryPoints": { "service": "Service.qml" }
+}

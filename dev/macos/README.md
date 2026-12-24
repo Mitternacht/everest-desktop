@@ -33,12 +33,40 @@ Three-finger horizontal gestures track Spaces directly, including reversal and c
 
 `default/hypr/macos-windows.lua` decides where windows go; the titlebars build's `window-management.patch` supplies the compositor half (see [its README](packages/titlebars-0.57/README.md#window-management)). Everything reacts to compositor, socket2 or shell events; nothing polls.
 
-- **Halves, quarters and Fill.** Super+Ctrl+Alt with an arrow tiles the focused floating window to that half, with U, I, J and K to the top-left, top-right, bottom-left and bottom-right quarters, Return to Fill and Backspace back to the size it had before it was first tiled. Frames include the titlebar, keep the profile's gaps as margins, stay clear of the bar and of a Dock that stays out, and animate on the window move curve. The profile keeps the Dock out (`dock.visibility: "always"`), and a floating window that opens reaching under it is lifted clear. Zoom (maximize) and full screen still cover it, and the Dock then waits at its edge.
+- **Halves, quarters and Fill.** Super+Ctrl+Alt with an arrow tiles the focused floating window to that half, with U, I, J and K to the top-left, top-right, bottom-left and bottom-right quarters, Return to Fill, Space to the center at the size it has and Backspace back to the size it had before it was first tiled. The same arrow again makes the half two thirds of the screen, then one third. Frames include the titlebar, keep the profile's gaps as margins, stay clear of the bar and of a Dock that stays out, and animate on the window move curve. The profile keeps the Dock out (`dock.visibility: "always"`), and a floating window that opens reaching under it is lifted clear. Zoom (maximize) and full screen still cover it, and the Dock then waits at its edge. On a tiled Space, where the layout sizes the windows, the same keys take the window to that side of the layout, Return zooms it and Backspace ends the zoom.
 - **Screen edges.** Dragging a floating window so the pointer presses against the left or right edge shows a frosted preview of that half once the pointer has rested there for `plugin.hyprbars.snap_dwell` (150 ms); the top edge previews Fill, between the bar and the Dock, and the corners (along any edge) the quarters. Releasing tiles the window there; a pointer that leaves the edge first takes the preview away, and a window dropped before its preview showed stays where it was put. The bottom edge belongs to the Dock, so only its corners count, and an edge shared with another monitor never snaps. A tiled or zoomed window dragged by its titlebar takes back its previous size under the pointer first.
 - **Green traffic light.** Resting the pointer on it for a moment opens a menu (`shell/plugins/window-menu`) with Move & Resize (halves and quarters), Fill & Arrange (Fill, Center), Enter Full Screen and Return to Previous Size. A click on the button itself still enters full screen.
 - **Full screen as a Space.** A window entering full screen, by Control+Super+F, the green button, the menu or the application itself, moves to a new Space just right of its own and the view slides to it. When the next Space is taken, it and those after it up to the first free slot of the monitor's ten move one along. Mission Control and swipes treat the new Space like any other. Leaving full screen brings the window back to its Space and frame, with anything opened over it; the Space closes and the Spaces moved along for it move back. The view follows only when the full-screen Space is the one showing, so an app leaving full screen or closing out of sight does not move it. Every open full-screen Space's record follows each move, so several apps can be full screen from the same Space and each returns to its own. A Space with a layout of its own under Appearance keeps its number and is never moved: with one in the way, or with the monitor's ten slots full, the window goes full screen in place. The records live in window tags, so a config reload keeps them.
 - **App Exposé.** Alt+F3, a variant of F3, or a four-finger swipe down shows every window of the focused application on all Spaces as live previews, through Hymission's `activeapp` filter (`app-filter.patch`); other applications' windows stay out of view. Show All Windows in a running app's Dock menu, and Down while the application switcher is held, do the same for that app. A click focuses the window; Escape, or the same chord or swipe, leaves. Minimized windows are not shown yet: Hyprland draws a special workspace only while it is its monitor's active one, so the bottom row of minimized windows needs Hymission to reveal `special:minimized` for the view and to bring a chosen window back to the current Space.
 - **Minimize into the Dock.** `omarchy-hyprland-window-minimize` asks for the flight just before parking the window. The Dock publishes where its icons rest whenever that changes (`EVEREST_WINDOW_MANAGEMENT=1`, set by the profile); without a published icon the window flies to the middle of the Dock's edge. The Genie warp would need a subdivided mesh pass of its own in the plugin, so only Scale is implemented.
+
+- **Spaces and displays from the keyboard.** `default/hypr/macos-window-control.lua` adds them. Super+Ctrl with Left or Right goes to the Space beside this one, past the last one to a new one, and in a window group first through the group's windows; Up and Down are Mission Control and App Exposé, as Control with an arrow is on a Mac. With Shift, the arrow takes the window to the display on that side or, where there is none, to the Space on that side. A window that fills a zone fills the same zone on the other display, and any other window is made to fit there. The pointer comes along, since the compositor would otherwise give the focus back to the display it stayed on. Super+Ctrl+Alt+N opens a new Space after the last one and Super+Ctrl+Alt+X closes the current one: its windows go to the Space before it, and the other Spaces keep their numbers. A Space that a full-screen window has to itself takes no other window: both pass it over. A display has ten Spaces at most, an empty Space disappears once it is left, and the only Space besides full-screen ones cannot be closed.
+
+## Window control
+
+Super+E turns on window control, a mode in which single keys act on the focused window and the Spaces until Escape, or Super+E again. A guide above the Dock (`shell/plugins/window-control`) shows the keys, the windows on the screen and the display's Spaces. The pointer keeps working, and other keys do nothing rather than type into the window. The lid, volume, brightness, media and power keys work as always.
+
+The mode also ends when something else is to have the keyboard: with Super, so that every shortcut works on its first press; with a right click, a menu, a panel or a password prompt; and when the screen locks.
+
+| Key | Does |
+| --- | --- |
+| Left, Right, Up, Down | Tile to that half; again for two thirds, then one third |
+| U, I, J, K | Tile to the top-left, top-right, bottom-left or bottom-right quarter |
+| Return / Space / Backspace | Fill / center / return to the previous size |
+| Shift+arrow | Move the window a step, or on a tiled Space change places with its neighbour |
+| Alt+arrow | Make the window larger (Right, Down) or smaller (Left, Up) |
+| Tab / Shift+Tab | Next / previous window |
+| F / Z / T | Full screen / zoom / float or tile |
+| M / Shift+M | Minimize / bring back the last minimized window |
+| Ctrl+Left, Ctrl+Right | Previous / next Space |
+| Ctrl+Shift+arrow | Take the window to the display or Space on that side |
+| 1-0 / Shift+1-0 | Go to that Space / take the window there |
+| N / Shift+N | New Space / with the window |
+| X | Close the Space |
+| Ctrl+Up / Ctrl+Down | Mission Control / App Exposé, which leave the mode |
+| D | Show the desktop, and again to bring the windows back |
+
+Closing a window is not among them: a slip in a mode of single keys should not cost work, and Super+W and Super+Q are at hand.
 
 ## Keyboard
 
@@ -63,14 +91,23 @@ Three-finger horizontal gestures track Spaces directly, including reversal and c
 | Super+Alt+W | Close the window, for applications without Ctrl+W | same | (none) |
 | Super+Tab / Super+Shift+Tab | Application switcher, release commits | same | Next / previous Space |
 | Super+M | Minimize to the Dock | same | (same) |
-| Super+Shift+3 / 4 / 5 | Screenshot of the screen / of a dragged region or clicked window / capture menu; every shot is also copied | same | Move window to Space 3, 4, 5; every Space's move is now Ctrl+Shift+1-0 |
-| Super+Ctrl+Shift+3 / 4 | Copy the screen / a region or window to the clipboard, no file | same | (none) |
+| Super+Shift+3 / 4 / 5 | [Screenshot](#screenshots) of the screen / of a portion or window / with the toolbar, which also records | same | Move window to Space 3, 4, 5; every Space's move is now Ctrl+Shift+1-0 |
+| Super+Ctrl+Shift+3 / 4 | Copy the screen / a portion or window to the clipboard, no file | same | (none) |
+| Super+Ctrl+Escape | Stop the screen recording | same | (none) |
 | Super+Shift+A | [Ask the default agent about this window](../../docs/everest-actions.md#asking-the-agent-from-the-keyboard) | same | ChatGPT web app (in China, DeepSeek), still in the app launcher |
 | Super+Shift+Alt+A | Explain the clipboard with the default agent | same | Grok web app, still in the app launcher |
 | Super+Ctrl+F / Super+Alt+F | Full screen as its own Space / zoom | same | Tiled fullscreen / full width |
-| Super+Ctrl+Alt+Left, Right, Up, Down | Tile to the left, right, top or bottom half | same | (none) |
+| Super+E | [Window control](#window-control), and again to leave | same | (none) |
+| Super+Ctrl+Alt+Left, Right, Up, Down | Tile to the left, right, top or bottom half; again for two thirds, then one third | same | (none) |
 | Super+Ctrl+Alt+U, I, J, K | Tile to the top-left, top-right, bottom-left or bottom-right quarter | same | (none) |
-| Super+Ctrl+Alt+Return / Super+Ctrl+Alt+Backspace | Fill / return to the size before tiling | same | (none) |
+| Super+Ctrl+Alt+Return / Space / Backspace | Fill / center / return to the size before tiling | same | (none) |
+| Super+Ctrl+Left / Right | Previous / next Space, through a window group first | same | Previous / next window in a group |
+| Super+Ctrl+Up / Down | Mission Control / App Exposé | same | (none) |
+| Super+Ctrl+Shift+Left / Right | Take the window to the display on that side, or to the Space there | same | Move the window to that monitor |
+| Super+Ctrl+Alt+N / Super+Ctrl+Alt+Shift+N | New Space / with the window | same | (none) |
+| Super+Ctrl+Alt+X | Close the Space | same | (none) |
+| Super+Alt+M | Bring back the last minimized window | same | (none) |
+| Super+F3 | Show the desktop, and again to bring the windows back | same | (none) |
 | F3, three-finger swipe up | Mission Control | same | (none) |
 | Alt+F3, four-finger swipe down | App Exposé: the focused application's windows | same | (none) |
 | Super+Down while the switcher is held | App Exposé for the selected application | same | Focus the window below (outside the switcher) |
@@ -78,6 +115,22 @@ Three-finger horizontal gestures track Spaces directly, including reversal and c
 Terminals read Control+letter as a control character (^S stops output, ^Z suspends the job), so Command chords without a terminal action do nothing there rather than reach the shell. The displaced actions move only while `omarchy_default_bindings` is on. Super+1-0 still switch Spaces and Super+Space keeps the Omarchy menu. Super+H (hide) is not mapped yet. Super+G, K, I, J, minus/equal and the other Super+Shift app launchers (which hold Command+Shift+N, S and T) keep their Omarchy meaning.
 
 Scripts and coding agents drive the same desktop through [named actions and a local MCP server](../../docs/everest-actions.md).
+
+## Screenshots
+
+Super+Shift+3, 4 and 5 take screenshots as Command+Shift+3, 4 and 5 do on a Mac, and with Ctrl the first two copy instead of saving. The picker is a shell plugin, [`shell/plugins/screenshot`](../../shell/plugins/screenshot/README.md); Omasnap, a program of its own that is not part of this repository, marks a picture up, stays on Omarchy's Print keys and takes the shot where the shell is not running.
+
+- **3, the screen.** Every display goes into a file of its own; with Ctrl, only the display in use is copied.
+- **4, a portion or a window.** Drag for a portion, with its size in pixels beside the crosshair. While dragging, Space held moves the selection, Shift held changes one side only and Alt held grows it from its middle; Ctrl held on release copies it. Space before a drag switches to windows and back: a click takes the highlighted window with its shadow, with Alt held without it, and the menu bar can be taken the same way. Escape, a click without a drag or the same chord again ends it.
+- **5, the toolbar.** Six tools take or record the screen, a window or a portion, whose frame is moved by its inside and changed by its edges. The arrow keys go through the tools, Return takes the shot, and the toolbar itself can be dragged out of the way. Options has where to save, a timer of 5 or 10 seconds, the thumbnail, whether the last frame comes back, the mouse pointer and, for recordings, microphone and computer audio. The choices are kept. The folder and the thumbnail count for 3 and 4 as well, and the pointer for 3; with 4 it is the crosshair.
+
+The screen is held still from the moment 3 or 4 is pressed, so an open menu stays in the picture. 5 lies over the live screen and takes it once the toolbar is gone.
+
+A thumbnail then shows in the bottom right corner for five seconds, longer under the pointer. A click marks the picture up, a drag takes it into an application, a push to the right puts it away and a right click has the rest, Copy and Move to Trash among it. The picture is saved before the thumbnail shows, in `~/Pictures/Screenshots` or `OMARCHY_SCREENSHOT_DIR`.
+
+A recording goes to the Videos folder and always has the mouse pointer in it. Stop it with Super+Ctrl+Escape, with the button in the menu bar or from the toolbar.
+
+A window under others is taken whole, from its own contents, and without what shows through it where it is see-through. Its titlebar is drawn by the compositor and has no copy of its own, so where that is covered, the picture is without it.
 
 ## Building and trying it on the host
 

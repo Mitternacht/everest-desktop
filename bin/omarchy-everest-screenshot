@@ -1,0 +1,222 @@
+#!/bin/bash
+
+# omarchy:summary=Freeze the screen for Everest's screenshot picker and save what was picked
+# omarchy:hidden=true
+# omarchy:args=scene | still --run=<name> [--pointer] <output>... | shot --run=<name> --output=<output> [options] | screens [--pointer] [--to=<place>] <output>... | forget <name>
+#
+# The picker (shell/plugins/screenshot) calls this; Command+Shift+3, 4 and 5
+# are its keys. A run is one use of the picker, and keeps its stills apart from
+# the next one's.
+#
+#   scene
+#     Where the windows stand, as JSON (everest_screenshots.scene in
+#     default/hypr/macos-screenshots.lua), and whether the screen is recorded.
+#   still --run=<name> [--pointer] <output>...
+#     Freezes each output, and prints the windows as they stood then.
+#   shot --run=<name> --output=<output>
+#     Cuts the picture out of that output's still, and prints it as JSON:
+#     { path, copied, output }.
+#     --crop=WxH+X+Y      in the still's pixels; the whole output without it
+#     --radius=N          rounds the corners, and leaves them clear
+#     --shadow=N          puts the picture on a shadow this large, on clear
+#     --window=ID         takes this window's own contents instead, for a
+#     --window-at=X+Y     window with others in front of it, at this place in
+#                         the crop
+#     --to=screenshots|documents|downloads|clipboard, or a folder's path
+#     --app=CLASS         names the file after an application
+#   screens [--pointer] [--to=<place>] <output>...
+#     Each output whole, a picture each.
+#   forget <name>
+#     Removes the run's stills: they show everything on the screen.
+
+set -uo pipefail
+
+own_umask=$(umask)
+runtime="${XDG_RUNTIME_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/omarchy}/everest/screenshot"
+
+fail() {
+  echo "$1" >&2
+  exit 1
+}
+
+# The run's still of an output. Both names go into a file name.
+still_path() {
+  echo "$runtime/${1//[^A-Za-z0-9-]/_}.${2//[^A-Za-z0-9._-]/_}.ppm"
+}
+
+# Pictures of the screen, for this user's eyes alone.
+prepare() {
+  umask 077
+  mkdir -p "$runtime" "${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/everest" || exit 1
+}
+
+windows() {
+  hyprctl repl 'return everest_screenshots.scene()'
+}
+
+scene() {
+  local recording=false
+  omarchy-capture-screenrecording --status && recording=true
+  windows | jq -c --argjson recording "$recording" '. + {recording: $recording}'
+}
+
+still() {
+  local pointer=() run="" output file failed=0
+  local -A freezing=()
+  while [[ ${1:-} == --* ]]; do
+    case $1 in
+    --pointer) pointer=(-c) ;;
+    --run=*) run=${1#*=} ;;
+    *) fail "Unknown option: $1" ;;
+    esac
+    shift
+  done
+  [[ -n $run ]] && (($# > 0)) || fail "Name the run and the outputs to freeze"
+  prepare
+  # What a picker that never came to its end has left: no use of it lasts this
+  # long.
+  find "$runtime" -maxdepth 1 -type f -mmin +60 -delete >/dev/null 2>&1 &
+  # The chord's keys have hidden it.
+  ((${#pointer[@]} == 0)) || hyprctl eval 'everest_screenshots.keep_pointer()' >/dev/null
+
+  # Uncompressed, for the picker to show at once and the shot to be cut from.
+  for output in "$@"; do
+    file=$(still_path "$run" "$output")
+    grim "${pointer[@]}" -t ppm -o "$output" "$file" &
+    freezing[$file]=$!
+  done
+  windows
+  for file in "${!freezing[@]}"; do
+    wait "${freezing[$file]}" || {
+      failed=1
+      rm -f "$file"
+    }
+  done
+  return $failed
+}
+
+directory() {
+  [[ -f ${XDG_CONFIG_HOME:-$HOME/.config}/user-dirs.dirs ]] && source "${XDG_CONFIG_HOME:-$HOME/.config}/user-dirs.dirs"
+  case $1 in
+  screenshots) echo "${OMARCHY_SCREENSHOT_DIR:-${OMASNAP_SCREENSHOT_DIR:-${XDG_PICTURES_DIR:-$HOME/Pictures}/Screenshots}}" ;;
+  documents) echo "${XDG_DOCUMENTS_DIR:-$HOME/Documents}" ;;
+  downloads) echo "${XDG_DOWNLOAD_DIR:-$HOME/Downloads}" ;;
+  /*) echo "$1" ;;
+  *) fail "Unknown place: $1" ;;
+  esac
+}
+
+# As omasnap names its own, so the folder stays in order. The file is made at
+# once, for another picture of the same second not to take the name too.
+new_file() {
+  local folder=$1 app=${2,,} stem count=2
+  app=${app##*.}
+  app=${app//[^a-z0-9]/-}
+  stem="screenshot-$(date +'%Y-%m-%d_%H-%M-%S')${app:+-$app}"
+  local name=$stem
+  until (set -o noclobber && : >"$folder/$name.png") 2>/dev/null; do
+    [[ -e $folder/$name.png ]] || fail "Cannot save to $folder"
+    name="$stem-$((count++))"
+  done
+  echo "$folder/$name.png"
+}
+
+shot() {
+  local run="" output="" crop="" radius=0 shadow=0 window="" window_at="0+0" to="screenshots" app="" arg
+  for arg in "$@"; do
+    case $arg in
+    --run=*) run=${arg#*=} ;;
+    --output=*) output=${arg#*=} ;;
+    --crop=*) crop=${arg#*=} ;;
+    --radius=*) radius=${arg#*=} ;;
+    --shadow=*) shadow=${arg#*=} ;;
+    --window=*) window=${arg#*=} ;;
+    --window-at=*) window_at=${arg#*=} ;;
+    --to=*) to=${arg#*=} ;;
+    --app=*) app=${arg#*=} ;;
+    *) fail "Unknown option: $arg" ;;
+    esac
+  done
+  [[ -n $run && -n $output ]] || fail "Name the run and the output to cut from"
+  [[ -z $crop || $crop =~ ^[0-9]+x[0-9]+\+[0-9]+\+[0-9]+$ ]] || fail "Invalid crop: $crop"
+  [[ $radius =~ ^[0-9]+$ && $shadow =~ ^[0-9]+$ ]] || fail "Invalid radius or shadow"
+  ((radius == 0)) || [[ -n $crop ]] || fail "Round corners need a crop"
+  [[ $window =~ ^[0-9a-f]*$ && $window_at =~ ^[0-9]+\+[0-9]+$ ]] || fail "Invalid window"
+
+  prepare
+  local still path copied=false
+  still=$(still_path "$run" "$output")
+  [[ -s $still ]] || fail "No still of $output"
+  if [[ $to == "clipboard" ]]; then
+    # Kept for the thumbnail to show, open and drag until the next one.
+    copied=true
+    rm -rf "$runtime/copied"
+    mkdir -p "$runtime/copied"
+    path=$(new_file "$runtime/copied" "$app") || exit 1
+  else
+    local folder
+    folder=$(directory "$to") || exit 1
+    umask "$own_umask"
+    mkdir -p "$folder" || exit 1
+    path=$(new_file "$folder" "$app") || exit 1
+  fi
+
+  local image=("$still")
+  [[ -n $crop ]] && image+=(-crop "$crop" +repage)
+
+  if [[ -n $window ]]; then
+    local contents="${still%.ppm}.window.png"
+    # A window that went away since is taken as it stands in the still.
+    if (umask 077 && timeout 5 grim -T "$window" -l 0 "$contents") 2>/dev/null; then
+      # Opaque: what is seen through it here is the window in front of it.
+      image+=(\( "$contents" -alpha off \) -geometry "+${window_at/+/+}" -compose over -composite)
+    fi
+  fi
+
+  if ((radius > 0)); then
+    local width=${crop%%x*} height=${crop#*x}
+    height=${height%%+*}
+    image+=(\( -size "${width}x$height" xc:black -fill white -draw "roundrectangle 0,0 $((width - 1)),$((height - 1)) $radius,$radius" \)
+      -alpha off -compose CopyOpacity -composite)
+  fi
+  if ((shadow > 0)); then
+    image+=(\( +clone -background black -shadow "50x$((shadow / 2))+0+$((shadow / 3))" \) +swap -background none -compose over -layers merge +repage)
+  fi
+
+  magick "${image[@]}" -define png:compression-level=1 "png:$path" || {
+    rm -f "$path"
+    exit 1
+  }
+  [[ $copied == "true" ]] && wl-copy --type image/png <"$path" >/dev/null 2>&1
+  jq -cn --arg path "$path" --argjson copied "$copied" --arg output "$output" '{path: $path, copied: $copied, output: $output}'
+}
+
+screens() {
+  local pointer=() to="screenshots" output run="screens-$$" taken=0
+  while [[ ${1:-} == --* ]]; do
+    case $1 in
+    --pointer) pointer=(--pointer) ;;
+    --to=*) to=${1#*=} ;;
+    *) fail "Unknown option: $1" ;;
+    esac
+    shift
+  done
+  trap "forget '$run'" EXIT
+  still --run="$run" "${pointer[@]}" "$@" >/dev/null
+  # A display that could not be frozen does not cost the others theirs.
+  for output in "$@"; do
+    [[ -s $(still_path "$run" "$output") ]] || continue
+    (shot --run="$run" --output="$output" --to="$to") && taken=1
+  done
+  ((taken)) || fail "Could not freeze the screen"
+}
+
+forget() {
+  [[ -n ${1:-} ]] || fail "Name the run to forget"
+  rm -f "$runtime/${1//[^A-Za-z0-9-]/_}".*
+}
+
+case ${1:-} in
+scene | still | shot | screens | forget) "$@" ;;
+*) fail "Usage: omarchy-everest-screenshot scene | still | shot | screens | forget" ;;
+esac

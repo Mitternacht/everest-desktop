@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "everest.window-control",
+  "name": "Window control",
+  "version": "0.1.0",
+  "author": "Everest Desktop",
+  "description": "Opt-in guide to window control, the keyboard mode for windows and Spaces",
+  "kinds": ["service"],
+  "entryPoints": { "service": "Service.qml" }
+}

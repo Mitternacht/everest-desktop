@@ -209,4 +209,10 @@ else
   end)
 end
 
+-- The keyboard's way round windows and Spaces, Mission Control included.
+require("default.hypr.macos-window-control").setup()
+
+-- Command+Shift+3, 4 and 5 (shell/plugins/screenshot).
+require("default.hypr.macos-screenshots").setup()
+
 return M

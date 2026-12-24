@@ -603,6 +603,14 @@ unfocused_monitor_args=$(recorder_args_for_target monitor-6k "monitor:DP-2")
   fail "selecting an unfocused 6K monitor caps to 3840x2160" "$unfocused_monitor_args"
 pass "regions and monitors above 4K are capped to stay on hardware H.264"
 
+# Everest's screenshot toolbar has the target already; asking again would put a
+# second picker on the screen.
+given_target_args=$(recorder_args_for_target given "2000,100 800x600" --target=region:640x480+10+20)
+[[ $given_target_args == *$'-w\n640x480+10+20\n'* ]] || fail "a given target is recorded without a picker" "$given_target_args"
+bad_target_args=$(recorder_args_for_target bad "2000,100 800x600" "--target=region:640x480+10+20 -o /tmp/x")
+[[ -z $bad_target_args ]] || fail "a malformed target is refused" "$bad_target_args"
+pass "a target can be given to the recorder"
+
 # gpu-screen-recorder aborts before recording on a GPU it does not know, such
 # as Apple Silicon's. wf-recorder takes over when it is installed, on the same
 # monitor, and its pid is the one stop and status act on.
