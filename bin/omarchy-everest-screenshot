@@ -31,6 +31,7 @@
 
 set -uo pipefail
 
+own_umask=$(umask)
 runtime="${XDG_RUNTIME_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/omarchy}/everest/screenshot"
 
 fail() {
@@ -45,7 +46,6 @@ still_path() {
 
 # Pictures of the screen, for this user's eyes alone.
 prepare() {
-  own_umask=$(umask)
   umask 077
   mkdir -p "$runtime" "${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/everest" || exit 1
 }
@@ -61,7 +61,8 @@ scene() {
 }
 
 still() {
-  local pointer=() run="" output pids=() pid failed=0
+  local pointer=() run="" output file failed=0
+  local -A freezing=()
   while [[ ${1:-} == --* ]]; do
     case $1 in
     --pointer) pointer=(-c) ;;
@@ -72,17 +73,24 @@ still() {
   done
   [[ -n $run ]] && (($# > 0)) || fail "Name the run and the outputs to freeze"
   prepare
+  # What a picker that never came to its end has left: no use of it lasts this
+  # long.
+  find "$runtime" -maxdepth 1 -type f -mmin +60 -delete >/dev/null 2>&1 &
   # The chord's keys have hidden it.
   ((${#pointer[@]} == 0)) || hyprctl eval 'everest_screenshots.keep_pointer()' >/dev/null
 
   # Uncompressed, for the picker to show at once and the shot to be cut from.
   for output in "$@"; do
-    grim "${pointer[@]}" -t ppm -o "$output" "$(still_path "$run" "$output")" &
-    pids+=($!)
+    file=$(still_path "$run" "$output")
+    grim "${pointer[@]}" -t ppm -o "$output" "$file" &
+    freezing[$file]=$!
   done
   windows
-  for pid in "${pids[@]}"; do
-    wait "$pid" || failed=1
+  for file in "${!freezing[@]}"; do
+    wait "${freezing[$file]}" || {
+      failed=1
+      rm -f "$file"
+    }
   done
   return $failed
 }
@@ -98,14 +106,16 @@ directory() {
   esac
 }
 
-# As omasnap names its own, so the folder stays in order.
-new_name() {
+# As omasnap names its own, so the folder stays in order. The file is made at
+# once, for another picture of the same second not to take the name too.
+new_file() {
   local folder=$1 app=${2,,} stem count=2
   app=${app##*.}
   app=${app//[^a-z0-9]/-}
   stem="screenshot-$(date +'%Y-%m-%d_%H-%M-%S')${app:+-$app}"
   local name=$stem
-  while [[ -e $folder/$name.png ]]; do
+  until (set -o noclobber && : >"$folder/$name.png") 2>/dev/null; do
+    [[ -e $folder/$name.png ]] || fail "Cannot save to $folder"
     name="$stem-$((count++))"
   done
   echo "$folder/$name.png"
@@ -142,13 +152,13 @@ shot() {
     copied=true
     rm -rf "$runtime/copied"
     mkdir -p "$runtime/copied"
-    path=$(new_name "$runtime/copied" "$app")
+    path=$(new_file "$runtime/copied" "$app") || exit 1
   else
     local folder
     folder=$(directory "$to") || exit 1
     umask "$own_umask"
     mkdir -p "$folder" || exit 1
-    path=$(new_name "$folder" "$app")
+    path=$(new_file "$folder" "$app") || exit 1
   fi
 
   local image=("$still")
@@ -158,7 +168,8 @@ shot() {
     local contents="${still%.ppm}.window.png"
     # A window that went away since is taken as it stands in the still.
     if (umask 077 && timeout 5 grim -T "$window" -l 0 "$contents") 2>/dev/null; then
-      image+=("$contents" -geometry "+${window_at/+/+}" -compose over -composite)
+      # Opaque: what is seen through it here is the window in front of it.
+      image+=(\( "$contents" -alpha off \) -geometry "+${window_at/+/+}" -compose over -composite)
     fi
   fi
 
@@ -172,13 +183,16 @@ shot() {
     image+=(\( +clone -background black -shadow "50x$((shadow / 2))+0+$((shadow / 3))" \) +swap -background none -compose over -layers merge +repage)
   fi
 
-  magick "${image[@]}" -define png:compression-level=1 "png:$path" || exit 1
+  magick "${image[@]}" -define png:compression-level=1 "png:$path" || {
+    rm -f "$path"
+    exit 1
+  }
   [[ $copied == "true" ]] && wl-copy --type image/png <"$path" >/dev/null 2>&1
   jq -cn --arg path "$path" --argjson copied "$copied" --arg output "$output" '{path: $path, copied: $copied, output: $output}'
 }
 
 screens() {
-  local pointer=() to="screenshots" output run="screens-$$"
+  local pointer=() to="screenshots" output run="screens-$$" taken=0
   while [[ ${1:-} == --* ]]; do
     case $1 in
     --pointer) pointer=(--pointer) ;;
@@ -187,11 +201,14 @@ screens() {
     esac
     shift
   done
-  still --run="$run" "${pointer[@]}" "$@" >/dev/null || fail "Could not freeze the screen"
+  trap "forget '$run'" EXIT
+  still --run="$run" "${pointer[@]}" "$@" >/dev/null
+  # A display that could not be frozen does not cost the others theirs.
   for output in "$@"; do
-    (shot --run="$run" --output="$output" --to="$to")
+    [[ -s $(still_path "$run" "$output") ]] || continue
+    (shot --run="$run" --output="$output" --to="$to") && taken=1
   done
-  forget "$run"
+  ((taken)) || fail "Could not freeze the screen"
 }
 
 forget() {

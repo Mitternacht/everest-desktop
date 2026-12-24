@@ -17,7 +17,7 @@ Two rules explain most of the code:
 - **Nothing of the picker may be in a picture.** Super+Shift+3 and 4 freeze the displays before anything shows. The toolbar works on the live screen, so its shot waits for the compositor's `closelayer` events, and the thumbnail of the shot before goes without its closing motion.
 - **The mouse pointer is part of the screen where the compositor draws it in software**, as it may with an NVIDIA card, and grim cannot leave it out then. It is hidden in the compositor until the still is taken. After a click that takes the compositor up to half a second.
 
-A still is an uncompressed picture in `$XDG_RUNTIME_DIR/everest/screenshot`, readable by its owner only and removed after the shot. A window is cut from it with round corners and a shadow; one under other windows brings its own contents (`grim -T`), and its titlebar only where that is in sight. A picture that was only copied stays in `copied` there until the next one, for the thumbnail to open and drag.
+A still is an uncompressed picture in `$XDG_RUNTIME_DIR/everest/screenshot`, readable by its owner only and removed after the shot; one that a crash left behind goes with the first still an hour later. The picker ends when the screen locks or the display it is on is unplugged. A window is cut from it with round corners and a shadow; one under other windows brings its own contents (`grim -T`), and its titlebar only where that is in sight. A picture that was only copied stays in `copied` there until the next one, for the thumbnail to open and drag.
 
 Recordings go through `omarchy-capture-screenrecording --target=`, so its audio, notification and menu bar button are the same as from the capture menu.
 

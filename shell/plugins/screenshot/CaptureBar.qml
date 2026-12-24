@@ -70,7 +70,8 @@ OverlayWindow {
     property string label: ""
     property bool selected: bar.picker.tool === tool
     signal chosen()
-    onChosen: bar.picker.pickTool(tool)
+    // The X is no tool: it puts the toolbar away.
+    onChosen: if (tool !== "close") bar.picker.pickTool(tool)
     width: Style.space(38)
     height: Style.space(34)
     radius: Style.space(9)
@@ -143,9 +144,10 @@ OverlayWindow {
     readonly property Item content: bar.counting ? counter : tools
     width: Math.ceil(content.implicitWidth) + pad * 2
     height: Math.ceil(content.implicitHeight) + pad * 2
-    x: Math.max(0, Math.min(parent.width - width, Math.round((parent.width - width) / 2 + bar.shiftX)))
-    y: Math.max(0, Math.min(parent.height - height, Math.round(parent.height - height
-      - (bar.dockReserve > 0 ? bar.dockReserve + Style.space(12) : Style.space(67)) + bar.shiftY)))
+    readonly property real restX: (parent.width - width) / 2
+    readonly property real restY: parent.height - height - (bar.dockReserve > 0 ? bar.dockReserve + Style.space(12) : Style.space(67))
+    x: Math.max(0, Math.min(parent.width - width, Math.round(restX + bar.shiftX)))
+    y: Math.max(0, Math.min(parent.height - height, Math.round(restY + bar.shiftY)))
     visible: bar.up || glass.present
     color: glass.fill(Commons.Color.popups.background)
     borderSpec: glass.border(Border.surfaceSpec("popups", "border", Commons.Color.popups.border, Math.max(1, Style.space(2))))
@@ -154,13 +156,22 @@ OverlayWindow {
     Accessible.name: Commons.I18n.t("screenshot.title")
 
     MouseArea {
-      property real fromX: 0
-      property real fromY: 0
+      // From the pointer's place on the screen: at the screen's edge the
+      // toolbar stops and the pointer goes on.
+      property point from: Qt.point(0, 0)
       anchors.fill: parent
-      onPressed: function(event) { bar.picker.menuOpen = false; fromX = event.x; fromY = event.y }
+      onPressed: function(event) {
+        bar.picker.menuOpen = false
+        // Where it stands, not how far past an edge it was dragged before.
+        bar.shiftX = card.x - card.restX
+        bar.shiftY = card.y - card.restY
+        var at = mapToItem(null, event.x, event.y)
+        from = Qt.point(at.x - bar.shiftX, at.y - bar.shiftY)
+      }
       onPositionChanged: function(event) {
-        bar.shiftX += event.x - fromX
-        bar.shiftY += event.y - fromY
+        var at = mapToItem(null, event.x, event.y)
+        bar.shiftX = at.x - from.x
+        bar.shiftY = at.y - from.y
       }
     }
 

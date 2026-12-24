@@ -122,7 +122,7 @@ Super+Shift+3, 4 and 5 take screenshots as Command+Shift+3, 4 and 5 do on a Mac,
 
 - **3, the screen.** Every display goes into a file of its own; with Ctrl, only the display in use is copied.
 - **4, a portion or a window.** Drag for a portion, with its size in pixels beside the crosshair. While dragging, Space held moves the selection, Shift held changes one side only and Alt held grows it from its middle; Ctrl held on release copies it. Space before a drag switches to windows and back: a click takes the highlighted window with its shadow, with Alt held without it, and the menu bar can be taken the same way. Escape, a click without a drag or the same chord again ends it.
-- **5, the toolbar.** Six tools take or record the screen, a window or a portion, whose frame is moved by its inside and changed by its edges. The arrow keys go through the tools, Return takes the shot, and the toolbar itself can be dragged out of the way. Options has where to save, a timer of 5 or 10 seconds, the thumbnail, whether the last frame comes back, the mouse pointer and, for recordings, microphone and computer audio. The choices are kept, and the folder, the pointer and the thumbnail count for 3 and 4 as well.
+- **5, the toolbar.** Six tools take or record the screen, a window or a portion, whose frame is moved by its inside and changed by its edges. The arrow keys go through the tools, Return takes the shot, and the toolbar itself can be dragged out of the way. Options has where to save, a timer of 5 or 10 seconds, the thumbnail, whether the last frame comes back, the mouse pointer and, for recordings, microphone and computer audio. The choices are kept. The folder and the thumbnail count for 3 and 4 as well, and the pointer for 3; with 4 it is the crosshair.
 
 The screen is held still from the moment 3 or 4 is pressed, so an open menu stays in the picture. 5 lies over the live screen and takes it once the toolbar is gone.
 
@@ -130,7 +130,7 @@ A thumbnail then shows in the bottom right corner for five seconds, longer under
 
 A recording goes to the Videos folder and always has the mouse pointer in it. Stop it with Super+Ctrl+Escape, with the button in the menu bar or from the toolbar.
 
-A window under others is taken whole, from its own contents. Its titlebar is drawn by the compositor and has no copy of its own, so where that is covered, the picture is without it.
+A window under others is taken whole, from its own contents, and without what shows through it where it is see-through. Its titlebar is drawn by the compositor and has no copy of its own, so where that is covered, the picture is without it.
 
 ## Building and trying it on the host
 

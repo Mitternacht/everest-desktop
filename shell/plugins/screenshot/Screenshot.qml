@@ -188,6 +188,22 @@ Item {
 
   onPhaseChanged: if (phase === "picking") root.pointerOut(false)
 
+  // Neither the picker nor its timer goes on behind the lock screen.
+  readonly property bool locked: !!shell && shell.sessionLocked === true
+  onLockedChanged: {
+    if (!locked) return
+    root.cancel()
+    thumbnail.menuOpen = false
+  }
+
+  // Unplugged: the display with the keyboard, without which nothing ends it.
+  Connections {
+    target: Quickshell
+    function onScreensChanged() {
+      if (root.phase !== "" && !root.screenNamed(root.mainScreen)) root.cancel()
+    }
+  }
+
   function adopt(scene) {
     root.windows = scene.windows || []
     root.rounding = Number(scene.rounding) || 0
@@ -328,14 +344,15 @@ Item {
         return
       }
       // Where it stands now, not where it stood when it was picked.
-      if (job.window) job.window = Model.byId(scene.windows, job.window.id) || job.window
+      // A menu bar has no id, and stays where it is.
+      if (job.window && job.window.id) job.window = Model.byId(scene.windows, job.window.id) || job.window
       root.cut(run, job, scene.windows, Number(scene.rounding) || 0, to)
     })
   }
 
   function cut(run, job, windows, rounding, to) {
     var screen = root.screenNamed(job.screen)
-    if (!screen) return root.forget(run)
+    if (!screen) return root.lost(run)
     var box = root.boxOf(screen)
     var pixels = { w: Math.round(box.w * job.scale), h: Math.round(box.h * job.scale) }
     var args = ["shot", "--run=" + run, "--output=" + job.screen, "--to=" + to]
@@ -343,7 +360,7 @@ Item {
     if (job.kind === "window") {
       if (windows.indexOf(job.window) < 0) windows = windows.concat([job.window])
       var plan = Model.windowPlan(windows, job.window, box)
-      if (!plan.rect) return root.forget(run)
+      if (!plan.rect) return root.lost(run)
       args.push("--crop=" + Model.crop(plan.rect, job.scale, pixels), "--app=" + job.window.app)
       if (!plan.square) {
         args.push("--radius=" + Math.round(root.corner(rounding) * job.scale))
@@ -379,6 +396,12 @@ Item {
   function taken(shot) {
     if (!shot || !shot.path) root.failed()
     else if (root.options.thumbnail) thumbnail.show(shot)
+  }
+
+  // What was picked is no longer there to be cut out.
+  function lost(run) {
+    root.forget(run)
+    root.failed()
   }
 
   function failed() { Util.notify(Commons.I18n.t("screenshot.failed"), "", "normal") }

@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Wayland
 import Quickshell.Widgets
 import qs.Commons
@@ -88,6 +89,13 @@ OverlayWindow {
     id: linger
     interval: 5000
     onTriggered: if (!window.kept) window.dismiss()
+  }
+
+  // A click anywhere else puts the menu away, as with the Dock's.
+  HyprlandFocusGrab {
+    active: window.menuUp
+    windows: [window]
+    onCleared: window.menuOpen = false
   }
 
   NumberAnimation {

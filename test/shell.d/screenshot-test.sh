@@ -61,6 +61,7 @@ tmp_dir=$(mktemp -d)
 trap 'rm -rf "$tmp_dir"' EXIT
 export HOME="$tmp_dir/home" XDG_RUNTIME_DIR="$tmp_dir/run"
 unset OMARCHY_SCREENSHOT_DIR OMASNAP_SCREENSHOT_DIR XDG_PICTURES_DIR
+umask 022
 mkdir -p "$HOME" "$XDG_RUNTIME_DIR/everest/screenshot"
 still="$XDG_RUNTIME_DIR/everest/screenshot/one.DP-1.ppm"
 { printf 'P6 40 20 255\n'; head -c 2400 /dev/zero; } >"$still"
@@ -72,6 +73,7 @@ done
 mapfile -t saved < <(jq -r .path "$tmp_dir/shots" | sort -u)
 ((${#saved[@]} == 3)) || fail "shots in the same second each keep a file" "$(<"$tmp_dir/shots")"
 [[ ${saved[0]} == "$HOME/Pictures/Screenshots/screenshot-"*.png ]] || fail "shots go to the Screenshots folder" "${saved[0]}"
+[[ $(stat -c %a "${saved[0]}") == "644" ]] || fail "a saved shot has the user's own permissions" "$(stat -c %a "${saved[0]}")"
 [[ $(od -An -tu1 -j16 -N8 "${saved[0]}" | tr -s ' ') == " 0 0 0 12 0 0 0 8" ]] || fail "a shot is exactly the selection"
 if "$helper" shot --run=one --output=DP-1 "--crop=12x8+4+2 -write /tmp/x" >/dev/null 2>&1; then
   fail "only a plain crop is passed on"
@@ -79,3 +81,22 @@ fi
 "$helper" forget one
 [[ ! -e $still ]] || fail "the still is removed once the shot is taken"
 pass "a shot is cut to size, named without overwriting and leaves no still behind"
+
+# Command+Shift+3 with one display that cannot be frozen, twice at once.
+mkdir -p "$tmp_dir/bin"
+cat >"$tmp_dir/bin/grim" <<'SH'
+#!/bin/bash
+[[ " $* " == *" DP-1 "* ]] || exit 1
+{ printf 'P6 40 20 255\n'; head -c 2400 /dev/zero; } >"${!#}"
+SH
+printf '#!/bin/bash\n' >"$tmp_dir/bin/hyprctl"
+chmod +x "$tmp_dir/bin/grim" "$tmp_dir/bin/hyprctl"
+for run in 1 2; do
+  PATH="$tmp_dir/bin:$PATH" "$helper" screens GONE-1 DP-1 >"$tmp_dir/screens-$run" &
+done
+wait
+mapfile -t saved < <(cat "$tmp_dir"/screens-? | jq -r .path | sort -u)
+((${#saved[@]} == 2)) || fail "two pictures at once each keep a file of the display that is there" "$(cat "$tmp_dir"/screens-?)"
+[[ $(stat -c %a "${saved[0]}") == "644" ]] || fail "a picture of the whole screen has the user's own permissions" "$(stat -c %a "${saved[0]}")"
+[[ -z $(ls "$XDG_RUNTIME_DIR/everest/screenshot") ]] || fail "no still is left behind" "$(ls "$XDG_RUNTIME_DIR/everest/screenshot")"
+pass "a display that is gone does not cost the others their picture, and two at once keep a file each"
