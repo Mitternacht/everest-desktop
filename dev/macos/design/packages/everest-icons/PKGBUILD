@@ -1,7 +1,7 @@
 # First-party original SVG artwork; no upstream installer or network sources.
 pkgname=everest-icons
 pkgver=20261102
-pkgrel=4
+pkgrel=5
 pkgdesc='Original Summit glass application, folder and file icons for Everest'
 arch=('any')
 license=('MIT')
@@ -9,6 +9,8 @@ depends=('adwaita-icon-theme' 'hicolor-icon-theme')
 makedepends=('gtk-update-icon-cache')
 source=(
   'LICENSE'
+  'everest-agent.svg'
+  'everest-browser.svg'
   'everest-calculator.svg'
   'everest-file-archive.svg'
   'everest-file-audio.svg'
@@ -36,6 +38,8 @@ source=(
 )
 sha256sums=(
   'bd215b60ce62565f0ba6e91ae7f229f9843a7b49c303ce955e7af4532f553345'
+  'd376b0dbeda6b9779f1bd5711e6958599f64d358b2d07c4d6feff5a3d63d4a3d'
+  '8eb7f515c1e3f569481fb41e9c98f921f598879831a2c51285e4fd22e79ce2c4'
   '807d5c3765480139d986ad29f3cb77882ade66e37dc8def82395e1d1df75b2b0'
   '1bd3fdb03507ca416f68b6f17aac5380bc26c7931574a131cfd417ca527aec25'
   '705a6a9ccddab947c8669223269e1db12da28ab073f6309b892af799eb31acdd'
@@ -65,7 +69,7 @@ sha256sums=(
 package() {
   local target="$pkgdir/usr/share/icons/Everest" name
   install -Dm644 "$srcdir/index.theme" "$target/index.theme"
-  for name in everest-peak everest-files everest-terminal everest-calculator everest-notes everest-settings; do
+  for name in everest-peak everest-files everest-browser everest-agent everest-terminal everest-calculator everest-notes everest-settings; do
     install -Dm644 "$srcdir/$name.svg" "$target/apps/scalable/$name.svg"
   done
   for name in folder folder-documents folder-downloads folder-pictures folder-music folder-videos folder-projects folder-home trash; do
@@ -82,8 +86,10 @@ package() {
       ln -s "$artwork.svg" "$target/$directory/scalable/$alias.svg"
     done
   }
-  alias_icon apps everest-files org.gnome.Nautilus system-file-manager file-manager nautilus
-  alias_icon apps everest-terminal foot footclient utilities-terminal terminal org.gnome.Terminal xdg-terminal-exec
+  alias_icon apps everest-files org.gnome.Nautilus system-file-manager file-manager nautilus folio
+  alias_icon apps everest-terminal foot footclient utilities-terminal terminal org.gnome.Terminal xdg-terminal-exec omarchy-terminal
+  alias_icon apps everest-browser omarchy-browser web-browser
+  alias_icon apps everest-agent omarchy-agent
   alias_icon apps everest-calculator omacalc org.gnome.Calculator gnome-calculator accessories-calculator
   alias_icon apps everest-notes omawrite org.gnome.TextEditor org.gnome.gedit gedit accessories-text-editor text-editor
   alias_icon apps everest-settings preferences-system systemsettings org.gnome.Settings

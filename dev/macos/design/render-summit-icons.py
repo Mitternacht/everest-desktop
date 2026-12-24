@@ -94,6 +94,12 @@ APPS = {
   "everest-terminal": ("#474A52", "#141519",
     '<path d="M18 23l9 8-9 8" fill="none" stroke="#F4F5F7" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>'
     '<rect x="30" y="38" width="15" height="3.6" rx="1.8" fill="#FF8F70"/>'),
+  "everest-browser": ("#6FE6D2", "#1477C2",
+    '<g fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round">'
+    '<circle cx="32" cy="32" r="14.5"/><ellipse cx="32" cy="32" rx="6.4" ry="14.5"/><path d="M18.4 27h27.2M18.4 37h27.2"/></g>'),
+  "everest-agent": ("#C3A6FF", "#6338DB",
+    '<path d="M30 16.5c1.7 9.3 4.2 11.8 13.5 13.5-9.3 1.7-11.8 4.2-13.5 13.5-1.7-9.3-4.2-11.8-13.5-13.5 9.3-1.7 11.8-4.2 13.5-13.5z" fill="#fff"/>'
+    '<path d="M43.5 37.5c.8 4.3 1.9 5.4 6.2 6.2-4.3.8-5.4 1.9-6.2 6.2-.8-4.3-1.9-5.4-6.2-6.2 4.3-.8 5.4-1.9 6.2-6.2z" fill="#fff" fill-opacity=".85"/>'),
   "everest-calculator": ("#FFB067", "#EE4D6A",
     '<rect x="17" y="17" width="13" height="13" rx="3.5" fill="#fff" fill-opacity=".92"/><rect x="34" y="17" width="13" height="13" rx="3.5" fill="#fff" fill-opacity=".92"/>'
     '<rect x="17" y="34" width="13" height="13" rx="3.5" fill="#fff" fill-opacity=".92"/><rect x="34" y="34" width="13" height="13" rx="3.5" fill="#fff"/>'
