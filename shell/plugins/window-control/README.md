@@ -2,7 +2,7 @@
 
 The guide to window control, the keyboard mode of the macOS desktop profile: Super+E turns it on, and while it is on single keys place, move and size the focused window and work the Spaces. A card above the Dock shows the keys, a small live map of the screen with the placing keys standing where they put the window, where the focused window is now, and the display's Spaces by number. [The keyboard section](../../../dev/macos/README.md#window-control) lists every key.
 
-The keys are not the shell's. `default/hypr/macos-window-control.lua` binds them in a compositor submap, so they work whether or not the guide is up, and the guide takes neither the keyboard nor clicks. Its layer is `everest-window-control`.
+The keys are not the shell's. `default/hypr/macos-window-control.lua` binds them in a compositor submap, so they work whether or not the guide is up, and the guide takes neither the keyboard nor clicks. The one thing it tells the compositor is that the screen has locked, which ends the mode. Its layer is `everest-window-control`.
 
 It follows two socket2 events and nothing polls. `submap` says when the mode turns on and off. `custom` carries a report after each change while it is on, `everest-window-control ` followed by JSON:
 

@@ -124,6 +124,10 @@ Item {
     target: Hyprland
     function onRawEvent(event) { root.handle(event) }
   }
+  // The mode does not outlast the session it was begun in.
+  readonly property bool locked: !!shell && shell.sessionLocked === true
+  onLockedChanged: if (locked && active) Hyprland.dispatch("everest_control.leave")
+
   // The mode may have been on before this shell was.
   Component.onCompleted: {
     if (Quickshell.env("EVEREST_WINDOW_MANAGEMENT") === "1") Hyprland.dispatch("everest_control.report")

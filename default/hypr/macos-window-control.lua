@@ -498,10 +498,16 @@ function M.leave()
   end
 end
 
--- Super+E, and again to leave.
+-- Super ended the mode and is still down. A shortcut then works as anywhere
+-- else, on its first press, without the mode having to know it.
+local ended = false
+
+-- Super+E, and again to leave: its Super has ended the mode by then.
 function M.mode()
   return action(function()
-    if active() then
+    if ended then
+      ended = false
+    elseif active() then
       M.leave()
     else
       windows.forget_limits()
@@ -509,6 +515,30 @@ function M.mode()
       report()
     end
   end, "mode()")
+end
+
+-- Whether a menu, a panel or a password prompt asks for the keyboard. Its
+-- typing must not work the windows.
+local EXCLUSIVE = 1
+local function keyboard_taken()
+  for _, layer in ipairs(hl.get_layers()) do
+    if layer.mapped and layer.keyboard_interactivity == EXCLUSIVE then
+      return true
+    end
+  end
+  return false
+end
+
+-- Runs a key of the mode, unless something has taken the keyboard since the
+-- mode began: then the mode ends and the key goes to that instead.
+local function unless_taken(run)
+  return function()
+    if keyboard_taken() then
+      M.leave()
+      return { pass_event = true }
+    end
+    run()
+  end
 end
 
 -- A key that gives the screen to something else, which takes the keyboard.
@@ -538,11 +568,11 @@ end
 local function bind_mode()
   hl.define_submap(SUBMAP, function()
     local function key(chord, run, options)
-      hl.bind(chord, function()
+      hl.bind(chord, unless_taken(function()
         run()
         bring_pointer()
         report()
-      end, options)
+      end), options)
     end
     local held = { repeating = true }
 
@@ -552,12 +582,11 @@ local function bind_mode()
       key("SHIFT + " .. towards, M.move(towards), held)
       key("ALT + " .. towards, M.resize(towards), held)
       key("CTRL + SHIFT + " .. towards, M.carry(towards))
-      key("SUPER + " .. towards, dispatches(hl.dsp.focus({ direction = TOWARDS[towards].side })))
     end
     key("CTRL + left", M.space("left"))
     key("CTRL + right", M.space("right"))
-    hl.bind("CTRL + up", leaving(M.mission_control()))
-    hl.bind("CTRL + down", leaving(M.app_windows()))
+    hl.bind("CTRL + up", unless_taken(leaving(M.mission_control())))
+    hl.bind("CTRL + down", unless_taken(leaving(M.app_windows())))
 
     for letter, zone in pairs({ U = "top-left", I = "top-right", J = "bottom-left", K = "bottom-right" }) do
       key(letter, windows.tile(zone))
@@ -585,20 +614,30 @@ local function bind_mode()
     key("X", M.close_space())
     key("D", command("omarchy-hyprland-show-desktop"))
 
-    hl.bind("ESCAPE", M.leave, { ignore_mods = true })
-    hl.bind("SUPER + E", M.leave)
-    -- A modifier on its way to a chord is not a key nobody knows, and stays
-    -- with the application, which would otherwise think it is still held.
-    for _, modifier in ipairs({ "Shift_L", "Shift_R", "Control_L", "Control_R", "Alt_L", "Alt_R", "ISO_Level3_Shift", "Super_L", "Super_R", "Caps_Lock" }) do
-      hl.bind(modifier, function() end, { ignore_mods = true, non_consuming = true })
+    hl.bind("ESCAPE", unless_taken(M.leave), { ignore_mods = true })
+    -- The menu takes the keyboard, which ends the mode. The lid and the keys
+    -- that work on the lock screen work here by themselves (o.bind).
+    o.bind("XF86PowerOff", nil, { menu = "system" })
+
+    -- Seen on their way to the application, which would otherwise think a
+    -- modifier is still held, and miss clicks and scrolling.
+    local passing = { ignore_mods = true, non_consuming = true }
+    for _, input in ipairs({ "Shift_L", "Shift_R", "Control_L", "Control_R", "Alt_L", "Alt_R", "ISO_Level3_Shift", "Caps_Lock",
+      "mouse:272", "mouse:274", "mouse:275", "mouse:276", "mouse:277", "mouse_up", "mouse_down", "mouse_left", "mouse_right" }) do
+      hl.bind(input, function() end, passing)
+    end
+    -- A right click opens a menu, which has the keys from then on.
+    hl.bind("mouse:273", M.leave, passing)
+    for _, super in ipairs({ "Super_L", "Super_R" }) do
+      hl.bind(super, function()
+        ended = true
+        M.leave()
+      end, passing)
+      -- A release belongs to the mode its press was in. Locked, for Super+Ctrl+L.
+      hl.bind(super, function() ended = false end, { release = true, ignore_mods = true, non_consuming = true, transparent = true, locked = true })
     end
     -- Every other key does nothing, so a slip does not type into the window.
-    -- One pressed with Super is a shortcut from outside: the mode gives way.
-    hl.bind("catchall", function()
-      if hl.is_key_down("Super_L") or hl.is_key_down("Super_R") then
-        M.leave()
-      end
-    end, { ignore_mods = true })
+    hl.bind("catchall", unless_taken(function() end), { ignore_mods = true })
   end)
 end
 
@@ -628,6 +667,12 @@ function M.setup()
   for _, event in ipairs({ "window.open", "window.close", "window.active", "window.fullscreen", "window.move_to_workspace", "workspace.active", "workspace.removed" }) do
     hl.on(event, report)
   end
+  -- What opens to be typed in ends the mode.
+  hl.on("layer.opened", function(layer)
+    if layer and (layer.keyboard_interactivity or 0) ~= 0 then
+      M.leave()
+    end
+  end)
   -- A config reload keeps the mode, and forgets that a report was due.
   report()
 end

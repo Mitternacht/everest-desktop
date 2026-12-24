@@ -44,7 +44,9 @@ Three-finger horizontal gestures track Spaces directly, including reversal and c
 
 ## Window control
 
-Super+E turns on window control, a mode in which single keys act on the focused window and the Spaces until Escape, or Super+E again. A guide above the Dock (`shell/plugins/window-control`) shows the keys, the windows on the screen and the display's Spaces. The pointer keeps working, and other keys do nothing rather than type into the window; one pressed with Super leaves the mode.
+Super+E turns on window control, a mode in which single keys act on the focused window and the Spaces until Escape, or Super+E again. A guide above the Dock (`shell/plugins/window-control`) shows the keys, the windows on the screen and the display's Spaces. The pointer keeps working, and other keys do nothing rather than type into the window. The lid, volume, brightness, media and power keys work as always.
+
+The mode also ends when something else is to have the keyboard: with Super, so that every shortcut works on its first press; with a right click, a menu, a panel or a password prompt; and when the screen locks.
 
 | Key | Does |
 | --- | --- |
@@ -54,7 +56,6 @@ Super+E turns on window control, a mode in which single keys act on the focused 
 | Shift+arrow | Move the window a step, or on a tiled Space change places with its neighbour |
 | Alt+arrow | Make the window larger (Right, Down) or smaller (Left, Up) |
 | Tab / Shift+Tab | Next / previous window |
-| Super+arrow | Focus the window on that side |
 | F / Z / T | Full screen / zoom / float or tile |
 | M / Shift+M | Minimize / bring back the last minimized window |
 | Ctrl+Left, Ctrl+Right | Previous / next Space |

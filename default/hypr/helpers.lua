@@ -184,6 +184,10 @@ function o.bind(keys, description, dispatcher, options)
   if description then
     opts.description = description
   end
+  -- Everest: the lid and the hardware keys work inside a mode as on the lock screen.
+  if opts.locked and _G.omarchy_macos_desktop == true and opts.submap_universal == nil then
+    opts.submap_universal = true
+  end
 
   dispatcher = command_from(dispatcher, description)
 

@@ -316,8 +316,77 @@ dispatched = {}
 C.close_space()()
 assert(#dispatched == 0, "a Space with only a full-screen one beside it was closed")
 assert(C.beside(2, { 2, 3 }, 1, 1, 10, true, { [3] = true }) == 4, "a window was not taken past the full-screen Space")
+
+-- The mode as the compositor runs it: a bind of its submap, by key.
+local submap, mode, layers = "", {}, {}
+hl.unbind = function() end
+hl.bind = function(keys, run, options)
+  if not submap then mode[keys .. (options and options.release and " up" or "")] = { run = run, options = options or {} } end
+end
+hl.define_submap = function(_, define) submap = nil; define(); submap = "" end
+hl.get_current_submap = function() return submap end
+hl.get_layers = function() return layers end
+hl.dsp.submap = function(name) return function() submap = name == "reset" and "" or name end end
+hl.dispatch = function(value) if type(value) == "function" then value() else table.insert(dispatched, value) end end
+hl.get_cursor_pos = function() end
+hl.dsp.window = setmetatable(hl.dsp.window, { __index = function(_, kind) return function(spec) return event(kind, spec) end end })
+o.bind, o.rebind = function() end, function() end
+o.workspaces.focus = function() return function() end end
+o.workspaces.move_window = o.workspaces.focus
+C.setup()
+
+local toggle = C.mode()
+toggle()
+assert(submap ~= "", "window control did not begin")
+for _, input in ipairs({ "mouse:272", "mouse:274", "mouse_up", "mouse_down" }) do
+  assert(mode[input] and mode[input].options.non_consuming and mode[input].options.ignore_mods, input .. " does not reach the applications in the mode")
+end
+-- Super ends it, so that its shortcut is an ordinary one, Super+E's included.
+mode["Super_L"].run()
+assert(submap == "", "Super did not end the mode for its shortcut")
+toggle()
+assert(submap == "", "Super+E did not leave the mode")
+mode["Super_L up"].run()
+assert(mode["Super_L up"].options.locked, "a Super let go on the lock screen would spoil the next Super+E")
+toggle()
+assert(submap ~= "", "Super+E did not begin the mode again")
+
+-- What asks for the keyboard gets the keys, whether it opens so or asks later.
+dispatched = {}
+layers = { { mapped = true, keyboard_interactivity = 1 } }
+local passed = mode["X"].run()
+assert(submap == "" and passed and passed.pass_event and #dispatched == 0, "a letter for a password prompt worked the windows")
+layers = {}
+toggle()
+handlers["layer.opened"]({ keyboard_interactivity = 0 })
+assert(submap ~= "", "a notification ended the mode")
+handlers["layer.opened"]({ keyboard_interactivity = 1 })
+assert(submap == "", "a password prompt did not end the mode")
 LUA
 then
   fail "Halves, quarters and full-screen Spaces lay out and move Spaces as on a Mac"
 fi
 pass "Halves, quarters and full-screen Spaces lay out and move Spaces as on a Mac"
+
+# In a mode the compositor runs only the mode's own binds and those marked for
+# every submap. Without that mark a closed lid would not lock the laptop.
+if ! HOME="$(mktemp -d)" OMARCHY_PATH="$ROOT" lua - <<'LUA'
+package.path = os.getenv("OMARCHY_PATH") .. "/?.lua;" .. package.path
+local anywhere = {}
+hl = setmetatable({
+  dsp = setmetatable({}, { __index = function() return function() return {} end end }),
+  bind = function(keys, _, options)
+    if options.locked then anywhere[keys] = options.submap_universal == true end
+  end,
+}, { __index = function() return function() return {} end end })
+omarchy_macos_desktop = true
+require("default.hypr.helpers")
+require("default.hypr.bindings.media")
+require("default.hypr.bindings.utilities")
+assert(anywhere["switch:on:Lid Switch"] ~= nil and anywhere["XF86AudioMute"] ~= nil, "the lid or the volume keys are no longer bound for the lock screen")
+for keys, works in pairs(anywhere) do assert(works, keys .. " does nothing while window control is on") end
+LUA
+then
+  fail "The lid and the hardware keys work while window control is on"
+fi
+pass "The lid and the hardware keys work while window control is on"
