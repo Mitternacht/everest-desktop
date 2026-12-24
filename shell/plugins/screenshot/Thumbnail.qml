@@ -21,6 +21,7 @@ OverlayWindow {
   property bool up: false
   property bool menuOpen: false
   readonly property bool menuUp: up && menuOpen
+  readonly property bool menuShown: menuUp && !carried.Drag.active
   // How far it has been thrown to the right.
   property real thrown: 0
 
@@ -29,7 +30,7 @@ OverlayWindow {
   WlrLayershell.namespace: "everest-screenshot-thumbnail"
   mask: Region {
     item: window.up ? card : null
-    Region { item: window.menuUp ? menuCard : null }
+    Region { item: window.menuShown ? menuCard : null }
   }
 
   readonly property real margin: Style.space(16)
@@ -91,11 +92,19 @@ OverlayWindow {
     onTriggered: if (!window.kept) window.dismiss()
   }
 
-  // A click anywhere else puts the menu away, as with the Dock's.
+  // A click anywhere else puts the menu away, as with the Dock's. The keyboard
+  // is the menu's for as long: any key does the same, for typing to go on.
   HyprlandFocusGrab {
     active: window.menuUp
     windows: [window]
     onCleared: window.menuOpen = false
+  }
+  Item {
+    focus: true
+    Keys.onPressed: function(event) {
+      window.menuOpen = false
+      event.accepted = true
+    }
   }
 
   NumberAnimation {
@@ -155,8 +164,13 @@ OverlayWindow {
       Drag.hotSpot.x: grip.startX
       Drag.hotSpot.y: grip.startY
       // Whether it was dropped on something does not come back here, so it
-      // stays its few seconds either way.
-      Drag.onDragFinished: carried.Drag.active = false
+      // stays its few seconds either way. A menu that was open is only hidden
+      // until then: the compositor lets go of the buttons as its grab ends,
+      // which would end the drag as it starts.
+      Drag.onDragFinished: {
+        carried.Drag.active = false
+        window.menuOpen = false
+      }
 
       ClippingRectangle {
         anchors.fill: parent
@@ -201,10 +215,7 @@ OverlayWindow {
         var dx = event.x + window.thrown - startX, dy = event.y - startY
         if (going === "") going = Model.pull(dx, dy)
         if (going === "swipe") window.thrown = Math.max(0, dx)
-        else if (going === "drag" && !carried.Drag.active) {
-          window.menuOpen = false
-          carried.Drag.active = true
-        }
+        else if (going === "drag" && !carried.Drag.active) carried.Drag.active = true
       }
       onReleased: function(event) {
         if (event.button === Qt.RightButton) {
@@ -240,7 +251,7 @@ OverlayWindow {
     height: Math.ceil(menuColumn.implicitHeight) + pad * 2
     x: parent.width - width - window.margin
     y: card.y - height - Style.space(10)
-    visible: window.menuUp
+    visible: window.menuShown
     color: glass.fill(Commons.Color.popups.background)
     borderSpec: glass.border(Border.surfaceSpec("popups", "border", Commons.Color.popups.border, Math.max(1, Style.space(2))))
     radius: glass.corner(Style.cornerRadius, Style.space(15))

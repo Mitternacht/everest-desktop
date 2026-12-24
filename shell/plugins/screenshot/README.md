@@ -7,7 +7,7 @@ The screenshot picker of the macOS desktop profile, on Super+Shift+3, 4 and 5. [
 | `Screenshot.qml` | The controller: phases, options, keys, and what is taken |
 | `PickerSurface.qml` | One per display: the still, the crosshair, the frame and the window under the pointer (`everest-screenshot-picker`) |
 | `CaptureBar.qml` | The toolbar, its options and the countdown (`everest-screenshot-bar`) |
-| `Thumbnail.qml` | The picture in the corner and its menu (`everest-screenshot-thumbnail`) |
+| `Thumbnail.qml` | The picture in the corner and its menu (`everest-screenshot-thumbnail`); any key puts the menu away |
 | `ScreenshotModel.js` | Geometry and options without the shell, tested by `test/shell.d/screenshot-test.sh` |
 | `bin/omarchy-everest-screenshot` | Freezes displays with grim, cuts and saves with ImageMagick |
 | `default/hypr/macos-screenshots.lua` | Where the windows stand, and the mouse pointer kept out of or in the picture |
