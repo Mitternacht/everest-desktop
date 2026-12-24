@@ -25,7 +25,11 @@ QtObject {
     muted: "#707880"
   })
 
-  property color foreground: _paletteDefaults.foreground
+  // The theme's own text color, and the one the shell writes with: the same,
+  // unless glass is drawn and it is too dim to be read there (Style.glassInk).
+  // Every text role below goes the same way.
+  property color themeForeground: _paletteDefaults.foreground
+  readonly property color foreground: Style.glassInk(themeForeground)
   property color background: _paletteDefaults.background
   property color accent: _paletteDefaults.accent
   property color splashForeground: _paletteDefaults.foreground
@@ -52,6 +56,10 @@ QtObject {
     var n = Number(v)
     if (!isFinite(n)) return fallback
     return Util.clampAlpha(n)
+  }
+
+  function pickInk(key, fallback) {
+    return Style.glassInk(pick(key, fallback))
   }
 
   function firstColorToken(value) {
@@ -92,32 +100,32 @@ QtObject {
 
   readonly property QtObject bar: QtObject {
     property color background: root.composed("bar.background", "bar.background-alpha", root.background, 1.0)
-    property color text: root.pick("bar.text", root.foreground)
+    property color text: root.pickInk("bar.text", root.foreground)
     property color active: root.pick("bar.active", root.urgent)
   }
   readonly property QtObject popups: QtObject {
     property color background: root.composed("popups.background", "popups.background-alpha", root.background, 1.0)
-    property color text: root.pick("popups.text", root.foreground)
+    property color text: root.pickInk("popups.text", root.foreground)
     property color border: root.composed("popups.border", "popups.border-alpha", root.accent, 1.0)
   }
   readonly property QtObject tooltip: QtObject {
     property color background: root.composed("tooltip.background", "tooltip.background-alpha", root.background, 1.0)
-    property color text: root.pick("tooltip.text", root.foreground)
+    property color text: root.pickInk("tooltip.text", root.foreground)
     property color border: root.composed("tooltip.border", "tooltip.border-alpha", root.foreground, 1.0)
   }
   readonly property QtObject notifications: QtObject {
     property color background: root.composed("notifications.background", "notifications.background-alpha", root.background, 1.0)
-    property color text: root.pick("notifications.text", root.foreground)
+    property color text: root.pickInk("notifications.text", root.foreground)
     property color border: root.composed("notifications.border", "notifications.border-alpha", root.accent, 1.0)
     property color countdown: root.pick("notifications.countdown", root.accent)
   }
   readonly property QtObject menu: QtObject {
     property color background: root.composed("menu.background", "menu.background-alpha", root.background, 1.0)
-    property color text: root.pick("menu.text", root.foreground)
+    property color text: root.pickInk("menu.text", root.foreground)
     property color border: root.composed("menu.border", "menu.border-alpha", root.foreground, 1.0)
     property color scrim: root.composed("menu.scrim", "menu.scrim-alpha", root.background, 0.5)
     property color selectedBackground: root.composed("menu.selected-background", "menu.selected-background-alpha", root.foreground, 0.08)
-    property color selectedText: root.pick("menu.selected-text", root.accent)
+    property color selectedText: root.pickInk("menu.selected-text", root.accent)
     property color selectedBorder: root.composed("menu.selected-border", "menu.selected-border-alpha", root.foreground, 0.0)
   }
   // polkit + lock share a single border-alpha across border / border-active /
@@ -125,7 +133,7 @@ QtObject {
   // companion is enough.
   readonly property QtObject polkit: QtObject {
     property color background: root.composed("polkit.background", "polkit.background-alpha", root.background, 1.0)
-    property color text: root.pick("polkit.text", root.foreground)
+    property color text: root.pickInk("polkit.text", root.foreground)
     property color textError: root.pick("polkit.text-error", root.urgent)
     property color border: root.composed("polkit.border", "polkit.border-alpha", root.accent, 1.0)
     property color borderError: root.composed("polkit.border-error", "polkit.border-alpha", root.urgent, 1.0)
@@ -134,7 +142,7 @@ QtObject {
   }
   readonly property QtObject lock: QtObject {
     property color background: root.composed("lock.background", "lock.background-alpha", root.background, 0.8)
-    property color text: root.pick("lock.text", root.foreground)
+    property color text: root.pickInk("lock.text", root.foreground)
     property color placeholder: root.shellValues["lock.placeholder"] ? root.flatColor(root.shellValues["lock.placeholder"], Util.alpha(root.foreground, 0.66)) : Util.alpha(root.foreground, 0.66)
     property color textError: root.pick("lock.text-error", root.urgent)
     property color border: root.composed("lock.border", "lock.border-alpha", root.foreground, 1.0)
@@ -167,15 +175,15 @@ QtObject {
     // Resolve every stop from this file so a missing key cannot retain a color
     // from the previous theme. Explicit foreground, background, and accent
     // take precedence over their Base24 aliases.
-    foreground = named.foreground || named.color7 || _paletteDefaults.foreground
+    themeForeground = named.foreground || named.color7 || _paletteDefaults.foreground
     background = named.background || named.color0 || _paletteDefaults.background
     accent = named.accent || named.color4 || _paletteDefaults.accent
-    splashForeground = named.splash_foreground || foreground
+    splashForeground = named.splash_foreground || themeForeground
     splashBackground = named.splash_background || background
     splashAccent = named.splash_accent || accent
     urgent = nextUrgent
     warning = nextWarning
-    muted = named.muted || named.color8 || foreground
+    muted = named.muted || named.color8 || themeForeground
   }
 
   // Last theme-supplied and user-supplied shell.toml dicts, kept separate so

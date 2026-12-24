@@ -332,6 +332,34 @@ end
 -- same glass. Known only once the whole configuration has loaded, titlebars
 -- plugin, animations toggle and Low Power Mode included.
 local settings_bar
+
+-- The title on that glass is the theme's text, which some themes keep too dim
+-- for it. As Style.glassInk does for the shell's text, move it towards white, or
+-- black for dark text, only until it is 4.7:1 on the glass at its worst. Nil
+-- where the theme's own will do.
+local function settings_title()
+  local ink = {}
+  for hex in (theme.foreground or ""):gmatch("%x%x") do ink[#ink + 1] = tonumber(hex, 16) / 255 end
+  if #ink ~= 3 then return nil end
+  local function luminance(color)
+    local sum = 0
+    for i, weight in ipairs({ 0.2126, 0.7152, 0.0722 }) do
+      sum = sum + weight * (color[i] <= 0.03928 and color[i] / 12.92 or ((color[i] + 0.055) / 1.055) ^ 2.4)
+    end
+    return sum
+  end
+  local light = luminance(ink) > 0.18
+  local step = 0
+  local moved = ink
+  while step < 100 and (light and (luminance(moved) + 0.05) / 0.15 or 0.55 / (luminance(moved) + 0.05)) < 4.7 do
+    step = step + 1
+    moved = {}
+    for i = 1, 3 do moved[i] = ink[i] + ((light and 1 or 0) - ink[i]) * step / 100 end
+  end
+  if step == 0 then return nil end
+  return string.format("rgb(%02x%02x%02x)", math.floor(moved[1] * 255 + 0.5), math.floor(moved[2] * 255 + 0.5), math.floor(moved[3] * 255 + 0.5))
+end
+
 local function settings_slab()
   if not settings_bar and hl.plugin and hl.plugin.hyprbars then
     local background = (theme.background or ""):match("^#(%x%x%x%x%x%x)$")
@@ -341,6 +369,7 @@ local function settings_slab()
         match = { class = "^org\\.quickshell$" },
         ["hyprbars:bar_color"] = "rgba(" .. background .. "66)",
         ["hyprbars:bar_blur"] = true,
+        ["hyprbars:title_color"] = settings_title(),
       })
     end
   end

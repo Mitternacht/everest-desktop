@@ -141,7 +141,7 @@ Item {
           anchors.left: parent.left
           width: Style.space(236)
           readonly property bool slab: Style.glassControls && sidePane.available
-          color: slab ? body.color : Style.surfaceFill(Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), Commons.Color.pickAlpha("glass.panel-alpha", 0.78)), Style.glassDrawn)
+          color: slab ? body.color : Style.surfaceFill(Style.glassPanel(0.78), Style.glassDrawn)
 
           GlassPad {
             id: sidePane

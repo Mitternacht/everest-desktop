@@ -89,6 +89,21 @@ QtObject {
     return 0.2126 * channel(color.r) + 0.7152 * channel(color.g) + 0.0722 * channel(color.b)
   }
 
+  // Whether text of this color is the light kind, for a dark ground. At this
+  // luminance black and white stand off it alike: Tokyo Night's #a9b1d6, at
+  // 0.45, is light ink.
+  function lightInk(color) {
+    return luminance(color) > 0.18
+  }
+
+  // One see-through color laid over another, as a single color.
+  function over(top, under) {
+    var a = top.a + under.a * (1 - top.a)
+    if (a <= 0) return Qt.rgba(0, 0, 0, 0)
+    function channel(t, u) { return (t * top.a + u * under.a * (1 - top.a)) / a }
+    return Qt.rgba(channel(top.r, under.r), channel(top.g, under.g), channel(top.b, under.b), a)
+  }
+
   // file:// URL with each path segment percent-encoded so spaces and
   // special chars in user paths don't break Image.source.
   function fileUrl(path) {

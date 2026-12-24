@@ -1599,7 +1599,7 @@ Item {
       anchors.horizontalCenter: parent.horizontalCenter
       y: panel.effectiveCardTop
       color: root.glassCard
-        ? Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), Commons.Color.pickAlpha("glass.panel-alpha", Commons.Color.menu.background.a))
+        ? Style.glassPanel(Commons.Color.menu.background.a)
         : Style.plainFill(root.background)
       borderSpec: root.glassCard ? Border.none() : root.borderSpec
       padding: root.contentMargin

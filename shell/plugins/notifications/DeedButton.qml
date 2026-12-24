@@ -73,7 +73,7 @@ Item {
       text: button.labelText
       textFormat: Text.PlainText
       elide: tooLong ? Text.ElideRight : Text.ElideNone
-      color: button.hot ? Commons.Color.notifications.text : Qt.darker(Commons.Color.notifications.text, 1.15)
+      color: button.hot ? Commons.Color.notifications.text : Style.dimmedInk(Commons.Color.notifications.text, 1.15)
       font.family: Style.font.family
       font.pixelSize: Style.font.body
       font.letterSpacing: Style.tracking(Style.font.body)

@@ -485,6 +485,76 @@ QtObject {
   // bare desktop.
   readonly property bool glassDrawn: blurEnabled && !reduceMotion
 
+  // ---------------------------------------------------------- glass in any theme
+  //
+  // Everest's own themes say how their cards are tinted over the glass
+  // ([glass] in shell.toml), measured for their own text. Every other theme was
+  // drawn for solid cards and has dimmer text: Tokyo Night's #a9b1d6 held 3.2:1
+  // on bare glass over a white page. On liquid glass such a theme gets its
+  // colors from here, so a theme of the user's own is glass as well. First its
+  // ink (glassInk), then as much of its background in the glass as that ink
+  // still needs (glassShade).
+  readonly property bool glassTinted: liquidGlass && glassDrawn
+  readonly property bool glassThemed: Commons.Color.pick("glass.tint", "") !== ""
+  // The grey the glass comes to at its worst behind text, as a luminance: smoke
+  // over a white page, milk over a black one.
+  readonly property real glassWorstDark: 0.1
+  readonly property real glassWorstLight: 0.5
+  readonly property bool glassSmoked: Util.lightInk(Commons.Color.themeForeground)
+  readonly property real glassWorst: glassSmoked ? glassWorstDark : glassWorstLight
+
+  // A text color as glass wants it: its hue, moved towards white on a dark
+  // theme's glass and black on a light one's, no further than it takes to be
+  // read on the bare glass at its worst. A card with no fill of its own needs
+  // no more than this. The theme says which way, not the color: rose-pine's
+  // selected rows are written in a teal as bright as some dark themes' ink.
+  function glassInk(ink) {
+    ink = Qt.color(ink)
+    if (!glassTinted || glassThemed) return ink
+    var light = glassSmoked
+    var worst = glassWorst
+    return towardContrast(ink, light ? Qt.rgba(1, 1, 1, ink.a) : Qt.rgba(0, 0, 0, ink.a),
+      function(c) { return contrastRatio(Util.luminance(c), worst) }, 4.7)
+  }
+
+  // The least share of the theme's background that keeps its text at 5:1 on the
+  // glass at its worst, under a row's highlight as well: that leaves 4.5:1 at a
+  // panel's lit corner, the brightest of it.
+  readonly property real glassShade: {
+    if (!glassTinted || glassThemed) return 0
+    var ink = Commons.Color.foreground
+    var paper = Commons.Color.background
+    var grey = 1.055 * Math.pow(glassWorst, 1 / 2.4) - 0.055
+    var bare = Qt.rgba(grey, grey, grey, 1)
+    for (var share = 0; share < 0.7; share += 0.01) {
+      var ground = Util.mix(Util.mix(bare, paper, share), ink, 0.12)
+      if (contrastRatio(Util.luminance(ink), Util.luminance(ground)) >= 5) return share
+    }
+    return 0.7
+  }
+
+  // The tint of a panel's card. A theme's own [glass] values win. Otherwise it
+  // is the theme's background: enough of it for the text, and at least enough
+  // to give the glass the theme's color. Where no liquid glass is drawn the
+  // card keeps `solid`, the share it has without it.
+  function glassPanel(solid) {
+    var share = glassTinted ? Math.max(glassSmoked ? 0.14 : 0.4, glassShade) : solid
+    return Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), Commons.Color.pickAlpha("glass.panel-alpha", share))
+  }
+
+  // The fill of a piece of glass that keeps a breath of the ink: a module, a
+  // popup, a password card.
+  function glassWash(share) {
+    var wash = Util.alpha(Commons.Color.foreground, share)
+    return glassShade > 0 ? Util.over(wash, Util.alpha(Commons.Color.background, glassShade)) : wash
+  }
+
+  // The fill of a card that takes it from a theme's own surface color. Themes
+  // made for glass have see-through ones; any other theme's are solid.
+  function glassCard(fill) {
+    return glassTinted && !glassThemed ? glassPanel(fill.a) : fill
+  }
+
   // A see-through surface's fill: the theme's while glass (or blur under a
   // scrim) is behind it, and nearly solid while none is, so what is on the
   // desktop does not show through under its text. Blur alone does not do:
@@ -540,6 +610,13 @@ QtObject {
     return Util.alpha(foreground, Math.min(glassSecondaryOpacity, solidSecondaryOpacity))
   }
 
+  // Secondary text that a card darkens by `factor` and that Everest's bright
+  // ink can spare. On the glass of any other theme, whose ink has just enough,
+  // it keeps what secondary text keeps there.
+  function dimmedInk(foreground, factor) {
+    return glassTinted && !glassThemed ? secondaryInk(foreground) : Qt.darker(foreground, factor)
+  }
+
   // The WCAG contrast between two relative luminances.
   function contrastRatio(a, b) {
     return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
@@ -556,7 +633,7 @@ QtObject {
   // black keep the hue where the ink's own grey would wash it out.
   function legibleInk(color, ink, glass) {
     color = Qt.color(color)
-    var lightInk = Util.luminance(Qt.color(ink)) > 0.5
+    var lightInk = Util.lightInk(Qt.color(ink))
     var backdrop = lightInk ? (glass ? 0.11 : 0.035) : 0.5
     var goal = lightInk ? Qt.rgba(1, 1, 1, color.a) : Qt.rgba(0, 0, 0, color.a)
     return towardContrast(color, goal, function(c) { return contrastRatio(Util.luminance(c), backdrop) })
@@ -568,7 +645,7 @@ QtObject {
   function selectedInk(foreground, accent) {
     var ink = selectedStateColor(foreground, accent)
     if (!Commons.Color.pick("glass.tint", "")) return ink
-    var lightInk = Util.luminance(Qt.color(foreground)) > 0.5
+    var lightInk = Util.lightInk(Qt.color(foreground))
     return towardContrast(ink, lightInk ? Qt.rgba(1, 1, 1, 1) : Qt.rgba(0, 0, 0, 1),
       function(c) { return contrastRatio(Util.luminance(c), lightInk ? 0.065 : 0.44) })
   }
@@ -578,7 +655,7 @@ QtObject {
   // behind it, smoke over a white page or milk over a black one. As it is, the
   // dark theme's #6CB6FF came to 2.5:1 there.
   function focusInk(accent) {
-    var lightInk = Util.luminance(Commons.Color.foreground) > 0.5
+    var lightInk = Util.lightInk(Commons.Color.foreground)
     var goal = lightInk ? Qt.rgba(1, 1, 1, 1) : Qt.rgba(0, 0, 0, 1)
     return towardContrast(Util.alpha(accent, 1), goal, function(c) { return contrastRatio(Util.luminance(c), lightInk ? 0.15 : 0.43) }, 3.1)
   }

@@ -137,8 +137,8 @@ PanelWindow {
     // Liquid glass brings its own tone, rim and shadow; it leaves the card a
     // breath of tint. Any other glass takes the panels' tint, and with none
     // the card is solid.
-    color: popup.liquid ? Util.alpha(Commons.Color.foreground, 0.03)
-      : popup.material ? Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), Commons.Color.pickAlpha("glass.panel-alpha", 0.86))
+    color: popup.liquid ? Style.glassWash(0.03)
+      : popup.material ? Style.glassPanel(0.86)
       : Style.plainFill(popup.base)
     borderSpec: popup.liquid || popup.material ? Border.none() : popup.borderSpec
     padding: popup.padding

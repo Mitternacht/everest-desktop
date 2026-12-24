@@ -74,8 +74,8 @@ Item {
   signal linkOpened()
 
   readonly property bool critical: row.urgency === 2
-  readonly property color dimColor: Qt.darker(Commons.Color.notifications.text, 1.4)
-  readonly property color bodyColor: Qt.darker(Commons.Color.notifications.text, 1.15)
+  readonly property color dimColor: Style.dimmedInk(Commons.Color.notifications.text, 1.4)
+  readonly property color bodyColor: Style.dimmedInk(Commons.Color.notifications.text, 1.15)
   readonly property color accentColor: critical ? Commons.Color.urgent
                                                : (row.urgency === 0 ? dimColor : Commons.Color.notifications.countdown)
   readonly property bool hasBody: String(row.body || "").length > 0
@@ -254,7 +254,7 @@ Item {
   property bool liquid: false
   readonly property color plateFill: {
     var theme = Commons.Color.notifications.background
-    return liquid ? Util.alpha(theme, theme.a * 0.35) : glass ? theme : Style.plainFill(theme)
+    return liquid ? Style.glassCard(Util.alpha(theme, theme.a * 0.35)) : glass ? theme : Style.plainFill(theme)
   }
 
   CardShadow {

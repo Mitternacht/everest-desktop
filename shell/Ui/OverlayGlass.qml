@@ -29,13 +29,13 @@ LayerMaterialGroup {
 
   // The colours a card on this glass wears: hardly a tint, no border. With no
   // glass there is no blur behind it either, so it is as good as solid.
-  function fill(color) { return liquidAvailable ? Util.alpha(Commons.Color.foreground, 0.03) : Style.surfaceFill(color, false) }
+  function fill(color) { return liquidAvailable ? Style.glassWash(0.03) : Style.surfaceFill(color, false) }
   function border(spec) { return liquidAvailable ? Border.none() : spec }
   function corner(radius, own) { return liquidAvailable ? own : radius }
   // A dimmed desktop would show through the glass as a dull one, so little of
   // the dimming is left behind it, less still behind milk, which it greys, and
   // it comes in with the glass.
-  readonly property real dimming: Util.luminance(Commons.Color.foreground) > 0.5 ? 0.18 : 0.08
+  readonly property real dimming: Util.lightInk(Commons.Color.foreground) ? 0.18 : 0.08
   function scrim(color) { return liquidAvailable ? Util.alpha(color, Math.min(color.a, dimming) * Math.max(0, Math.min(1, pour.value))) : color }
 
   // Gone at once, for a choice that acts: what it starts may be a picture of

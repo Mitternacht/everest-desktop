@@ -295,7 +295,7 @@ Item {
       width: Math.min(panel.width - Style.space(48), Style.space(520))
       height: Math.min(panel.height - Style.space(96), header.height + body.implicitHeight + inset * 3)
       radius: Style.space(22)
-      color: Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), root.opticalMaterial ? Commons.Color.pickAlpha("glass.panel-alpha", 0.86) : 0.95)
+      color: root.opticalMaterial ? Style.glassPanel(0.86) : Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), 0.95)
       borderSpec: root.opticalMaterial ? Border.none() : Border.flat(Util.alpha(Commons.Color.foreground, 0.09), 1)
 
       GlassRim {

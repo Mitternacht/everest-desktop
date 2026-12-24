@@ -51,7 +51,7 @@ BorderSurface {
 
   implicitHeight: root.compact ? root.compactHeight : Style.space(64)
   radius: Style.space(18)
-  color: root.lively ? "transparent" : Util.alpha(Commons.Color.foreground, root.fillAlpha)
+  color: root.glass ? Style.glassWash(root.lively ? 0 : root.fillAlpha) : Util.alpha(Commons.Color.foreground, root.fillAlpha)
   borderSpec: root.hasCursor ? Border.flat(Style.focusInk(Commons.Color.accent), 2) : Border.none()
   opacity: (available ? 1 : 0.6) * reveal
 
