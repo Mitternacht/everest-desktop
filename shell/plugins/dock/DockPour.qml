@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import qs.Commons
 import qs.Ui
 
@@ -22,6 +23,19 @@ Item {
   // the menu or label they described has gone or moved on by then.
   property rect landing: Qt.rect(0, 0, 0, 0)
   property rect source: Qt.rect(0, 0, 0, 0)
+  // The slot a label stands over, and where that is now. The Dock moves its
+  // slots whenever an app joins or leaves it, and mapToItem alone tells no
+  // binding: worked out from it once, a label's glass stayed behind by half a
+  // slot. Followed only while shown.
+  property Item over: null
+  readonly property point overAt: {
+    // Read only to re-run when the slot, or anything it stands in, moves.
+    // qmllint disable confusing-expression-statement
+    overWatcher.transform
+    pour.shown
+    // qmllint enable confusing-expression-statement
+    return over && surface ? over.mapToItem(surface, 0, 0) : Qt.point(0, 0)
+  }
   // The pour this one comes out of, as a submenu comes out of its menu. Bead
   // and plate then ride that one's glass, so the two flow back together.
   property DockPour within: null
@@ -32,6 +46,10 @@ Item {
   // while the glass shoots out it is drawn a frame ahead of the shell, and a
   // fill would show as a second, smaller plate inside it.
   property color tint: "transparent"
+  // How far past its plate the wobble may take the glass, where that is less
+  // than the layer allows. A label out of a Dock at the side swells at its far
+  // end alone, and a long one's showed there as an empty piece of glass.
+  property real swell: 0
   // The spring, for a small thing that should be done sooner than the house
   // wobble takes.
   property alias spring: clock
@@ -101,6 +119,12 @@ Item {
 
   visible: false
 
+  TransformWatcher {
+    id: overWatcher
+    a: pour.shown && pour.over ? pour.surface : null
+    b: pour.over
+  }
+
   // The house wobble on the way out. The way back is the panels': pulled
   // twice as hard and damped dead, so the glass is back in its bead within a
   // fifth of a second.
@@ -148,7 +172,9 @@ Item {
     // bead is at, so what stands on the plate is not left bare.
     roundness: 1
     keepCover: true
-    growBounds: pour.surface ? Qt.rect(0, 0, pour.surface.width, pour.surface.height) : Qt.rect(0, 0, 0, 0)
+    growBounds: pour.swell > 0
+      ? Qt.rect(pour.plateNow.x - pour.swell, pour.plateNow.y - pour.swell, pour.plateNow.width + pour.swell * 2, pour.plateNow.height + pour.swell * 2)
+      : pour.surface ? Qt.rect(0, 0, pour.surface.width, pour.surface.height) : Qt.rect(0, 0, 0, 0)
     // The lens comes up over the first fifth of the way and thins out over
     // the last on the way back.
     strength: Math.max(0, Math.min(1, clock.value * 5))
