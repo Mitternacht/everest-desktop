@@ -46,7 +46,7 @@ Three-finger horizontal gestures track Spaces directly, including reversal and c
 
 Super+E turns on window control, a mode in which single keys act on the focused window and the Spaces until Escape, or Super+E again. A guide above the Dock (`shell/plugins/window-control`) shows the keys, the windows on the screen and the display's Spaces. The pointer keeps working, and other keys do nothing rather than type into the window. The lid, volume, brightness, media and power keys work as always.
 
-The mode also ends when something else is to have the keyboard: with Super, so that every shortcut works on its first press; with a right click, a menu, a panel or a password prompt; and when the screen locks.
+The mode also ends when something else is to have the keyboard: with Super, so that every shortcut works on its first press; with a right click, a menu, a panel or a password prompt; and when the screen locks. That holds for the Super of Super+E too: the guide shows at once, but the keys below apply only after Super is let go, and until then a shortcut works as it does anywhere else.
 
 | Key | Does |
 | --- | --- |

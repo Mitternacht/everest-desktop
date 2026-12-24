@@ -266,6 +266,11 @@ local function place(window, frame, far)
   end
 end
 
+-- The sides a zone lies against: `far` for a window put in it.
+local function far_sides(zone)
+  return { x = zone:find("right") ~= nil, y = zone:find("bottom") ~= nil }
+end
+
 -- Moves or sizes a window by hand from the keyboard. It is no longer tiled,
 -- but Return to Previous Size still knows what it was before.
 function M.adjust(window, frame, far)
@@ -348,7 +353,11 @@ function M.cross(window, cross)
   local spacing = gaps()
   local previous = remembered[moved.address]
   remembered[moved.address] = previous and M.fitted(previous, from, to, spacing.outer)
-  place(moved, zone and M.frame(to, zone, spacing, share) or M.fitted(frame, from, to, spacing.outer))
+  if zone then
+    place(moved, M.frame(to, zone, spacing, share), far_sides(zone))
+  else
+    place(moved, M.fitted(frame, from, to, spacing.outer))
+  end
 end
 
 -- A window that opens floating where the Dock stays out ends above it: one
@@ -412,7 +421,7 @@ local function tile(window, zone, monitor, share)
     remembered[window.address] = content_box(window)
   end
   tiled[window.address] = zone
-  place(window, frame, { x = zone:find("right") ~= nil, y = zone:find("bottom") ~= nil })
+  place(window, frame, far_sides(zone))
   return true
 end
 

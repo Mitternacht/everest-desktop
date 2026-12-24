@@ -251,6 +251,18 @@ assert(dispatched[1].spec.x == 1260 and dispatched[1].spec.y == 752 and dispatch
 dispatched = {}
 M.cross(travels, function() end)
 assert(#dispatched == 0, "a window that stayed on its display was moved")
+-- An application that refuses the size there keeps to the zone's own edge.
+timers = {}
+spot = M.frame(M.area(monitor), "right", gaps)
+travels.monitor, travels.at, travels.size = monitor, { x = spot.x, y = spot.y }, { x = spot.w, y = spot.h }
+M.cross(travels, function() travels.monitor = small end)
+spot = M.frame(M.area(small), "right", gaps)
+travels.size = { x = 900, y = spot.h }
+travels.at = { x = spot.x - (900 - spot.w) / 2, y = spot.y }
+dispatched = {}
+timers[1]()
+assert(#dispatched == 2 and dispatched[2].spec.x == spot.x + spot.w - 900, "a window too wide for its half of the other display hung over the display's edge")
+timers = {}
 windows["0xe"] = nil
 
 -- Window control: where the keys take a window and which Space they lead to.
@@ -317,23 +329,109 @@ C.close_space()()
 assert(#dispatched == 0, "a Space with only a full-screen one beside it was closed")
 assert(C.beside(2, { 2, 3 }, 1, 1, 10, true, { [3] = true }) == 4, "a window was not taken past the full-screen Space")
 
--- The mode as the compositor runs it: a bind of its submap, by key.
-local submap, mode, layers = "", {}, {}
+-- The mode as the compositor runs it: its binds, and which of them a key runs,
+-- after Hyprland's keybinds/Bind.cpp and Manager.cpp.
+local submap, defining, binds, mode, layers = "", "", {}, {}, {}
+local MODIFIERS = { super = "SUPER", ctrl = "CTRL", alt = "ALT", shift = "SHIFT" }
+local KEYS = {
+  Super_L = { code = 133, modifier = "SUPER" }, Super_R = { code = 134, modifier = "SUPER" }, Control_L = { code = 37, modifier = "CTRL" },
+  E = { code = 26 }, L = { code = 46 }, W = { code = 25 }, Y = { code = 52 }, Left = { code = 113 },
+}
+for name, key in pairs(KEYS) do key.name = name:lower() end
 hl.unbind = function() end
 hl.bind = function(keys, run, options)
-  if not submap then mode[keys .. (options and options.release and " up" or "")] = { run = run, options = options or {} } end
+  options = options or {}
+  if defining ~= "" then mode[keys] = { run = run, options = options } end
+  local bind = { submap = defining, modifiers = {}, run = run, options = options }
+  for part in keys:lower():gmatch("[^%s+]+") do
+    if MODIFIERS[part] then bind.modifiers[MODIFIERS[part]] = true else bind.key = part end
+  end
+  for _, key in pairs(KEYS) do bind.sided = bind.sided or (key.modifier and bind.key == key.name) end
+  table.insert(binds, bind)
 end
-hl.define_submap = function(_, define) submap = nil; define(); submap = "" end
+hl.define_submap = function(name, define) defining = name; define(); defining = "" end
 hl.get_current_submap = function() return submap end
 hl.get_layers = function() return layers end
 hl.dsp.submap = function(name) return function() submap = name == "reset" and "" or name end end
 hl.dispatch = function(value) if type(value) == "function" then value() else table.insert(dispatched, value) end end
 hl.get_cursor_pos = function() end
 hl.dsp.window = setmetatable(hl.dsp.window, { __index = function(_, kind) return function(spec) return event(kind, spec) end end })
-o.bind, o.rebind = function() end, function() end
+
+local held, shadowed = {}, {}
+local function is(bind, key) return bind.key == key.name or bind.key == "code:" .. key.code end
+hl.is_key_down = function(wanted)
+  for _, input in ipairs(held) do
+    if input.key.code == wanted or input.key.name == tostring(wanted):lower() then return true end
+  end
+  return false
+end
+local function modifiers()
+  local list = {}
+  for _, input in ipairs(held) do if input.key.modifier then list[input.key.modifier] = true end end
+  return list
+end
+-- "partly" keeps the catchall from a key without running anything.
+local function matches(bind, input, pressed)
+  if not bind.options.submap_universal and bind.submap ~= input.submap then return end
+  if not bind.options.ignore_mods then
+    local now = pressed and modifiers() or input.modifiers
+    for _, modifier in pairs(MODIFIERS) do
+      if (bind.modifiers[modifier] or false) ~= (now[modifier] or modifier == input.key.modifier) then return end
+    end
+  end
+  if not is(bind, input.key) then return end
+  if bind.sided then
+    for _, other in ipairs(held) do if not other.key.modifier then return "partly" end end
+  end
+  if bind.options.release then return pressed and "partly" or "fully" end
+  return pressed and "fully" or nil
+end
+local function shadow(but)
+  shadowed = {}
+  for _, bind in ipairs(binds) do
+    for _, input in ipairs(held) do
+      if input ~= but and not bind.options.transparent and matches(bind, input, not bind.options.release) == "fully" then shadowed[bind] = true end
+    end
+  end
+end
+local function handle(input, pressed)
+  local found, hits, consumed = false, {}, false
+  for _, bind in ipairs(binds) do
+    local match = not shadowed[bind] and matches(bind, input, pressed)
+    found = found or match
+    if match == "fully" then table.insert(hits, bind) end
+  end
+  if not found and pressed then
+    for _, bind in ipairs(binds) do if bind.key == "catchall" and bind.submap == input.submap then table.insert(hits, bind) end end
+  end
+  for _, bind in ipairs(hits) do
+    bind.run()
+    consumed = consumed or not bind.options.non_consuming
+  end
+  return consumed
+end
+local function down(name)
+  local input = { key = KEYS[name], submap = submap, modifiers = modifiers() }
+  table.insert(held, input)
+  if handle(input, true) then shadow(input) end
+end
+local function up(name)
+  for index, input in ipairs(held) do
+    if input.key == KEYS[name] then
+      handle(input, false)
+      table.remove(held, index)
+      return shadow()
+    end
+  end
+end
+
+o.bind = function() end
+o.rebind = function(keys, _, run) if type(run) == "function" then hl.bind(keys, run) end end
 o.workspaces.focus = function() return function() end end
 o.workspaces.move_window = o.workspaces.focus
 C.setup()
+local ran = {}
+for keys in pairs({ ["SUPER + W"] = true, ["SUPER + CTRL + L"] = true }) do hl.bind(keys, function() ran[keys] = (ran[keys] or 0) + 1 end) end
 
 local toggle = C.mode()
 toggle()
@@ -341,15 +439,72 @@ assert(submap ~= "", "window control did not begin")
 for _, input in ipairs({ "mouse:272", "mouse:274", "mouse_up", "mouse_down" }) do
   assert(mode[input] and mode[input].options.non_consuming and mode[input].options.ignore_mods, input .. " does not reach the applications in the mode")
 end
--- Super ends it, so that its shortcut is an ordinary one, Super+E's included.
-mode["Super_L"].run()
-assert(submap == "", "Super did not end the mode for its shortcut")
+C.leave()
+
+-- Every shortcut works at once from the mode, and leaves the next Super+E its
+-- meaning, in whatever order its keys come and go: with either Super, the one
+-- that Super+E was pressed with too, and with a key of the mode still held.
+local function orders(list)
+  if #list < 2 then return { list } end
+  local all = {}
+  for index, first in ipairs(list) do
+    local rest = { table.unpack(list) }
+    table.remove(rest, index)
+    for _, order in ipairs(orders(rest)) do table.insert(all, { first, table.unpack(order) }) end
+  end
+  return all
+end
+local function each(list, act) for _, name in ipairs(list) do act(name) end end
+local function control(super) each({ super, "E" }, down); each({ "E", super }, up) end
+for _, super in ipairs({ "Super_L", "Super_R" }) do
+  for keys, chord in pairs({ ["SUPER + W"] = { { super }, "W" }, ["SUPER + CTRL + L"] = { { super, "Control_L" }, "L" } }) do
+    for _, pressed in ipairs(orders(chord[1])) do
+      for _, released in ipairs(orders({ chord[2], table.unpack(chord[1]) })) do
+        for _, kept in ipairs({ "none", "Left", "Y", "Super" }) do
+          local case = keys .. ": " .. table.concat(pressed, ", ") .. " down, " .. table.concat(released, ", ") .. " up, " .. kept .. " held before"
+          ran = {}
+          if kept == "Super" then
+            each({ super, "E" }, down)
+            up("E")
+          else
+            control(super)
+            assert(submap ~= "", "Super+E did not begin the mode")
+            if kept ~= "none" then down(kept) end
+          end
+          each(pressed, function(name) if name ~= super or kept ~= "Super" then down(name) end end)
+          down(chord[2])
+          assert(ran[keys] == 1, case .. ": the shortcut did not work")
+          each(released, up)
+          if kept ~= "none" and kept ~= "Super" then up(kept) end
+          assert((submap ~= "") == (kept == "Super"), case .. ": the mode was left or kept wrongly")
+          control(super)
+          assert((submap == "") == (kept == "Super"), case .. ": the next Super+E did the wrong thing")
+          C.leave()
+        end
+      end
+    end
+  end
+  for _, released in ipairs(orders({ super, "E" })) do
+    each({ super, "E" }, down)
+    each(released, up)
+    assert(submap ~= "", "Super+E did not begin the mode")
+    each({ super, "E" }, down)
+    each(released, up)
+    assert(submap == "", "Super+E did not leave the mode")
+  end
+  -- Again without letting Super go.
+  each({ super, "E" }, down)
+  up("E")
+  down("E")
+  each({ "E", super }, up)
+  assert(submap == "", "a second E with the same Super did not leave the mode")
+end
+-- And from the keybindings menu, where no Super is pressed for it.
+control("Super_L")
+each({ "Super_L", "W" }, down)
+each({ "Super_L", "W" }, up)
 toggle()
-assert(submap == "", "Super+E did not leave the mode")
-mode["Super_L up"].run()
-assert(mode["Super_L up"].options.locked, "a Super let go on the lock screen would spoil the next Super+E")
-toggle()
-assert(submap ~= "", "Super+E did not begin the mode again")
+assert(submap ~= "", "the menu did not begin the mode after a shortcut had ended it")
 
 -- What asks for the keyboard gets the keys, whether it opens so or asks later.
 dispatched = {}

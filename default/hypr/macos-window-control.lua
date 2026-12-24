@@ -405,6 +405,17 @@ local function active()
   return hl.get_current_submap() == SUBMAP
 end
 
+-- The mode's keys never apply while Super is down, so that every shortcut works
+-- as anywhere else, on its first press. Super+E shows the guide at once, and
+-- the keys follow when Super is let go: until then the mode is `waiting`.
+local waiting = false
+-- Super has ended the mode and is still down.
+local ended = false
+
+local function on()
+  return waiting or active()
+end
+
 -- What the guide shows, small enough for one event: the focused window and how
 -- it stands, the Space's windows from back to front in thousandths of the
 -- screen, and the display's Spaces by number with whether they hold windows.
@@ -477,13 +488,13 @@ end
 -- events that took.
 local queued = false
 local function report()
-  if queued or not active() then
+  if queued or not on() then
     return
   end
   queued = true
   hl.timer(function()
     queued = false
-    if active() then
+    if on() then
       hl.dispatch(hl.dsp.event(REPORT .. json.encode(M.snapshot())))
     end
   end, { type = "oneshot", timeout = 1 })
@@ -492,29 +503,93 @@ end
 -- For a guide that starts while the mode is on, as after a shell restart.
 M.report = report
 
+-- The guide goes by the compositor's word that the submap was reset, which it
+-- gives also when there was none.
 function M.leave()
-  if active() then
+  if on() then
+    waiting = false
     hl.dispatch(hl.dsp.submap("reset"))
   end
 end
 
--- Super ended the mode and is still down. A shortcut then works as anywhere
--- else, on its first press, without the mode having to know it.
-local ended = false
+local function begin()
+  waiting = false
+  hl.dispatch(hl.dsp.submap(SUBMAP))
+end
+
+-- By its name, a modifier's bind does not run while any other key is held,
+-- neither as it is pressed nor as it is let go; by its place it always does.
+-- Super's two, and those the keyboard's options can move it to: either Alt,
+-- either Control, Caps Lock, Print Screen and Menu.
+local PLACES = { 133, 134, 64, 108, 37, 105, 66, 107, 135 }
+-- Where Super is held now.
+local supers = {}
+
+local function super_down()
+  return hl.is_key_down("Super_L") or hl.is_key_down("Super_R")
+end
+
+local function super_held()
+  for code in pairs(supers) do
+    if not hl.is_key_down(code) then
+      supers[code] = nil
+    end
+  end
+  return next(supers) ~= nil
+end
 
 -- Super+E, and again to leave: its Super has ended the mode by then.
 function M.mode()
   return action(function()
     if ended then
       ended = false
-    elseif active() then
+    elseif on() then
       M.leave()
     else
       windows.forget_limits()
-      hl.dispatch(hl.dsp.submap(SUBMAP))
+      waiting = super_held()
+      if not waiting then
+        begin()
+      end
       report()
     end
   end, "mode()")
+end
+
+local function super_pressed(code)
+  supers[code] = nil
+  local second = super_held()
+  -- With one Super held, only both of its names tell of another.
+  if not super_down() or (second and not (hl.is_key_down("Super_L") and hl.is_key_down("Super_R"))) then
+    return
+  end
+  supers[code] = true
+  if not second then
+    ended = on()
+    M.leave()
+  end
+end
+
+local function super_released(code)
+  if not supers[code] then
+    return
+  end
+  supers[code] = nil
+  if not super_held() then
+    ended = false
+    if waiting then
+      begin()
+    end
+  end
+end
+
+local function bind_super()
+  for _, code in ipairs(PLACES) do
+    local key = "code:" .. code
+    hl.bind(key, function() super_pressed(code) end, { ignore_mods = true, non_consuming = true, transparent = true, submap_universal = true })
+    -- On the lock screen too, for Super+Ctrl+L.
+    hl.bind(key, function() super_released(code) end, { release = true, ignore_mods = true, non_consuming = true, transparent = true, submap_universal = true, locked = true })
+  end
 end
 
 -- Whether a menu, a panel or a password prompt asks for the keyboard. Its
@@ -622,22 +697,19 @@ local function bind_mode()
     -- Seen on their way to the application, which would otherwise think a
     -- modifier is still held, and miss clicks and scrolling.
     local passing = { ignore_mods = true, non_consuming = true }
-    for _, input in ipairs({ "Shift_L", "Shift_R", "Control_L", "Control_R", "Alt_L", "Alt_R", "ISO_Level3_Shift", "Caps_Lock",
+    for _, input in ipairs({ "Shift_L", "Shift_R", "Control_L", "Control_R", "Alt_L", "Alt_R", "ISO_Level3_Shift", "Caps_Lock", "Super_L", "Super_R",
       "mouse:272", "mouse:274", "mouse:275", "mouse:276", "mouse:277", "mouse_up", "mouse_down", "mouse_left", "mouse_right" }) do
       hl.bind(input, function() end, passing)
     end
     -- A right click opens a menu, which has the keys from then on.
     hl.bind("mouse:273", M.leave, passing)
-    for _, super in ipairs({ "Super_L", "Super_R" }) do
-      hl.bind(super, function()
-        ended = true
-        M.leave()
-      end, passing)
-      -- A release belongs to the mode its press was in. Locked, for Super+Ctrl+L.
-      hl.bind(super, function() ended = false end, { release = true, ignore_mods = true, non_consuming = true, transparent = true, locked = true })
-    end
     -- Every other key does nothing, so a slip does not type into the window.
-    hl.bind("catchall", unless_taken(function() end), { ignore_mods = true })
+    -- A Super in none of the known places still ends the mode.
+    hl.bind("catchall", unless_taken(function()
+      if super_down() then
+        M.leave()
+      end
+    end), { ignore_mods = true })
   end)
 end
 
@@ -662,11 +734,16 @@ end
 function M.setup()
   bind_chords()
   bind_mode()
+  bind_super()
 
   -- What the pointer and applications do while the mode is on shows too.
   for _, event in ipairs({ "window.open", "window.close", "window.active", "window.fullscreen", "window.move_to_workspace", "workspace.active", "workspace.removed" }) do
     hl.on(event, report)
   end
+  -- Another mode, as the application switcher's, takes its place.
+  hl.on("keybinds.submap", function()
+    waiting = false
+  end)
   -- What opens to be typed in ends the mode.
   hl.on("layer.opened", function(layer)
     if layer and (layer.keyboard_interactivity or 0) ~= 0 then
