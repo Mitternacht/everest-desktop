@@ -614,6 +614,7 @@ local lenient = { __index = function(self, key) local value = proxy() rawset(sel
 setmetatable(hl, lenient)
 setmetatable(hl.dsp, lenient)
 setmetatable(hl.dsp.window, lenient)
+o.workspaces = o.workspaces or proxy()
 omarchy_macos_desktop = true
 package.path = os.getenv("XDG_STATE_HOME") .. "/omarchy/toggles/hypr/?.lua;" .. package.path
 require("default.hypr.require_all").files(os.getenv("XDG_STATE_HOME") .. "/omarchy/toggles/hypr")

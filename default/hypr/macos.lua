@@ -102,15 +102,19 @@ hl.config({
 -- Corners and gaps chosen under Appearance override the profile's look the way
 -- they override a theme's, and so do the keyboard and trackpad choices made in
 -- System Settings. Their toggles loaded before this module, so apply them again
--- on top, in the order toggles.lua loads them.
-local toggles_dir = paths.state_home .. "/omarchy/toggles/hypr"
-for _, toggle in ipairs({ "corners-rounded", "corners-sharp", "no-animations", "window-no-gaps", "input-settings" }) do
-  local file = io.open(toggles_dir .. "/" .. toggle .. ".lua", "r")
-  if file then
-    file:close()
-    dofile(toggles_dir .. "/" .. toggle .. ".lua")
+-- on top, in the order toggles.lua loads them. A session that loads personal
+-- overrides after this module calls it once more.
+function M.apply_settings()
+  local toggles_dir = paths.state_home .. "/omarchy/toggles/hypr"
+  for _, toggle in ipairs({ "corners-rounded", "corners-sharp", "no-animations", "window-no-gaps", "input-settings" }) do
+    local file = io.open(toggles_dir .. "/" .. toggle .. ".lua", "r")
+    if file then
+      file:close()
+      dofile(toggles_dir .. "/" .. toggle .. ".lua")
+    end
   end
 end
+M.apply_settings()
 effects_enabled = hl.get_config("animations.enabled") ~= false
 
 require("default.hypr.macos-motion")

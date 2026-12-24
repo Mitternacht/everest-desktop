@@ -1,0 +1,43 @@
+#!/bin/bash
+# The omarchy command inside Everest: Everest's own, except for what manages
+# the installed Omarchy underneath and what this directory adapts to it.
+set -euo pipefail
+here=${BASH_SOURCE[0]%/*}
+tree=${OMARCHY_PATH:-@@PREFIX@@/source/omarchy}
+
+# An update command only Everest's newer source has, such as `update memory`:
+# the installed one would take the word for an option and start an update.
+newer=omarchy-update-${2:-}
+if [[ ${1:-} == "update" && -n ${2:-} && ! -x /usr/share/omarchy/bin/$newer && -x $tree/bin/$newer ]]; then
+  exec "$tree/bin/omarchy" "$@"
+fi
+
+case "${1:-} ${2:-}" in
+  "update "* | "up "* | "migrate "* | "channel "* | "reinstall "* | "region "* | "version "* | "refresh pacman")
+    export OMARCHY_PATH=/usr/share/omarchy
+    export PATH="$OMARCHY_PATH/bin:$PATH"
+    exec "$OMARCHY_PATH/bin/omarchy" "$@"
+    ;;
+esac
+
+# The router looks commands up in its own tree only, so `omarchy system session
+# stop` would pass by the omarchy-system-session beside this. Find the longest
+# command the words name, and run it from here if it is here.
+name=omarchy
+found=""
+taken=0
+words=0
+for word in "$@"; do
+  [[ $word =~ ^[a-z0-9-]+$ && $word != -* ]] || break
+  name+="-$word"
+  words=$((words + 1))
+  if [[ -x $here/$name || -x $tree/bin/$name ]]; then
+    found=$name
+    taken=$words
+  fi
+done
+if [[ -n $found && -x $here/$found ]]; then
+  shift "$taken"
+  exec "$here/$found" "$@"
+fi
+exec "$tree/bin/omarchy" "$@"

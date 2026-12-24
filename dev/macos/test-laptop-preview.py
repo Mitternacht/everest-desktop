@@ -214,6 +214,17 @@ class PreviewFiles(unittest.TestCase):
     self.assertIn("libhyprutils.so.13 and libhyprutils.so.14", problems)
     self.assertIn("usr/bin/hyprctl: undefined symbol", problems)
 
+  def test_private_libraries_are_copied_once_and_then_required(self):
+    private = self.root / "opt"
+    listings = {relative: (0, "") for group in native.PROCESSES for relative in group}
+    listings["usr/bin/Hyprland"] = (0, "\tlibre2.so.11 => /usr/lib/libre2.so.11 (0x1)\n\tlibc.so.6 => /usr/lib/libc.so.6 (0x2)\n")
+    self.assertEqual(native.host_copies(private, listings), {"libre2.so.11": Path("/usr/lib/libre2.so.11")})
+    # A copy that is missing later would silently come from the host again.
+    self.assertIn("libre2.so.11 resolves to host", "\n".join(native.closure_problems(private, listings, ["libre2.so.11"])))
+    listings["usr/bin/Hyprland"] = (0, f"\tlibre2.so.11 => {private}/usr/lib/libre2.so.11 (0x1)\n")
+    self.assertEqual(native.closure_problems(private, listings, ["libre2.so.11"]), [])
+    self.assertEqual(native.host_copies(private, listings), {})
+
   def test_compatibility_requires_exact_final_build_and_motion_policy(self):
     commits = {"_commit": "a" * 40, "_hyprland_commit": "b" * 40}
     expected = {"hyprland": "0.57.2-1.1", "omarchy-hymission": "0.13.0-1.1"}

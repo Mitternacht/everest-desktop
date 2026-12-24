@@ -1,0 +1,59 @@
+#!/bin/bash
+# Everest's login screen, as greetd runs it for the greeter user: Omarchy's own
+# (default/splash/greeter) from the Everest bundle, offering both desktops. It
+# runs on the system's Hyprland. If it fails, the installed Omarchy's login
+# screen takes over, so there is always one to sign in at.
+stock=/usr/share/omarchy/default/splash/greeter
+splash="@@PREFIX@@/source/omarchy/default/splash"
+user=${1:-}
+signed_in="$XDG_RUNTIME_DIR/everest-greeter-signed-in"
+pid_file="$XDG_RUNTIME_DIR/everest-greeter.pid"
+configuration="@@SESSION@@/greeter.lua"
+
+everest_greeter() (
+  export OMARCHY_GREETER_USER="$user"
+  while IFS='=' read -r key value; do
+    case $key in
+      XKBLAYOUT | XKBVARIANT) export "OMARCHY_SPLASH_$key=$value" ;;
+    esac
+  done < <("$splash/layouts" /etc/vconsole.conf)
+  export OMARCHY_GREETER_SESSIONS="everest omarchy" OMARCHY_GREETER_SESSION=everest
+  export OMARCHY_GREETER_LOGIN="@@SESSION@@/login"
+  export OMARCHY_LOGIN_APPEARANCE="@@SESSION@@/appearance"
+  export EVEREST_GREETER_SIGNED_IN="$signed_in"
+  # The greeter user has no home of its own to keep caches and state in.
+  export XDG_CACHE_HOME="$XDG_RUNTIME_DIR/cache" XDG_STATE_HOME="$XDG_RUNTIME_DIR/state" XDG_DATA_HOME="$XDG_RUNTIME_DIR/data"
+  if [[ -e /run/omarchy-splash-hold/adopt ]]; then
+    export AQ_SPLASH_ADOPT=1
+  fi
+  printf '%s\n' "$BASHPID" >"$pid_file"
+  exec systemd-cat --identifier=everest-greeter Hyprland --config "$configuration"
+)
+
+# A login screen that never appears does not exit either. End it, so that
+# Omarchy's can take over. The compositor lists what it shows as layers.
+end_if_blank() {
+  local deadline=$((SECONDS + 20)) instance
+  while ((SECONDS < deadline)); do
+    sleep 0.5
+    for instance in "$XDG_RUNTIME_DIR"/hypr/*/; do
+      if hyprctl --instance "$(basename "$instance")" -j layers 2>/dev/null | grep -q '"namespace"'; then
+        return 0
+      fi
+    done
+  done
+  echo "The Everest login screen did not appear; starting Omarchy's." | systemd-cat --identifier=everest-greeter --priority=warning
+  kill "$(<"$pid_file")"
+}
+
+rm -f "$signed_in"
+if getent passwd "$user" >/dev/null && [[ -r $splash/ui/greeter.qml ]] &&
+  Hyprland --verify-config --config "$configuration" >/dev/null 2>&1; then
+  end_if_blank &
+  watchdog=$!
+  everest_greeter
+  kill "$watchdog" 2>/dev/null
+fi
+if [[ ! -e $signed_in ]]; then
+  exec "$stock" "$user"
+fi

@@ -201,7 +201,7 @@ def extract_package(path, destination):
 
 
 def source_ignore(directory, names):
-  ignored = {name for name in names if name in (".git", "__pycache__") or ".pkg.tar." in name}
+  ignored = {name for name in names if name in (".git", ".claude", "__pycache__") or ".pkg.tar." in name}
   path = Path(directory)
   if (path.parent.name == "packages" and path.parent.parent.name in ("macos", "design")):
     ignored.update({"src", "pkg"} & set(names))
@@ -239,6 +239,25 @@ def source_digest(folder):
     else:
       result.update(path.read_bytes())
   return result.hexdigest()
+
+
+def bundle_libraries(native, private, host_abi):
+  """Copy the host libraries a system update could replace beside the
+  compositor, and return their sonames. The copies must be the versions the
+  packages were built against."""
+  problems = native.abi_problems(host_abi)
+  if problems:
+    raise RuntimeError("the host's libraries changed since the packages were built; run dev/macos/build-native:\n  " + "\n  ".join(problems))
+  sonames = set()
+  # A copied library can bring in another one from the list.
+  while copies := native.host_copies(private, native.listings(private)):
+    if sonames & copies.keys():
+      raise RuntimeError("the loader ignores the private copy of " + ", ".join(sorted(sonames & copies.keys())))
+    for soname, path in copies.items():
+      shutil.copyfile(path, private / "usr/lib" / soname)
+      (private / "usr/lib" / soname).chmod(0o755)
+    sonames.update(copies)
+  return sorted(sonames)
 
 
 def write(path, content, executable=False):
@@ -420,7 +439,8 @@ def stage(args):
       raise RuntimeError("private XKB option did not compile to the expected compose/caps keymap")
     # Verify native runtime dependencies without starting a compositor or GTK.
     # The same check runs again from check-runtime and every preview start.
-    listings, problems = native.check(private, host_abi)
+    private_libraries = bundle_libraries(native, private, host_abi)
+    listings, problems = native.check(private, host_abi, private_libraries)
     if problems:
       raise RuntimeError("native runtime closure does not match this host:\n  " + "\n  ".join(problems))
     closure = {binary: output for binary, (_, output) in listings.items()}
@@ -440,7 +460,7 @@ def stage(args):
                 "source_commit": command(["git", "-C", fork, "rev-parse", "HEAD"]), "source_tree_sha256": source_digest(fork_copy),
                 "source_dirty": bool(source_changes), "source_changes": source_changes,
                 "packages": [{key: str(value) for key, value in package.items() if key != "built_with"} for package in packages.values()],
-                "plugin_compatibility": manifest_values, "host_abi": host_abi,
+                "plugin_compatibility": manifest_values, "host_abi": host_abi, "private_libraries": private_libraries,
                 "gtk_runtime": {"version": ".".join(map(str, gtk_version)), "minimum": "4.20.0"},
                 "private_xkb": {"compile_keymap": "passed", "files": {str(path.relative_to(private)): digest(path) for path in (private / "etc/xkb").rglob("*") if path.is_file()}},
                 "native_dependency_closure": {binary: result.replace(str(private), prefix) for binary, result in closure.items()}}

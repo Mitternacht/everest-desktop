@@ -130,4 +130,4 @@ After that bundle is reviewed and installed with a distinct `everest-preview` ac
 
 Exit using `uwsm stop` in the preview terminal, log out of that text login and return to the daily session's VT. A distinct UID keeps UWSM, D-Bus, runtime files, Chromium preferences and source overrides separate. Hardware promotion still requires actual touchpad tracking, cancellation, scaling, external monitors, GPU presentation timing, controls, idle and power testing. Report outstanding checks explicitly.
 
-[Login and boot](login-boot.md) covers the Everest Plymouth and SDDM themes and the "Everest" session that starts the installed private bundle for the daily account. `dev/macos/install-login-boot` stages them and prints the install and revert commands without running them.
+[Everest as the everyday desktop](login-boot.md) covers `dev/macos/install-everest`, which makes this checkout the desktop the daily user signs in to, with the installed Omarchy underneath and as the fallback, and the SDDM and Plymouth themes for machines that still use those.

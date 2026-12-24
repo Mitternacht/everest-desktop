@@ -1,0 +1,115 @@
+#!/bin/bash
+# Make this checkout's Everest the desktop this computer signs in to, with the
+# installed Omarchy underneath and as the fallback (login-boot.md).
+#
+#   install-everest              stage this checkout, then install it with sudo
+#   install-everest --stage      only stage it, and say where
+#   install-everest --from DIR   install a directory staged earlier
+#
+# --artifacts DIR names the packages dev/macos/build-native made; by default
+# they are in ../native/packages beside the checkout.
+set -euo pipefail
+
+here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+fork=${here%/dev/macos}
+artifacts=${fork%/*}/native/packages
+session=/opt/everest-session
+mode=install
+stage=""
+
+while (( $# > 0 )); do
+  case $1 in
+    --stage) mode=stage; shift ;;
+    --from) stage=$(realpath -e -- "${2:?--from needs a directory}"); shift 2 ;;
+    --artifacts) artifacts=$(realpath -e -- "${2:?--artifacts needs a directory}"); shift 2 ;;
+    *) echo "Usage: install-everest [--stage | --from DIR] [--artifacts DIR]" >&2; exit 2 ;;
+  esac
+done
+if (( EUID == 0 )); then
+  echo "Run this as your own user; it asks for sudo itself." >&2
+  exit 1
+fi
+
+if [[ -z $stage ]]; then
+  stage="${XDG_CACHE_HOME:-$HOME/.cache}/everest/$(date +%Y%m%d-%H%M%S)"
+  mkdir -p "${stage%/*}"
+  "$here/stage-laptop-preview" --fork "$fork" --artifacts "$artifacts" --materials --destdir "$stage.bundle" >/dev/null
+  "$here/install-login-boot" --fork "$fork" --bundle "$stage.bundle/opt/everest-macos" --destdir "$stage" >/dev/null
+  mv "$stage.bundle/opt/everest-macos" "$stage/root/opt/everest-macos"
+  rm -rf "$stage.bundle"
+  echo "Staged in $stage"
+fi
+[[ -d $stage/root/opt/everest-macos && -f $stage/manage ]] || { echo "$stage is not a staged Everest for a greetd login." >&2; exit 1; }
+if [[ $mode == "stage" ]]; then
+  echo "Install it with: $here/install-everest --from $stage"
+  exit 0
+fi
+
+# The layout that ran before, to tell whether this user changed theirs.
+layout=$(mktemp)
+trap 'rm -f "$layout"' EXIT
+before=""
+if [[ -r $HOME/.local/share/everest/applied ]]; then
+  read -r before <"$HOME/.local/share/everest/applied" || true
+fi
+cat "${before:-/nowhere}/dev/macos/profile-shell.json" >"$layout" 2>/dev/null ||
+  cat /opt/everest-macos/source/omarchy/dev/macos/profile-shell.json >"$layout" 2>/dev/null || true
+
+sudo bash "$stage/manage" install "$stage"
+
+# The rest is this user's own: hooks that report a fallback or an update that
+# broke Everest, and terminals that act on the desktop they were opened in. All
+# of it does nothing once Everest is removed.
+for hook in post-boot post-update; do
+  mkdir -p "$HOME/.config/omarchy/hooks/$hook.d"
+  cat >"$HOME/.config/omarchy/hooks/$hook.d/everest" <<HOOK
+#!/bin/bash
+# Installed by Everest (dev/macos/install-everest).
+if [[ -x $session/hooks/$hook ]]; then
+  $session/hooks/$hook
+fi
+HOOK
+done
+python3 -I - "$HOME/.bashrc" "$session/environment" <<'PY'
+import os
+import shutil
+import sys
+
+path, environment = sys.argv[1:]
+line = f"# Inside Everest, act on Everest's own tree.\n[[ -n ${{OMARCHY_MACOS_PREFIX:-}} && -r {environment} ]] && source {environment}\n"
+text = open(path).read() if os.path.exists(path) else ""
+if environment not in text:
+  lines = text.splitlines(keepends=True)
+  # Right after the bootstrap, which always selects the packaged Omarchy.
+  after = next((number for number, content in enumerate(lines, 1)
+                if "env-bootstrap" in content and not content.lstrip().startswith("#")), 0)
+  if text:
+    shutil.copy2(path, path + ".before-everest")
+  lines.insert(after, line)
+  with open(path, "w") as target:
+    target.write("".join(lines))
+PY
+rm -f "${XDG_STATE_HOME:-$HOME/.local/state}/everest/"{starting,failures,fallback}
+
+# The checkout's own command, for terminals in both desktops.
+mkdir -p "$HOME/.local/bin"
+ln -sfn "$here/everest" "$HOME/.local/bin/everest"
+
+# Coding agents have Omarchy's skill, which names files Everest does not use.
+for skills in "$HOME"/{.agents,.claude,.codex,.pi/agent,.gemini/config}/skills; do
+  if [[ -L $skills/everest || ( -L $skills/omarchy && ! -e $skills/everest ) ]]; then
+    ln -sfn /opt/everest-macos/source/omarchy/dev/macos/agent-skill/everest "$skills/everest"
+  fi
+done
+
+"$here/everest" settle "$layout" || true
+if grep -qsx omarchy "$HOME/.config/everest/session"; then
+  echo "You still sign in to Omarchy, as chosen earlier. To change that: everest default everest"
+fi
+if [[ -n ${OMARCHY_MACOS_PREFIX:-} ]]; then
+  echo "The menu bar and Dock are already the new ones. Log out and in for the rest."
+elif (($(stat -c %Y /etc/greetd/config.toml) > $(date -d "$(systemctl show greetd.service --property=ExecMainStartTimestamp --value)" +%s))); then
+  echo "Restart the computer to start Everest. Logging out is not enough this once: the login service reads its settings only when it starts."
+else
+  echo "Log out and in to start it."
+fi

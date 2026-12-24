@@ -1,0 +1,527 @@
+#!/bin/bash
+# Work on Everest while living in it (EVEREST.md).
+#
+#   everest status              what runs, what changed, what Omarchy has new
+#   everest try [stop]          this checkout's desktop in a window, for looking
+#   everest apply               run this checkout as your desktop now, no password
+#   everest undo                go back to the source that ran before
+#   everest install             make this checkout the installed Everest (sudo)
+#   everest pull [--latest]     merge Omarchy's source into Everest
+#   everest pull --finish       after resolving conflicts: check it and take it in
+#   everest default NAME        sign in to "everest" or "omarchy" from now on
+set -euo pipefail
+
+here=$(cd -- "$(dirname -- "$(realpath -- "${BASH_SOURCE[0]}")")" && pwd)
+fork=${here%/dev/macos}
+installed=/opt/everest-macos/source/omarchy
+data=$HOME/.local/share/everest
+applied=$data/applied
+pull_tree=${fork%/*}/everest-pull
+kept_sources=4
+scratch=$(mktemp -d)
+unfinished=""
+trap 'rm -rf "$scratch" ${unfinished:+"$unfinished"}' EXIT
+
+say() { printf '%s\n' "$@"; }
+fail() {
+  printf 'everest: %s\n' "$*" >&2
+  exit 1
+}
+in_fork() { git -C "$fork" "$@"; }
+
+applied_source() {
+  local path=""
+  if [[ -r $applied ]]; then
+    read -r path <"$applied" || true
+  fi
+  if [[ -f $path/shell/shell.qml ]]; then
+    printf '%s' "$path"
+  fi
+}
+
+# The source the running desktop uses. Empty when Everest is not running.
+running_source() {
+  local environment
+  environment=$(systemctl --user show-environment 2>/dev/null) || return 0
+  if grep -q '^OMARCHY_MACOS_PREFIX=' <<<"$environment"; then
+    sed -n 's/^OMARCHY_PATH=//p' <<<"$environment"
+  fi
+}
+
+describe() {
+  if [[ $1 == "$installed" ]]; then
+    printf 'the installed source'
+  elif [[ -r $1/.everest-source ]]; then
+    printf 'applied %s' "$(<"$1/.everest-source")"
+  else
+    printf '%s' "$1"
+  fi
+}
+
+# What `everest apply` cannot change, because it is not part of the source tree
+# the desktop runs from.
+needs_install() {
+  local part
+  [[ -d $installed ]] || return 0
+  for part in dev/macos/login-boot dev/macos/packages dev/macos/design dev/macos/laptop-preview default/splash \
+    default/gtk/glass.css dev/macos/applications dev/macos/agent-skill dev/macos/install_login_boot.py dev/macos/stage_laptop_preview.py; do
+    if [[ -e $fork/$part ]] && ! diff -rq -x __pycache__ -x src -x pkg -x '*.pkg.tar.*' "$fork/$part" "$installed/$part" >/dev/null 2>&1; then
+      printf '%s\n' "$part"
+    fi
+  done
+}
+
+# Before anything changes: one command at a time, with the running compositor
+# also from a text console, and not under a lock screen that works.
+begin() {
+  local running hypr
+  mkdir -p "$data"
+  exec 9>"$data/lock"
+  flock -w "${1:-0}" 9 || fail "another everest command is still changing the desktop; try again once it is done"
+  running=$(running_source)
+  [[ -n $running ]] || return 0
+  # Without a UTF-8 locale quickshell prints a warning into the list of shells
+  # that omarchy-restart-shell reads, and the old one would go on running.
+  export LANG=${LANG:-C.UTF-8}
+  if [[ -z ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
+    hypr=$(ls -1dt "${XDG_RUNTIME_DIR:-/run/user/$UID}"/hypr/*/ 2>/dev/null | head -n 1 || true)
+    [[ -z $hypr ]] || export HYPRLAND_INSTANCE_SIGNATURE=$(basename "$hypr")
+  fi
+  if "$running/bin/omarchy-hyprland-session-locked" &&
+    [[ $(OMARCHY_PATH=$running "$running/bin/omarchy-shell" lock status 2>/dev/null | jq -r '.secure or .requested' 2>/dev/null) == "true" ]]; then
+    fail "the screen is locked, and this would take the lock screen away. Unlock it first"
+  fi
+}
+
+# What the installed compositor finds wrong with the configuration when it comes
+# from SOURCE, without running it.
+compositor_problems() {
+  printf '%s\n' "$1" >"$scratch/applied"
+  EVEREST_APPLIED=$scratch/applied OMARCHY_PATH=$1 OMARCHY_MACOS_PREFIX=/opt/everest-macos PATH=/opt/everest-session/bin:$1/bin:/usr/bin \
+    /opt/everest-session/bin/Hyprland --verify-config --config /opt/everest-session/hyprland.lua 2>/dev/null |
+    sed -E '1,/^=+ Config parsing result/d; /^$/d; /^config ok$/d' || true
+}
+
+# The same without places, so that a mistake in this user's own files reads
+# the same whichever source reports it.
+without_places() { sed -E 's#[^ "(]*/default/#default/#g; s/:[0-9]+:/:/'; }
+
+# Point the running desktop at the source `applied` names and restart its shell.
+# With "strict", a part of the desktop that does not load counts as a failure; on
+# the way back there is nothing better to return to.
+switch_running() {
+  local source=$1 strict=${2:-} path entry errors
+  path=/opt/everest-session/bin:$source/bin
+  while IFS= read -r -d: entry; do
+    case $entry in
+      "" | /opt/everest-session/bin | "$installed/bin" | "$data/sources/"*) ;;
+      *) path+=":$entry" ;;
+    esac
+  done <<<"$(systemctl --user show-environment | sed -n 's/^PATH=//p'):"
+  systemctl --user set-environment "OMARCHY_PATH=$source" "PATH=$path"
+  export OMARCHY_PATH=$source PATH=$path
+  # One request, because the shell's own calls to the compositor clear the list
+  # soon after. Shown only: `apply` has checked the source, and stopping here
+  # would leave the desktop without its shell.
+  errors=$(hyprctl --batch 'reload ; configerrors' | grep -vx 'ok' | grep '[^[:space:]]' || true)
+  if [[ -n $errors ]]; then
+    say "The window configuration has mistakes:" "$errors" >&2
+  fi
+  restart_shell || return 1
+  if [[ -n $strict ]] && plugin_failures "$source" >&2; then
+    return 1
+  fi
+  # They keep the source they started with, and the first would then ask a shell
+  # that is gone to lock the screen before sleep.
+  systemctl --user reset-failed omarchy-sleep-lock.service omarchy-crash-watch.service 2>/dev/null || true
+  systemctl --user try-restart omarchy-sleep-lock.service omarchy-crash-watch.service ||
+    say "The lock before sleep could not be restarted. Log out and in before you rely on it."
+}
+
+# omarchy-restart-shell waits a minute for a shell that cannot load at all.
+restart_shell() {
+  local restart
+  # Only what is logged from here on, not the failure this may be recovering from.
+  cursor=$(journalctl --quiet --lines=1 --output=cat --show-cursor 2>/dev/null | sed -n 's/^-- cursor: //p')
+  # Everything else ignores TERM during a switch, but this has to be stoppable.
+  (trap - TERM; exec omarchy-restart-shell) 9>&- &
+  restart=$!
+  while kill -0 "$restart" 2>/dev/null; do
+    if journalctl --quiet --output=cat --identifier=omarchy-shell --after-cursor="$cursor" "_CMDLINE=quickshell -n -p $OMARCHY_PATH/shell" 2>/dev/null | grep -q 'Failed to load configuration'; then
+      kill "$restart" 2>/dev/null || true
+      wait "$restart" 2>/dev/null || true
+      return 1
+    fi
+    sleep 0.3
+  done
+  wait "$restart"
+}
+
+# The shell comes up without a plugin of its own that did not load. That can be
+# the Dock, and also the lock screen. True when it says so of one.
+plugin_failures() {
+  local tries
+  for ((tries = 0; tries < 50; tries++)); do
+    [[ $(omarchy-shell shell desktopReady 2>/dev/null) != "true" ]] || break
+    sleep 0.1
+  done
+  sleep 0.5
+  journalctl --quiet --output=cat --identifier=omarchy-shell --after-cursor="$cursor" "_CMDLINE=quickshell -n -p $1/shell" 2>/dev/null |
+    grep -E 'plugin .*(load failed|failed to load|failed:)' | grep -F "$1/shell/" | sort -u
+}
+
+# The launcher of a source that failed would go on trying beside the one that
+# comes back, and log its failure again.
+stop_launcher() {
+  local tries
+  pkill -TERM -f "^/bin/bash $1/bin/omarchy-launch-shell" || return 0
+  for ((tries = 0; tries < 50; tries++)); do
+    pgrep -f "^/bin/bash $1/bin/omarchy-launch-shell|quickshell -n -p $1/shell" >/dev/null || break
+    sleep 0.1
+  done
+  sleep 0.3
+}
+
+# Record the choice first: a login after a crash here already follows it.
+choose_source() {
+  local before old_layout=${2:-}
+  before=$(applied_source)
+  # A copy, because undo and install remove the source it came from.
+  if [[ -z $old_layout ]]; then
+    old_layout=$scratch/layout.json
+    cp "${before:-$installed}/dev/macos/profile-shell.json" "$old_layout" 2>/dev/null || true
+  fi
+  if [[ $1 == "$installed" ]]; then
+    rm -f "$applied"
+  else
+    mkdir -p "$data"
+    printf '%s\n' "$1" >"$applied.new"
+    mv -f "$applied.new" "$applied"
+  fi
+  if [[ -x $1/dev/macos/adopt-source ]]; then
+    "$1/dev/macos/adopt-source" "$old_layout" || say "Your settings could not all follow to $(describe "$1")."
+  fi
+}
+
+# Remove the sources nothing goes back to. One that something still runs from,
+# such as an open terminal, stays until a later turn.
+prune_sources() {
+  local source current spare=$kept_sources
+  current=$(applied_source)
+  while IFS= read -r source; do
+    source=${source%/}
+    if [[ $source == "$current" ]] || { [[ ! -e $source/.undone ]] && ((spare-- > 0)); }; then
+      continue
+    fi
+    grep -qsF "OMARCHY_PATH=$source" /proc/[0-9]*/environ || rm -rf -- "$source"
+  done < <(ls -1d "$data"/sources/*/ 2>/dev/null | sort -r)
+}
+
+apply() {
+  local source before line problems=() broken=()
+  [[ -d $installed ]] || fail "install Everest first: everest install"
+  begin
+  before=$(applied_source)
+  before=${before:-$installed}
+  # In UTC, so that the order of the names survives a change of time zone.
+  source=$data/sources/$(date -u +%Y%m%d-%H%M%S)
+  mkdir -p "$data/sources"
+  # A copy nobody finished or ran is not one to go back to.
+  unfinished=$source
+  python3 -B -c 'import sys; sys.path.insert(0, sys.argv[1]); import stage_laptop_preview as stage; from pathlib import Path; stage.copy_source(Path(sys.argv[2]), Path(sys.argv[3]))' \
+    "$here" "$fork" "$source" || { rm -rf "$source"; fail "the checkout could not be copied"; }
+  printf '%s (%s%s)\n' "$(date '+%Y-%m-%d %H:%M')" "$(in_fork rev-parse --short HEAD)" "$([[ -z $(in_fork status --porcelain) ]] || printf ' with uncommitted changes')" >"$source/.everest-source"
+
+  # What can be told without running it: files that do not even parse.
+  while IFS= read -r -d '' file; do
+    case $file in
+      *.lua) luac -p "$file" 2>/dev/null || broken+=("${file#"$source/"}") ;;
+      *) bash -n "$file" 2>/dev/null || broken+=("${file#"$source/"}") ;;
+    esac
+  done < <(find "$source/default/hypr" -name '*.lua' -print0; grep -rlZ --exclude-dir=__pycache__ -m1 '^#!/bin/bash' "$source/bin")
+  # Qt's own compiler, not qmllint, which can spin forever on a good tree.
+  while IFS= read -r line; do
+    line=${line#*"$source/"}
+    broken+=("${line%%: *}")
+  done < <(find "$source/shell" \( -name '*.qml' -o -name '*.js' \) -print0 |
+    xargs -0 -P 8 -I{} sh -c '/usr/lib/qt6/qmlcachegen --only-bytecode -o "$1/$$" "$2" 2>&1' sh "$scratch" {} | grep "^Error compiling .*$source/")
+  while IFS= read -r line; do
+    broken+=("${line#"$source/"}")
+  done < <(python3 -I - "$source" <<'PY'
+import json, pathlib, re, sys
+root = pathlib.Path(sys.argv[1])
+for path in [*root.glob("shell/**/*.json"), *root.glob("default/i18n/**/*.json"), *root.glob("default/omarchy/*.jsonc"), root / "dev/macos/profile-shell.json"]:
+  text = path.read_text()
+  if path.suffix == ".jsonc":
+    text = re.sub(r",(\s*[}\]])", r"\1", re.sub(r"(?m)^\s*//.*$", "", text))
+  try:
+    json.loads(text)
+  except ValueError as problem:
+    print(f"{path}: {problem}".replace("\n", " "))
+PY
+  )
+  if grep -rlE '^(<<<<<<<|>>>>>>>) ' "$source/shell" "$source/bin" "$source/default" >/dev/null 2>&1; then
+    broken+=("unresolved merge conflicts")
+  fi
+  if ((${#broken[@]})); then
+    rm -rf "$source"
+    fail "not applied, your desktop is unchanged. These do not parse: ${broken[*]}"
+  fi
+
+  # A file that parses can still fail when it runs, and take the shortcuts that
+  # follow it along.
+  compositor_problems "$before" | without_places >"$scratch/known"
+  while IFS= read -r line; do
+    grep -qxF -e "$(without_places <<<"$line")" "$scratch/known" || problems+=("${line//"$source/"/}")
+  done < <(compositor_problems "$source")
+  if ((${#problems[@]})); then
+    fail "not applied, your desktop is unchanged. The compositor does not accept: ${problems[*]}"
+  fi
+
+  unfinished=""
+  # Stopping halfway through the switch would leave no desktop on either side.
+  trap '' HUP INT TERM
+  choose_source "$source"
+  if [[ -n $(running_source) ]]; then
+    if switch_running "$source" strict; then
+      say "Your desktop now runs this checkout. Go back with: everest undo"
+    else
+      choose_source "$before"
+      stop_launcher "$source"
+      if switch_running "$before"; then
+        rm -rf "$source"
+        fail "it did not come up, so your desktop is back on $(describe "$before"). The reason is in: journalctl -t omarchy-shell -n 80"
+      fi
+      rm -rf "$source"
+      fail "it did not come up, and neither did $(describe "$before"). Log out and in again; the login falls back by itself. The reason is in: journalctl -t omarchy-shell -n 80"
+    fi
+  else
+    say "The next Everest login runs this checkout. Take it back with: everest undo"
+  fi
+
+  prune_sources
+  mapfile -t outside < <(needs_install)
+  if ((${#outside[@]})); then
+    say "Not included, because only 'everest install' replaces them: ${outside[*]}"
+  fi
+}
+
+undo() {
+  local current target=$installed source failed=""
+  begin
+  current=$(applied_source)
+  [[ -n $current ]] || fail "the installed Everest is running already; 'sudo /opt/everest-session/manage rollback' returns to the one before it"
+  # The one the login set aside because it never reached the desktop.
+  [[ ! -r $applied.failed ]] || read -r failed <"$applied.failed" || true
+  for source in "$data"/sources/*/; do
+    source=${source%/}
+    if [[ $source < $current && $source != "$failed" && ! -e $source/.undone ]]; then
+      target=$source
+    fi
+  done
+  choose_source "$target"
+  if [[ -n $(running_source) ]]; then
+    if ! switch_running "$target"; then
+      stop_launcher "$target"
+      [[ $target != "$installed" ]] || fail "the installed source did not come up; log out and in again"
+      say "$(describe "$target") did not come up either."
+      touch "$target/.undone"
+      target=$installed
+      choose_source "$target"
+      switch_running "$target" || fail "the installed source did not come up; log out and in again"
+    fi
+  fi
+  # So the next undo goes one further back.
+  if [[ $current == "$data/sources/"* ]]; then
+    touch "$current/.undone"
+  fi
+  prune_sources
+  say "Back on $(describe "$target")."
+}
+
+# After an install: the installed source is the newest, so nothing stays applied.
+# Takes the layout of the source that ran before it.
+settle() {
+  local running source
+  begin 120
+  running=$(running_source)
+  choose_source "$installed" "${1:-}"
+  if [[ -n $running ]]; then
+    switch_running "$installed"
+  fi
+  for source in "$data"/sources/*/; do
+    [[ ! -d $source ]] || touch "$source/.undone"
+  done
+  prune_sources
+  rm -f "$applied.failed"
+}
+
+omarchy_version() { pacman -Q omarchy 2>/dev/null | sed -E 's/^omarchy ([0-9.]+).*/\1/'; }
+
+# The commit of Omarchy's main line that the installed release was cut from.
+# Taking the source no further keeps it in step with the system underneath.
+release_base() {
+  local version
+  version=$(omarchy_version)
+  if [[ -n $version ]] && in_fork rev-parse -q --verify "refs/remotes/upstream/v$version" >/dev/null; then
+    in_fork merge-base "refs/remotes/upstream/v$version" upstream/quattro
+  fi
+}
+
+fetch_omarchy() {
+  local version
+  version=$(omarchy_version)
+  in_fork remote get-url upstream >/dev/null 2>&1 || fail "this checkout has no 'upstream' remote for Omarchy"
+  in_fork fetch --quiet --no-tags upstream quattro:refs/remotes/upstream/quattro
+  if [[ -n $version ]]; then
+    in_fork fetch --quiet --no-tags upstream "refs/tags/v$version:refs/remotes/upstream/v$version" || true
+  fi
+}
+
+pull() {
+  local target what branch conflicts
+  [[ ! -e $pull_tree ]] || fail "a merge is already open in $pull_tree; finish it with 'everest pull --finish' or drop it with: git -C $fork worktree remove --force $pull_tree"
+  fetch_omarchy
+  if [[ ${1:-} == "--latest" ]]; then
+    target=$(in_fork rev-parse upstream/quattro)
+    what="Omarchy's development line"
+  else
+    target=$(release_base)
+    what="what Omarchy $(omarchy_version) was built from"
+    [[ -n $target ]] || fail "cannot tell which source Omarchy $(omarchy_version) was built from; use: everest pull --latest"
+  fi
+  if in_fork merge-base --is-ancestor "$target" HEAD; then
+    say "Everest already has $what."
+    if [[ ${1:-} != "--latest" ]]; then
+      say "Omarchy's development line has $(in_fork rev-list --count HEAD..upstream/quattro) changes more, ahead of any release: everest pull --latest"
+    fi
+    return 0
+  fi
+
+  branch=everest/pull-$(in_fork rev-parse --short "$target")
+  say "Merging $(in_fork rev-list --count "HEAD..$target") changes from $what in $pull_tree. Your checkout and desktop stay as they are."
+  # Conflicts resolved once are resolved the same way next time.
+  in_fork config rerere.enabled true
+  in_fork worktree add --quiet -B "$branch" "$pull_tree" HEAD
+  if with_identity git -C "$pull_tree" merge --no-ff --no-edit -m "Merge Omarchy's quattro up to $(in_fork rev-parse --short "$target") into Everest" "$target" >/dev/null 2>&1; then
+    finish_pull
+  else
+    mapfile -t conflicts < <(git -C "$pull_tree" diff --name-only --diff-filter=U)
+    # Git may have resolved every conflict as it was resolved the last time.
+    if ((!${#conflicts[@]})) && git -C "$pull_tree" rev-parse -q --verify MERGE_HEAD >/dev/null; then
+      finish_pull
+      return
+    fi
+    ((${#conflicts[@]})) || fail "the merge failed; see: git -C $pull_tree status"
+    say "" "${#conflicts[@]} files changed on both sides and need a decision:"
+    printf '  %s\n' "${conflicts[@]}"
+    say "" "Open Claude Code in $pull_tree and ask it to resolve the merge by EVEREST.md, then run: everest pull --finish"
+  fi
+}
+
+# Commit with the configured name, else with the one the last own commit has.
+with_identity() {
+  if in_fork config user.email >/dev/null; then
+    "$@"
+  else
+    GIT_AUTHOR_NAME=$(in_fork log -1 --format=%cn) GIT_AUTHOR_EMAIL=$(in_fork log -1 --format=%ce) \
+      GIT_COMMITTER_NAME=$(in_fork log -1 --format=%cn) GIT_COMMITTER_EMAIL=$(in_fork log -1 --format=%ce) "$@"
+  fi
+}
+
+finish_pull() {
+  local branch log loose
+  [[ -e $pull_tree ]] || fail "no merge is open; start one with: everest pull"
+  [[ -z $(git -C "$pull_tree" diff --name-only --diff-filter=U) ]] || fail "still unresolved: $(git -C "$pull_tree" diff --name-only --diff-filter=U | tr '\n' ' ')"
+  if git -C "$pull_tree" rev-parse -q --verify MERGE_HEAD >/dev/null; then
+    if git -C "$pull_tree" grep -nE '^(<<<<<<<|>>>>>>>) '; then
+      fail "conflict markers are left in the files above"
+    fi
+    loose=$(git -C "$pull_tree" status --porcelain | grep -v '^[MADRCT]  ' || true)
+    [[ -z $loose ]] || fail "changes in $pull_tree are not part of the merge yet; 'git add' what belongs to it, remove the rest:"$'\n'"$loose"
+    with_identity git -C "$pull_tree" commit --quiet --no-edit
+  fi
+  loose=$(git -C "$pull_tree" status --porcelain)
+  [[ -z $loose ]] || fail "changes in $pull_tree are not committed yet:"$'\n'"$loose"
+  log=$(mktemp -t everest-pull.XXXXXX.log)
+  say "Checking the merged source; the log is $log"
+  (cd "$pull_tree" && python3 dev/macos/test-login-boot.py && python3 dev/macos/test-laptop-preview.py && ./test/cli) >"$log" 2>&1 ||
+    fail "the checks fail in $pull_tree. Read $log, fix and commit there, then run: everest pull --finish"
+  branch=$(git -C "$pull_tree" branch --show-current)
+  in_fork merge --ff-only --quiet "$branch" ||
+    fail "the merge is ready on $branch, but your checkout has moved on or has changes in the same files. Commit them, then: git merge $branch"
+  in_fork worktree remove "$pull_tree"
+  in_fork branch --quiet -d "$branch"
+  say "Merged. Look at it with 'everest try', then use it with 'everest apply'."
+}
+
+status() {
+  local running next changes behind
+  running=$(running_source)
+  next=$(applied_source)
+  if [[ -n $running ]]; then
+    say "Desktop    Everest, $(describe "$running")"
+  else
+    say "Desktop    Omarchy $(omarchy_version)"
+    if [[ -n $next ]]; then
+      say "Next       Everest runs $(describe "$next")"
+    fi
+  fi
+  if [[ -r /opt/everest-macos/session/manifest.json ]]; then
+    say "Installed  $(python3 -c 'import json; m = json.load(open("/opt/everest-macos/session/manifest.json")); print(m["source_commit"][:9] + (" with uncommitted changes" if m["source_dirty"] else "") + ", " + m["created_utc"][:10])')"
+  else
+    say "Installed  nothing yet: everest install"
+  fi
+  changes=$(in_fork status --porcelain | wc -l)
+  say "Checkout   $(in_fork branch --show-current) at $(in_fork rev-parse --short HEAD), $changes uncommitted files"
+  if in_fork rev-parse -q --verify upstream/quattro >/dev/null; then
+    behind=$(in_fork rev-list --count HEAD..upstream/quattro)
+    say "Omarchy    $(omarchy_version) underneath; its development line had $behind newer changes when last fetched"
+  fi
+  if [[ -s ${XDG_STATE_HOME:-$HOME/.local/state}/everest/fallback ]]; then
+    say "" "Last login: $(<"${XDG_STATE_HOME:-$HOME/.local/state}/everest/fallback")"
+  fi
+}
+
+(( EUID != 0 )) || fail "run this as your own user"
+# ~/.local/bin/everest belongs to one checkout. In another one, such as an
+# agent's worktree, it would show or apply a tree without the change just made.
+if [[ ${1:-} == "try" || ${1:-} == "apply" || ${1:-} == "install" ]]; then
+  tree=$(git rev-parse --show-toplevel 2>/dev/null || true)
+  if [[ $tree != "$fork" && -x $tree/dev/macos/everest ]]; then
+    fail "you are in $tree, but this command belongs to $fork. Run: $tree/dev/macos/everest $*"
+  fi
+fi
+case ${1:-status} in
+  status) status ;;
+  try)
+    if [[ ${2:-} == "stop" ]]; then
+      "$here/nested-preview" stop
+    else
+      "$here/nested-preview" start >/dev/null
+      say "The preview is open. It follows changes to the menu bar and shared parts as you save. For the Dock, panels and windows run 'everest try' again. Close it with: everest try stop"
+    fi
+    ;;
+  apply) apply ;;
+  undo) undo ;;
+  settle) settle "${2:-}" ;; # for install-everest
+  install) shift; "$here/install-everest" "$@" ;;
+  pull)
+    case ${2:-} in
+      "" | --latest) pull "${2:-}" ;;
+      --finish) finish_pull ;;
+      *) fail "use: everest pull [--latest | --finish]" ;;
+    esac
+    ;;
+  default)
+    mkdir -p "$HOME/.config/everest"
+    case ${2:-} in
+      omarchy) echo omarchy >"$HOME/.config/everest/session" ;;
+      everest) rm -f "$HOME/.config/everest/session" "${XDG_STATE_HOME:-$HOME/.local/state}/everest/failures" ;;
+      *) fail "use: everest default everest, or: everest default omarchy" ;;
+    esac
+    say "From the next login: ${2^}."
+    ;;
+  -h | --help | help) sed -n '2,/^set -euo/{/^set -euo/d;s/^# \{0,1\}//;p}' "${BASH_SOURCE[0]}" ;;
+  *) fail "unknown command '$1'; see: everest help" ;;
+esac

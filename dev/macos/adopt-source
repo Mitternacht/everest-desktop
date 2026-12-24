@@ -1,0 +1,63 @@
+#!/bin/bash
+# Bring what this user's settings keep of Everest's source in line with the
+# source about to run. The login and `everest apply` run it.
+#
+#   adopt-source [OLD_LAYOUT]
+#
+# OLD_LAYOUT is the shell layout of the source that ran before: a layout that
+# is still exactly that one follows to the new one, an edited one stays.
+set -euo pipefail
+
+source=$(cd -- "$(dirname -- "$(realpath -- "${BASH_SOURCE[0]}")")/../.." && pwd)
+old_layout=${1:-}
+layout=$source/dev/macos/profile-shell.json
+config=$HOME/.config/everest/shell.json
+toggles=$HOME/.local/state/omarchy/toggles/hypr
+themes=$HOME/.config/omarchy/themes
+
+# A shipped layout as this user gets it. Widgets in its drawer keep the settings the Omarchy
+# session has for them, such as the cities of the world clock, and the widgets
+# of installed plugins on Omarchy's bar join them there.
+as_installed() {
+  local omarchy=$HOME/.config/omarchy/shell.json
+  if ! jq -e . "$omarchy" &>/dev/null; then
+    omarchy=/dev/null
+  fi
+  jq --slurpfile omarchy "$omarchy" '
+    [$omarchy[0].bar.layout // {} | .[]? | arrays | .[] | objects | select(.id | type == "string")] as $theirs
+    | .bar.layout.tray = ((.bar.layout.tray // []) | map(. as $widget | first(($theirs[] | select(.id == $widget.id)), $widget)))
+      + [$theirs[] | select(.id | test("^(omarchy|everest)\\.") | not)]' "$1"
+}
+
+# True for a layout nobody changed since it was made from the old one.
+unchanged() {
+  local now
+  [[ -s $old_layout ]] && now=$(jq -S . "$config" 2>/dev/null) || return 1
+  [[ $now == "$(jq -S . "$old_layout")" || $now == "$(as_installed "$old_layout" | jq -S .)" ]]
+}
+
+if [[ ! -e $config ]] || unchanged; then
+  mkdir -p "${config%/*}"
+  as_installed "$layout" >"$config.new"
+  mv -f "$config.new" "$config"
+fi
+
+# A toggle that is on is a copy of the source's file, made by whichever desktop
+# turned it on. flags.lua is the user's own.
+for file in "$toggles"/*.lua; do
+  shipped=$source/default/hypr/toggles/${file##*/}
+  if [[ ${file##*/} != "flags.lua" && -f $shipped ]] && ! cmp -s "$shipped" "$file"; then
+    cp "$shipped" "$file"
+  fi
+done
+
+# Omarchy refreshes the theme in use after some updates, and stops on one it
+# cannot find, so it finds Everest's here.
+for theme in "$source"/themes/everest*/; do
+  link=$themes/$(basename "$theme")
+  target=$(readlink "$link" || true)
+  if [[ ! -e $link && ! -L $link || $target == /opt/everest-macos/* || $target == "$HOME/.local/share/everest/"* ]]; then
+    mkdir -p "$themes"
+    ln -sfn "${theme%/}" "$link"
+  fi
+done

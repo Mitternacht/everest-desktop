@@ -1,0 +1,144 @@
+#!/bin/bash
+# Install, undo or remove Everest as root. dev/macos/install-everest stages the
+# files and runs this with sudo; the installed copy is /opt/everest-session/manage.
+#
+#   manage install STAGE   put a staged Everest in place and start it at login
+#   manage rollback        go back to the Everest installed before this one
+#   manage remove          start Omarchy at login again and delete Everest
+#
+# Outside /opt this changes one file, /etc/greetd/config.toml, whose original is
+# kept in /opt/everest-session/greetd.omarchy.toml. It never restarts greetd,
+# which would end the running session. EVEREST_ROOT is for the tests.
+set -euo pipefail
+# sudo may keep a caller's PATH. Nothing here comes from a user's directory.
+export PATH=/usr/bin
+
+root=${EVEREST_ROOT:-}
+trees=("$root@@PREFIX@@" "$root@@SESSION@@")
+session=${trees[1]}
+greetd=$root/etc/greetd/config.toml
+old_dropin="$root/etc/systemd/user/wayland-wm@start\\x2dhyprland.service.d"
+
+fail() {
+  echo "manage: $*" >&2
+  exit 1
+}
+
+starts_everest() {
+  [[ -f $greetd ]] && grep -q '^command = .*@@SESSION@@/' "$greetd"
+}
+
+check_greetd() {
+  python3 -I -c 'import sys, tomllib; tomllib.load(open(sys.argv[1], "rb"))["default_session"]["command"]' "$1" 2>/dev/null ||
+    fail "$1 is not a greetd configuration; nothing was changed"
+}
+
+# Run the script on standard input as the user Everest is for, in their home:
+# root has no business writing there. Not in the tests, whose home is real.
+as_user() {
+  if [[ -z $root ]]; then
+    runuser -u "@@USER@@" -- env HOME="$(getent passwd "@@USER@@" | cut -d: -f6)" /bin/bash -s || true
+  fi
+}
+
+# Replace greetd's configuration in one step, so no reader sees half a file.
+write_greetd() {
+  # greetd reads it only when it starts, so its age tells whether a restart is due.
+  if cmp -s "$1" "$greetd"; then
+    return 0
+  fi
+  install -m 0644 "$1" "$greetd.everest-new"
+  sync "$greetd.everest-new"
+  mv -f "$greetd.everest-new" "$greetd"
+}
+
+install_everest() {
+  local stage=$1 tree index
+  [[ -f $stage/greetd.toml && -f $stage/greetd.omarchy.toml ]] || fail "$stage is not a staged Everest"
+  check_greetd "$stage/greetd.toml"
+  check_greetd "$stage/greetd.omarchy.toml"
+  # The staged configuration was derived from this one; a change since is not Everest's to overwrite.
+  if ! starts_everest && ! cmp -s "$stage/greetd.omarchy.toml" "$greetd"; then
+    fail "$greetd changed since Everest was staged; run dev/macos/install-everest again"
+  fi
+
+  for tree in "${trees[@]}"; do
+    [[ -d $stage/root${tree#"$root"} ]] || fail "$stage lacks ${tree#"$root"}"
+    rm -rf "$tree.new"
+    mkdir -p "${tree%/*}"
+    cp -rT --preserve=mode,timestamps,links "$stage/root${tree#"$root"}" "$tree.new"
+    chmod -R u=rwX,go=rX "$tree.new"
+  done
+  install -m 0644 "$stage/greetd.omarchy.toml" "$session.new/greetd.omarchy.toml"
+
+  # Everything on the disk first, so a power cut cannot leave the new names on
+  # empty files; from here on only renames.
+  sync
+  for tree in "${trees[@]}"; do
+    rm -rf "$tree.previous"
+    [[ ! -e $tree ]] || mv "$tree" "$tree.previous"
+    mv "$tree.new" "$tree"
+  done
+  write_greetd "$stage/greetd.toml"
+
+  # An earlier install kept the shell alive at logout with this; start does it now.
+  rm -f "$old_dropin/10-everest-keep-shell.conf"
+  rmdir --ignore-fail-on-non-empty "$old_dropin" 2>/dev/null || true
+  sync
+  echo "Everest is installed."
+}
+
+rollback() {
+  local tree
+  for tree in "${trees[@]}"; do
+    [[ -d $tree.previous ]] || fail "there is no earlier Everest to go back to"
+  done
+  [[ -x $session.previous/login ]] || fail "the earlier Everest cannot start from greetd; use remove instead"
+  rm -rf "${trees[@]/%/.swap}"
+  for tree in "${trees[@]}"; do
+    mv "$tree" "$tree.swap"
+    mv "$tree.previous" "$tree"
+    mv "$tree.swap" "$tree.previous"
+  done
+  # A source from `everest apply` and a count of failed starts would keep the
+  # earlier Everest from starting.
+  as_user <<'USER'
+rm -f ~/.local/share/everest/applied ~/.local/state/everest/{failures,starting}
+USER
+  echo "The earlier Everest is back and starts at the next login."
+}
+
+remove() {
+  local tree
+  if [[ -z $root ]] && pgrep -f '^@@PREFIX@@/usr/bin/Hyprland' >/dev/null; then
+    fail "Everest is running. Log out, choose Omarchy at the login screen, then run this again"
+  fi
+  if starts_everest; then
+    [[ -f $session/greetd.omarchy.toml ]] || fail "$session/greetd.omarchy.toml is missing; run: sudo omarchy-system-login USER --autologin"
+    check_greetd "$session/greetd.omarchy.toml"
+    write_greetd "$session/greetd.omarchy.toml"
+  fi
+  for tree in "${trees[@]}"; do
+    rm -rf "$tree" "$tree.new" "$tree.previous" "$tree.swap"
+  done
+  sync
+  # What only pointed into the deleted directories, or at copies of the source.
+  as_user <<'USER'
+find ~/.config/omarchy/themes ~/{.agents,.claude,.codex,.pi/agent,.gemini/config}/skills -maxdepth 1 -name 'everest*' \
+  \( -lname '@@PREFIX@@/*' -o -lname "$HOME/.local/share/everest/*" \) -delete 2>/dev/null
+if [[ $(cat ~/.local/state/omarchy/current/theme.name 2>/dev/null) == everest* ]]; then
+  echo 'The theme in use was one of Everest. Choose another, for example: omarchy theme set "Tokyo Night"'
+fi
+USER
+  echo "Omarchy starts from now on. Your files, including ~/.config/everest, were left alone."
+}
+
+if [[ -z $root ]] && ((EUID != 0)); then
+  fail "run this with sudo"
+fi
+case ${1:-} in
+  install) (($# == 2)) || fail "install needs the staged directory"; install_everest "$2" ;;
+  rollback) rollback ;;
+  remove) remove ;;
+  *) fail "use: install STAGE, rollback or remove" ;;
+esac

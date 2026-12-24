@@ -1,0 +1,23 @@
+#!/bin/bash
+# For commands that need parts of a newer Omarchy than the one installed: they
+# work from the update that brings the same command.
+set -euo pipefail
+name=${0##*/}
+if [[ -x /usr/share/omarchy/bin/$name ]]; then
+  exec "${OMARCHY_PATH:-@@PREFIX@@/source/omarchy}/bin/$name" "$@"
+fi
+# An armed Tiny can always be disarmed.
+if [[ $name == "omarchy-system-tiny" && ${1:-} == "off" ]]; then
+  rm -f "${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/tiny"
+  exit 0
+fi
+# Part of changing the language, and nothing to do without voices.
+if [[ $name == "omarchy-voice" && "${1:-} ${2:-}" == "language --desktop-change" ]]; then
+  exit 0
+fi
+message="This needs a newer Omarchy than the one installed. It starts working after the update that brings it."
+echo "$message" >&2
+case "$name ${1:-}" in
+  "omarchy-voice toggle" | "omarchy-system-tiny on") omarchy-notification-send "Not available yet" "$message" ;;
+esac
+exit 1

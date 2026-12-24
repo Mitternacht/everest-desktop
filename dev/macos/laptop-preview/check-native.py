@@ -13,6 +13,13 @@ PROCESSES = (("usr/bin/Hyprland", "usr/lib/omarchy-hymission/hymission.so", "usr
 # Host libraries without an ABI promise inside one soname. The private
 # compositor and plugins were compiled against exact versions of these.
 HOST_ABI = ("aquamarine", "hyprcursor", "hyprgraphics", "hyprlang", "hyprwire")
+# Libraries staging copies beside the compositor: those five, and the ones whose
+# soname changes with nearly every release, so a system update cannot take them
+# away. libSPIRV-Tools stays the host's, because its soname never changes and
+# Mesa loads it into the same process.
+PRIVATE = ("libaquamarine", "libhyprcursor", "libhyprgraphics", "libhyprlang", "libhyprwire", "libhyprutils",
+           "libre2", "libabsl_", "libmuparser", "liblua", "libglslang", "libdisplay-info", "libzip", "libtomlplusplus",
+           "libjxl", "libhwy", "libxcb-errors")
 
 
 def trace(root, relative, executable):
@@ -27,7 +34,21 @@ def trace(root, relative, executable):
   return result.returncode, result.stdout + result.stderr
 
 
-def closure_problems(root, listings):
+def resolved(output):
+  """The (soname, path) pairs of one loader listing."""
+  for line in output.splitlines():
+    match = re.match(r"(\S+) => (/\S+)", line.strip())
+    if match:
+      yield Path(match[1]).name, Path(match[2])
+
+
+def host_copies(root, listings):
+  """What staging must copy: private libraries the listings still take from the host."""
+  return {soname: path for _, output in listings.values() for soname, path in resolved(output)
+          if soname.startswith(PRIVATE) and not path.is_relative_to(root / "usr/lib")}
+
+
+def closure_problems(root, listings, private=()):
   problems = []
   for group in PROCESSES:
     sonames = {}
@@ -39,13 +60,9 @@ def closure_problems(root, listings):
         line = line.strip()
         if line.startswith("undefined symbol") or line.endswith("=> not found"):
           problems.append(f"{relative}: {line}")
-          continue
-        match = re.match(r"(\S+) => (\S+)", line)
-        if not match:
-          continue
-        soname, path = Path(match[1]).name, Path(match[2])
+      for soname, path in resolved(output):
         sonames.setdefault(soname.split(".so", 1)[0], set()).add(soname)
-        if soname.startswith("libhyprutils.so") and not path.is_relative_to(root / "usr/lib"):
+        if (soname.startswith("libhyprutils.so") or soname in private) and not path.is_relative_to(root / "usr/lib"):
           problems.append(f"{relative}: {soname} resolves to host {path}, not the private copy")
     # Host libraries rebuilt for a new soname would share one process with the
     # private copy and exchange objects across two ABIs.
@@ -69,16 +86,22 @@ def abi_problems(expected):
           for name, version in sorted(expected.items()) if installed[name] != version]
 
 
-def check(root, host_abi):
-  listings = {relative: trace(root, relative, relative == group[0]) for group in PROCESSES for relative in group}
-  return listings, closure_problems(root, listings) + abi_problems(host_abi)
+def listings(root):
+  return {relative: trace(root, relative, relative == group[0]) for group in PROCESSES for relative in group}
+
+
+def check(root, host_abi, private=()):
+  found = listings(root)
+  # With its own copies of those libraries, the stack no longer depends on
+  # which versions the host has.
+  return found, closure_problems(root, found, private) + ([] if private else abi_problems(host_abi))
 
 
 if __name__ == "__main__":
   prefix = Path(sys.argv[1])
   manifest = json.loads((prefix / "session/manifest.json").read_text())
-  _, problems = check(prefix, manifest["host_abi"])
+  _, problems = check(prefix, manifest["host_abi"], manifest.get("private_libraries", ()))
   if problems:
-    print("The preview's native stack no longer matches this host. Rebuild and restage it:", *problems, sep="\n  ", file=sys.stderr)
+    print("The native stack no longer matches this host. Rebuild and restage it:", *problems, sep="\n  ", file=sys.stderr)
     sys.exit(1)
-  print("Native closure matches the host:", ", ".join(f"{name} {version}" for name, version in sorted(manifest["host_abi"].items())))
+  print("Native closure is complete:", ", ".join(f"{name} {version}" for name, version in sorted(manifest["host_abi"].items())))

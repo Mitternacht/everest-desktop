@@ -1,8 +1,32 @@
-# POSIX syntax: sourced by the Everest entrypoints, and last by uwsm's
-# environment loader, after the packaged bootstrap has selected /usr/share/omarchy.
+# POSIX syntax: sourced by the Everest entrypoints, last by uwsm's environment
+# loader, and by interactive shells opened inside Everest, each time after the
+# packaged bootstrap has selected /usr/share/omarchy.
 export OMARCHY_MACOS_PREFIX="@@PREFIX@@"
 export OMARCHY_PATH="$OMARCHY_MACOS_PREFIX/source/omarchy"
-export PATH="@@SESSION@@/bin:$OMARCHY_PATH/bin:$PATH"
+# `everest apply` names a newer copy of the source here. Without one, or once
+# the copy is gone, Everest runs the installed source.
+if [ -r "$HOME/.local/share/everest/applied" ]; then
+  IFS= read -r everest_applied <"$HOME/.local/share/everest/applied" || :
+  if [ -f "${everest_applied:-/nowhere}/shell/shell.qml" ]; then
+    export OMARCHY_PATH="$everest_applied"
+  fi
+  unset everest_applied
+fi
+# Put both command directories first, once, however deep the shells nest and
+# whichever source an outer one used.
+everest_rest=":$PATH:"
+everest_path=""
+while [ -n "${everest_rest#:}" ]; do
+  everest_rest="${everest_rest#:}"
+  everest_entry="${everest_rest%%:*}"
+  everest_rest="${everest_rest#"$everest_entry"}"
+  case "$everest_entry" in
+    "" | "@@SESSION@@/bin" | "$OMARCHY_PATH/bin" | "@@PREFIX@@/source/omarchy/bin" | "$HOME/.local/share/everest/sources/"*) ;;
+    *) everest_path="$everest_path:$everest_entry" ;;
+  esac
+done
+export PATH="@@SESSION@@/bin:$OMARCHY_PATH/bin$everest_path"
+unset everest_rest everest_path everest_entry
 case ":${XDG_DATA_DIRS:-}:" in
   *":$OMARCHY_MACOS_PREFIX/usr/share:"*) ;;
   *) export XDG_DATA_DIRS="$OMARCHY_MACOS_PREFIX/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" ;;
@@ -11,5 +35,9 @@ export XKB_CONFIG_EXTRA_PATH="$OMARCHY_MACOS_PREFIX/etc/xkb"
 export HYPRLAND_NO_RT=1
 # Everest's menu bar and Dock layout, apart from the Omarchy session's shell.json.
 export OMARCHY_SHELL_CONFIG="$HOME/.config/everest/shell.json"
+# What that layout is reset to, within OMARCHY_PATH.
+export OMARCHY_SHELL_DEFAULTS="dev/macos/profile-shell.json"
+# The configuration this session's shortcuts come from, for the list of them.
+export OMARCHY_HYPRLAND_CONFIG="@@SESSION@@/hyprland.lua"
 # Private libraries belong only to native ELF invocations, never this environment.
 unset LD_LIBRARY_PATH

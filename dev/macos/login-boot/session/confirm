@@ -1,0 +1,30 @@
+#!/bin/bash
+# Started with the Everest desktop: tells the login script that it came up, so
+# the next login starts Everest again rather than Omarchy.
+state="${XDG_STATE_HOME:-$HOME/.local/state}/everest"
+launched=0
+gone=0
+while [[ -e $state/starting ]]; do
+  if [[ $(OMARCHY_SHELL_IPC_TIMEOUT=1s omarchy-shell shell desktopReady 2>/dev/null) == "true" ]]; then
+    rm -f "$state/starting" "$state/failures"
+    sync "$state"
+  elif pgrep -u "$UID" -f '^/bin/bash .*/bin/omarchy-launch-shell' >/dev/null; then
+    launched=1
+    gone=0
+    sleep 0.25
+  elif ((launched && ++gone > 20)); then
+    # The launcher gave up on the shell, and is not just being restarted, so no
+    # desktop will come any more. The login script takes the next step down.
+    exec /usr/bin/uwsm stop
+  else
+    sleep 0.25
+  fi
+done
+# These fail without a sign, and are only noticed when it matters.
+sleep 5
+if ! omarchy-shell lock status >/dev/null 2>&1; then
+  omarchy-notification-send -u critical "The screen cannot lock" "The lock screen did not load. Go back with: everest undo"
+fi
+if systemctl --user --quiet is-enabled omarchy-sleep-lock.service && ! systemctl --user --quiet is-active omarchy-sleep-lock.service; then
+  omarchy-notification-send -u critical "The screen will not lock before sleep" "The service that does it is not running. Lock with Super+Ctrl+L before you leave the computer."
+fi

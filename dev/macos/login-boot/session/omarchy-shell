@@ -1,0 +1,7 @@
+#!/bin/bash
+# A terminal opened before `everest apply` or `undo` still names the source that
+# ran then, whose shell is gone. Talk to the shell that runs now.
+case ${OMARCHY_PATH:-} in
+  @@PREFIX@@/source/omarchy | "$HOME/.local/share/everest/sources/"*) source @@SESSION@@/environment ;;
+esac
+exec "$OMARCHY_PATH/bin/omarchy-shell" "$@"

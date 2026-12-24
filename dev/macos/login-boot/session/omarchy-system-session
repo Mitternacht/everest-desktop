@@ -1,0 +1,17 @@
+#!/bin/bash
+# uwsm runs the Everest session, so uwsm ends it. The tree's own stop also names
+# the units of Omarchy's newer session; where the installed Omarchy does not
+# have them yet, systemd refuses the whole request and nobody is logged out.
+set -euo pipefail
+if [[ ${1:-} == "stop" ]]; then
+  # Logging out before the desktop was up is not a failed start.
+  rm -f "${XDG_STATE_HOME:-$HOME/.local/state}/everest/starting"
+  if [[ -x /usr/bin/uwsm ]]; then
+    exec /usr/bin/uwsm stop
+  else
+    # An update took uwsm away while Everest was running.
+    exec systemctl --user stop 'wayland-wm@*.service'
+  fi
+else
+  exec "${OMARCHY_PATH:-@@PREFIX@@/source/omarchy}/bin/omarchy-system-session" "$@"
+fi

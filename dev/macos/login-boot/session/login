@@ -1,0 +1,127 @@
+#!/bin/bash
+# What greetd starts for the daily user, from autologin and from the login
+# screen: Everest, or the installed Omarchy's own session when that was chosen
+# or Everest cannot start. $1 is the login screen's choice; autologin has none.
+#
+# Everest counts as started once its desktop is up (the confirm script removes
+# the "starting" file). A start that never got there, because it crashed, hung
+# or the machine was switched off on a black screen, steps down: from a source
+# `everest apply` put in place to the installed Everest, and from that to
+# Omarchy. After two failures of the installed one in a row Omarchy stays until
+# Everest is picked at the login screen, made the default or installed again.
+omarchy=/usr/share/omarchy/default/splash/login-session
+session="@@SESSION@@"
+state="${XDG_STATE_HOME:-$HOME/.local/state}/everest"
+applied="$HOME/.local/share/everest/applied"
+start_limit=${EVEREST_START_LIMIT:-90}
+choice=${1:-}
+
+# greetd clears the session class after PAM, so restore it for the session start to export.
+export XDG_SESSION_CLASS=user
+
+# The message waits here for the next desktop to show it (hooks/post-boot).
+report() {
+  printf '%s\n' "$1" >"$state/fallback"
+  printf '%s\n' "$1" | systemd-cat --identifier=everest-session --priority=warning
+}
+
+start_omarchy() {
+  if [[ -n ${1:-} ]]; then
+    report "$1"
+  fi
+  exec "$omarchy"
+}
+
+failures() {
+  local count=0
+  [[ -r $state/failures ]] && read -r count <"$state/failures"
+  [[ $count =~ ^[0-9]+$ ]] || count=0
+  printf '%s' "$count"
+}
+
+record_failure() {
+  rm -f "$state/starting"
+  printf '%s\n' "$(($(failures) + 1))" >"$state/failures"
+}
+
+# Leave the applied source for the installed one. False when none was applied.
+step_down() {
+  [[ -e $applied ]] || return 1
+  rm -f "$state/starting"
+  mv -f "$applied" "$applied.failed" || return 1
+  report "The changes from everest apply did not reach the desktop$1. The installed Everest is running instead."
+}
+
+# uwsm refuses to start a session while the last one is still being taken down.
+wait_until_free() {
+  local attempt
+  for ((attempt = 0; attempt < 100; attempt++)); do
+    /usr/bin/uwsm check is-active >/dev/null 2>&1 || return 0
+    sleep 0.1
+  done
+}
+
+# Not exec: this has to outlive Everest to know whether it ever started.
+run_everest() {
+  local watchdog
+  wait_until_free
+  # On the disk before anything can go black: whoever holds the power button
+  # then cuts the machine off before the file system would have written it.
+  if ! { : >"$state/starting" && sync "$state/starting" "$state"; }; then
+    start_omarchy "Everest could not write to $state, so it could not have noticed a failed start."
+  fi
+  {
+    sleep "$start_limit" &
+    sleeper=$!
+    trap 'kill "$sleeper" 2>/dev/null; exit 0' TERM
+    wait "$sleeper"
+    if [[ -e $state/starting ]]; then
+      echo "The desktop was not up after $start_limit seconds; stopping Everest." | systemd-cat --identifier=everest-session --priority=warning
+      /usr/bin/uwsm stop
+    fi
+  } &
+  watchdog=$!
+  systemd-cat --identifier=everest-session "$session/start"
+  kill "$watchdog" 2>/dev/null
+  wait "$watchdog" 2>/dev/null
+  [[ -e $state/starting ]] || return 0
+  wait_until_free
+  return 1
+}
+
+mkdir -p "$state"
+rm -f "$state/fallback"
+
+# Omarchy's light recovery session, once a release has it, is not Everest's to start.
+tiny() {
+  [[ -x /usr/share/omarchy/bin/omarchy-system-tiny ]] || return 1
+  [[ -e ${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/tiny || " $(</proc/cmdline) " == *" omarchy.tiny "* ]]
+}
+
+if [[ $choice == "omarchy" ]] || tiny; then
+  start_omarchy
+elif [[ $choice != "everest" ]]; then
+  # ~/.config/everest/session holding "omarchy" makes Omarchy the default again.
+  preference=""
+  [[ -r $HOME/.config/everest/session ]] && read -r preference <"$HOME/.config/everest/session"
+  [[ $preference == "omarchy" ]] && start_omarchy
+  if [[ -e $state/starting ]]; then
+    if ! step_down " last time"; then
+      record_failure
+      start_omarchy "Everest did not reach its desktop last time."
+    fi
+  elif (($(failures) >= 2)); then
+    start_omarchy "Everest failed to start twice. To try it again, run: everest default everest"
+  fi
+fi
+
+if ! problem=$("$session/start" --check 2>&1); then
+  start_omarchy "$problem"
+fi
+
+run_everest && exit 0
+if step_down ""; then
+  run_everest && exit 0
+fi
+record_failure
+start_omarchy "Everest stopped before its desktop was up."

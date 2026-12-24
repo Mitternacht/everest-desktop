@@ -1,0 +1,12 @@
+#!/bin/bash
+# After an Omarchy update: say now, not at the next login, if Everest no longer fits.
+# The system's own, which draws the login screen; Everest's comes first on PATH.
+if ! /usr/bin/Hyprland --verify-config --config "@@SESSION@@/greeter.lua" >/dev/null 2>&1; then
+  echo "Everest's login screen no longer fits this Hyprland, so Omarchy's is shown until Everest is rebuilt."
+fi
+if problem=$("@@SESSION@@/start" --check 2>&1); then
+  echo "Everest still fits the updated system."
+else
+  printf '\nEverest needs a rebuild after this update; until then your next login is Omarchy.\n%s\n' "$problem"
+  omarchy-notification-send -u critical "Everest needs a rebuild" "This update changed something Everest uses. Your next login is Omarchy until it is rebuilt."
+fi

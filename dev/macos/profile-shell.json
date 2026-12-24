@@ -12,6 +12,7 @@
       "center": [],
       "centerEnd": [],
       "right": [
+        { "id": "omarchy.tray" },
         { "id": "omarchy.indicators" },
         { "id": "omarchy.system-update", "action": "window" },
         { "id": "omarchy.network" },
@@ -19,6 +20,11 @@
         { "id": "omarchy.power" },
         { "id": "everest.control-center" },
         { "id": "everest.notification-center", "format": "ddd d MMM  HH:mm", "formatAlt": "dddd, d MMMM yyyy" }
+      ],
+      "tray": [
+        { "id": "omarchy.agents" },
+        { "id": "omarchy.elsewhen" },
+        { "id": "omarchy.weather" }
       ]
     }
   },
@@ -32,7 +38,7 @@
     "margin": 12,
     "radius": 26,
     "showApps": false,
-    "pinned": ["org.gnome.Nautilus", "chromium", "foot", "omacalc", "omawrite"]
+    "pinned": ["folio", "omarchy-browser", "omarchy-terminal", "omarchy-agent", "omacalc", "omawrite"]
   },
   "plugins": [{ "id": "everest.app-switcher" }],
   "menu": { "appearance": "command" },

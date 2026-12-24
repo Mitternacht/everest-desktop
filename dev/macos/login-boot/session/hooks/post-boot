@@ -1,0 +1,13 @@
+#!/bin/bash
+# Says on the desktop why this is not the Everest that was expected.
+message="${XDG_STATE_HOME:-$HOME/.local/state}/everest/fallback"
+if [[ -s $message ]]; then
+  if [[ -n ${OMARCHY_MACOS_PREFIX:-} ]]; then
+    title="Your latest changes did not start"
+  else
+    title="Everest did not start, so this is Omarchy"
+  fi
+  omarchy-notification-wait || true
+  omarchy-notification-send -u critical "$title" "$(head -c 400 "$message")"
+  rm -f "$message"
+fi

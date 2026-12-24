@@ -1,0 +1,10 @@
+#!/bin/bash
+# What updates, migrates or configures the installed Omarchy underneath belongs
+# to it: run its own copy of the command, on its own tree. Everest's copy would
+# take Everest for a development checkout, and move the system to the edge
+# channel. Commands that write their own path into other programs' settings run
+# from there too, since a source from `everest apply` does not stay.
+set -euo pipefail
+export OMARCHY_PATH=/usr/share/omarchy
+export PATH="$OMARCHY_PATH/bin:$PATH"
+exec "$OMARCHY_PATH/bin/${0##*/}" "$@"

@@ -1,3 +1,5 @@
+This repository is Everest, a desktop built on Omarchy. Read [`EVEREST.md`](EVEREST.md) first: what is Everest's and what is Omarchy's, how changes reach the running desktop, and how to merge from Omarchy.
+
 # Task Guides
 
 Deeper instructions for specific kinds of work live in `agents/skills/`. Read the

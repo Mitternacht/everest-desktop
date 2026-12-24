@@ -15,27 +15,25 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tomllib
 
 sys.dont_write_bytecode = True
 PLYMOUTH = "/usr/share/plymouth/themes/everest"
 SDDM = "/usr/share/sddm/themes/everest"
 FACES = "/usr/share/sddm/faces"
 SESSION_ENTRY = "/usr/local/share/wayland-sessions/everest.desktop"
-DROPIN = r"/etc/systemd/user/wayland-wm@start\x2dhyprland.service.d/10-everest-keep-shell.conf"
 THEME_CONFIG = "/etc/sddm.conf.d/zz-everest-theme.conf"
 # SDDM reads every file in sddm.conf.d in name order, so these sort after
 # Omarchy's own theme and autologin choices and are undone by removing them.
 AUTOLOGIN_CONFIG = "/etc/sddm.conf.d/zz-everest-no-autologin.conf"
-# On greetd and omarchy-splash, Omarchy's own login screen and splash draw
-# Everest from this directory (default/splash/ui/Appearance.qml).
-APPEARANCE = "/var/lib/omarchy/login/appearance"
-DEFAULT_SESSION = "/var/lib/omarchy/login/session"
+GREETD = "/etc/greetd/config.toml"
+# What omarchy-system-login writes there: Omarchy's login screen and session.
+GREETER = "/usr/share/omarchy/default/splash/greeter"
+LOGIN_SESSION = "/usr/share/omarchy/default/splash/login-session"
 
-# What the machine runs: the login manager ("sddm", "greetd" or None), what
-# draws the boot splash ("plymouth", "omarchy-splash" or None), whether the
-# installed Omarchy can draw an appearance and start the Everest session, and
-# the user greetd signs in at boot without asking.
-Machine = collections.namedtuple("Machine", "login splash greeter_support splash_support autologin_user")
+# What the machine runs: the login manager ("sddm", "greetd" or None) and what
+# draws the boot splash ("plymouth", "omarchy-splash" or None).
+Machine = collections.namedtuple("Machine", "login splash")
 SYSTEM_ROOTS = ("/etc", "/usr", "/opt", "/bin", "/sbin", "/lib", "/lib64", "/boot", "/root", "/proc", "/sys", "/dev", "/run")
 
 
@@ -113,13 +111,12 @@ def stage_sddm(fork, root, preview_user=None):
   write(root / THEME_CONFIG.lstrip("/"), "[Theme]\nCurrent=everest\n" + hidden)
 
 
-def stage_appearance(fork, root, avatar):
-  appearance = root / APPEARANCE.lstrip("/")
+def stage_appearance(fork, appearance, avatar):
+  """The look default/splash/ui/Appearance.qml draws the greetd login screen with."""
   appearance.mkdir(parents=True)
   write(appearance / "colors", "background=#0b1020\nforeground=#e8edf1\naccent=#a8cedf\nerror=#d3aa91\n")
   wallpaper = fork / "themes/everest-dark/backgrounds/00-alpenglow.png"
   shutil.copyfile(wallpaper, appearance / "wallpaper.png")
-  # PNG throughout: the boot image carries no other picture plugin.
   run(["magick", wallpaper, "-strip", "-resize", "640x", "-blur", "0x9", "-modulate", "105,115", appearance / "wallpaper-blur.png"])
   run(["rsvg-convert", "-w", "256", "-h", "256", fork / "shell/Ui/assets/everest-peak.svg", "-o", appearance / "mark.png"])
   run(["rsvg-convert", fork / "dev/macos/login-boot/plymouth/wordmark.svg", "-o", appearance / "wordmark.png"])
@@ -134,26 +131,64 @@ def detect_machine(system):
   link = system / "etc/systemd/system/display-manager.service"
   target = Path(os.readlink(link)).name if link.is_symlink() else ""
   login = {"sddm.service": "sddm", "greetd.service": "greetd"}.get(target)
-  configuration = system / "etc/greetd/config.toml"
-  try:
-    greetd = configuration.read_text()
-  except OSError:
-    greetd = ""
-  autologin = re.search(r'^\[initial_session\][^\[]*?^user = "([a-z_][a-z0-9_-]*)"$', greetd, re.MULTILINE)
   # The HOOKS mkinitcpio would build with, as omarchy-update-boot-splash reads them.
   files = [system / "etc/mkinitcpio.conf", *sorted((system / "etc/mkinitcpio.conf.d").glob("*.conf"))]
   result = subprocess.run(["bash", "-c", 'source <(cat -- "$@" 2>/dev/null) && echo "${HOOKS[*]}"', "hooks",
                            *[str(path) for path in files if path.is_file()]], capture_output=True, text=True, stdin=subprocess.DEVNULL)
   hooks = result.stdout.split()
   splash = next((name for name in ("omarchy-splash", "plymouth") if name in hooks), None)
-  def mentions(relative, text):
-    path = system / relative
-    return path.is_file() and text in path.read_text()
-  packaged = "usr/share/omarchy/default/splash"
-  greeter_support = ((system / packaged / "ui/Appearance.qml").is_file()
-                     and mentions(f"{packaged}/login-session", "/opt/everest-session/start"))
-  splash_support = mentions("etc/initcpio/install/omarchy-splash", APPEARANCE)
-  return Machine(login, splash, greeter_support, splash_support, autologin[1] if autologin else None)
+  return Machine(login, splash)
+
+
+def everest_greetd(original, session, user):
+  """greetd's configuration with Everest's login screen and starter in place of
+  Omarchy's. Each command still runs Omarchy's own when the file is missing or empty,
+  so deleting the session's directory never leaves a machine nobody can sign in
+  to."""
+  configuration = tomllib.loads(original)
+  greeter = configuration.get("default_session", {}).get("command", "")
+  if greeter not in (GREETER, f"{GREETER} {user}"):
+    raise RuntimeError(f"greetd runs a login screen that is not Omarchy's for {user}: {greeter or 'none'}")
+  commands = {greeter: f"/bin/sh -c 'test -s {session}/greeter && test -x {session}/greeter && exec {session}/greeter {user}; exec {greeter}'"}
+  automatic = configuration.get("initial_session")
+  if automatic:
+    if automatic.get("command") != LOGIN_SESSION or automatic.get("user") != user:
+      raise RuntimeError(f"greetd signs in {automatic.get('user')} with {automatic.get('command')}, not {user} to Omarchy")
+    commands[LOGIN_SESSION] = f"/bin/sh -c 'test -s {session}/login && test -x {session}/login && exec {session}/login; exec {LOGIN_SESSION}'"
+  changed = original
+  for old, new in commands.items():
+    line = f'command = "{old}"'
+    if changed.count(line) != 1:
+      raise RuntimeError(f"cannot find the line to change in greetd's configuration: {line}")
+    changed = changed.replace(line, f'command = "{new}"')
+  tomllib.loads(changed)
+  return changed
+
+
+def omarchy_greetd(system, session):
+  """The configuration Omarchy wrote, also when Everest is installed already."""
+  current = (system / GREETD.lstrip("/")).read_text()
+  if f"{session}/" in current:
+    return (system / session.lstrip("/") / "greetd.omarchy.toml").read_text()
+  return current
+
+
+def greeter_configuration(fork, prefix):
+  """Omarchy's own compositor configuration for the login screen, showing the
+  bundle's greeter and leaving a mark once it has handed greetd a session."""
+  text = (fork / "default/splash/greeter.lua").read_text()
+  command = "quickshell --path /usr/share/omarchy/default/splash/ui/greeter.qml; "
+  if text.count(command) != 1:
+    raise RuntimeError("default/splash/greeter.lua no longer starts the login screen as expected")
+  return text.replace(command, f"quickshell --path {prefix}/source/omarchy/default/splash/ui/greeter.qml && touch $EVEREST_GREETER_SIGNED_IN; ")
+
+
+# Commands Everest leaves to the installed Omarchy, and commands that need a
+# newer one (system-command and newer-command say why).
+SYSTEM_COMMANDS = ("update", "migrate", "provision-next-boot", "channel-current", "channel-set", "refresh-pacman",
+                   "region-set", "reinstall", "reinstall-pkgs", "system-factory-reset", "version",
+                   "install-chromium-copy-url", "install-chromium-ytdlp")
+NEWER_COMMANDS = ("system-tiny", "voice", "install-phone", "security-ssh-publish")
 
 
 def stage_session(fork, root, values):
@@ -162,11 +197,19 @@ def stage_session(fork, root, values):
   for template, relative, executable in (("start", "start", True), ("guard", "guard", False),
                                          ("environment", "environment", False), ("hyprland.lua", "hyprland.lua", False),
                                          ("uwsm-env", "xdg/uwsm/env.d/99-everest-session", False),
+                                         ("keep-shell.conf", "keep-shell.conf", False), ("confirm", "confirm", True),
+                                         ("login", "login", True), ("greeter", "greeter", True), ("../manage", "manage", True),
+                                         ("hooks/post-boot", "hooks/post-boot", True), ("hooks/post-update", "hooks/post-update", True),
+                                         ("omarchy", "bin/omarchy", True), ("omarchy-shell", "bin/omarchy-shell", True),
+                                         ("omarchy-system-session", "bin/omarchy-system-session", True),
+                                         ("omarchy-security-passwordless-login", "bin/omarchy-security-passwordless-login", True),
+                                         *(("system-command", f"bin/omarchy-{name}", True) for name in SYSTEM_COMMANDS),
+                                         *(("newer-command", f"bin/omarchy-{name}", True) for name in NEWER_COMMANDS),
                                          ("Hyprland", "bin/Hyprland", True), ("start-hyprland", "bin/start-hyprland", True),
                                          ("hyprctl", "bin/hyprctl", True)):
     write(private / relative, render((source / template).read_text(), values), executable)
   write(root / SESSION_ENTRY.lstrip("/"), render((source / "everest.desktop").read_text(), values))
-  write(root / DROPIN.lstrip("/"), (source / "keep-shell.conf").read_text())
+  write(private / "greeter.lua", greeter_configuration(fork, values["PREFIX"]))
 
 
 def current_plymouth_theme(configuration):
@@ -183,16 +226,21 @@ def rebuild_command():
   return "sudo omarchy-boot-rebuild" if shutil.which("omarchy-boot-rebuild") else None
 
 
-def command_blocks(stage, session, user, avatar, face_exists, previous_theme, rebuild, machine, default_session_exists=False):
+def command_blocks(stage, session, user, avatar, face_exists, previous_theme, rebuild, machine):
   """Ordered (title, note, commands), and the steps this machine cannot take
   with why. Paths are quoted for pasting into bash."""
   quote = shlex.quote
   staged = lambda path: quote(str(stage / "root") + path)
   copy_file = lambda path: f"sudo install -Dm644 {staged(path)} {quote(path)}"
   skipped = []
-  trees, files, before, after, removed = [session], [copy_file(DROPIN)], [], [], [DROPIN]
+  if machine.login == "greetd":
+    # One root command that installs, and can undo, everything.
+    skipped.append(("Boot splash", "The boot image draws omarchy-splashd, which takes only the theme's colors, so the Everest look starts at the login screen."))
+    return [("1. Install", "Puts Everest in /opt and makes it the desktop this computer signs in to. If it cannot start, you get Omarchy.",
+             [f"{quote(str(Path(__file__).resolve().with_name('install-everest')))} --from {quote(str(stage))}"]),
+            ("Revert", "Starts Omarchy at login again and deletes Everest from /opt.", [f"sudo {quote(session)}/manage remove"])], skipped
+  trees, files, before, after, removed = [session], [], [], [], []
   steps = []
-  appearance = False
 
   if machine.login == "sddm":
     trees.append(SDDM)
@@ -210,20 +258,6 @@ def command_blocks(stage, session, user, avatar, face_exists, previous_theme, re
     steps.append(("Optional: show the login screen at boot", "Omarchy signs you in automatically, so without this the login screen appears only after logging out. With it, boot asks for your account password after the disk passphrase.",
                   [f"sudo install -Dm644 {quote(str(stage / 'optional' / PurePosixPath(AUTOLOGIN_CONFIG).name))} {quote(AUTOLOGIN_CONFIG)}"]))
     before.append(f"sudo rm -f {quote(AUTOLOGIN_CONFIG)} {quote(THEME_CONFIG)}")
-  elif machine.login == "greetd":
-    if machine.greeter_support:
-      appearance = True
-      steps.append(("Optional: make Everest the default session", "The login screen starts on it, and autologin starts it. If Everest cannot start, you get Omarchy.",
-                    [f"sudo install -Dm644 {quote(str(stage / 'optional/session'))} {quote(DEFAULT_SESSION)}"]))
-      if default_session_exists:
-        skipped.append(("Previous default session", f"{DEFAULT_SESSION} already exists. The revert removes it; set it again afterwards if you wrote it yourself."))
-      before.append(f"sudo rm -f {quote(DEFAULT_SESSION)}")
-      if machine.autologin_user:
-        steps.append(("Optional: show the login screen at boot", f"greetd signs {machine.autologin_user} in at boot. This makes it ask for the account password instead.",
-                      [f"sudo omarchy-system-login {quote(machine.autologin_user)}"]))
-        before.append(f"sudo omarchy-system-login {quote(machine.autologin_user)} --autologin")
-    else:
-      skipped.append(("Login screen and session choice", "greetd runs the installed Omarchy's login screen, which cannot draw Everest or start its session. Install this fork's omarchy and omarchy-settings packages, then stage again."))
   else:
     skipped.append(("Login screen", "Neither SDDM nor greetd is this machine's display manager."))
 
@@ -236,39 +270,22 @@ def command_blocks(stage, session, user, avatar, face_exists, previous_theme, re
     else:
       skipped.append(("Boot splash", "omarchy-boot-rebuild is not installed, and it is the only rebuild that keeps every boot loader current. The splash is left as it is; update Omarchy, then stage again."))
   elif machine.splash == "omarchy-splash":
-    if not machine.splash_support:
-      skipped.append(("Boot splash", "The boot image draws omarchy-splashd, which takes only the theme's colors, so the Everest look starts at the login screen. Plymouth themes do not apply here."))
-    elif rebuild:
-      appearance = True
-      steps.append(("Draw the boot splash as Everest", "Rebuilds the boot images; let it finish before rebooting.", [rebuild]))
-    else:
-      skipped.append(("Boot splash rebuild", "omarchy-boot-rebuild is not installed, so no rebuild is printed. The splash keeps its look until the images are next rebuilt, which includes an installed appearance."))
+    skipped.append(("Boot splash", "The boot image draws omarchy-splashd, which takes only the theme's colors. Plymouth themes do not apply here."))
   else:
     skipped.append(("Boot splash", "The boot image names neither plymouth nor omarchy-splash."))
 
-  if appearance:
-    trees.append(APPEARANCE)
   quoted = " ".join(map(quote, trees))
   copy = [f"test ! -e {quote(session)}", "sudo install -d -o root -g root -m 0755 " + quoted]
   copy += [f"sudo cp -rT --no-preserve=ownership {staged(tree)} {quote(tree)}" for tree in trees]
   copy += ["sudo chmod -R u=rwX,go=rX " + quoted, *files]
 
-  revert = before + ["sudo rm -f " + " ".join(map(quote, removed)),
-                     f"sudo rmdir --ignore-fail-on-non-empty {quote(str(PurePosixPath(DROPIN).parent))}",
-                     *after, "sudo rm -rf " + quoted]
-  # The splash image is rebuilt once the appearance is gone from the root.
-  if machine.splash == "omarchy-splash" and machine.splash_support and rebuild:
-    revert.append(rebuild)
-
-  blocks = [("Copy the files", "Installs the Everest session" + (", and the look that greetd's login screen and the next boot image read." if appearance else ". Nothing else changes yet."), copy), *steps]
+  revert = before + (["sudo rm -f " + " ".join(map(quote, removed))] if removed else []) + [*after, "sudo rm -rf " + quoted]
+  blocks = [("Copy the files", "Installs the Everest session. Nothing else changes yet.", copy), *steps]
   blocks = [(f"{number}. {title}", note, commands) for number, (title, note, commands) in enumerate(blocks, 1)]
   blocks.append(("Revert", "Undoes the steps above and removes every file they added.", revert))
   if machine.login == "sddm":
     blocks.append(("If the login screen is unusable", "From a text console (Ctrl+Alt+F3):",
                    [f"sudo rm -f {quote(THEME_CONFIG)} {quote(AUTOLOGIN_CONFIG)}", "sudo systemctl restart sddm"]))
-  elif appearance:
-    blocks.append(("If the login screen is unusable", "From a text console (Ctrl+Alt+F3):",
-                   [f"sudo rm -rf {quote(APPEARANCE)} {quote(DEFAULT_SESSION)}", "sudo systemctl restart greetd"]))
   return blocks, skipped
 
 
@@ -308,25 +325,31 @@ def stage(args):
   destination.mkdir(parents=True)
   try:
     root = destination / "root"
-    stage_plymouth(fork, root)
-    stage_sddm(fork, root, manifest.get("test_user"))
-    stage_appearance(fork, root, avatar)
-    stage_session(fork, root, {"PREFIX": prefix, "SESSION": session, "USER": account.pw_name,
-                               "UID": os.getuid(), "MATERIALS": str(materials).lower()})
-    if avatar:
+    values = {"PREFIX": prefix, "SESSION": session, "USER": account.pw_name, "UID": os.getuid(), "MATERIALS": str(materials).lower()}
+    stage_session(fork, root, values)
+    if machine.login == "greetd":
+      stage_appearance(fork, root / session.lstrip("/") / "appearance", avatar)
+      original = omarchy_greetd(Path(args.system_root), session)
+      write(destination / "greetd.omarchy.toml", original)
+      write(destination / "greetd.toml", everest_greetd(original, session, account.pw_name))
+      write(destination / "manage", render((fork / "dev/macos/login-boot/manage").read_text(), values), executable=True)
+    else:
+      stage_plymouth(fork, root)
+      stage_sddm(fork, root, manifest.get("test_user"))
+    if avatar and machine.login != "greetd":
       face = root / FACES.lstrip("/") / f"{account.pw_name}.face.icon"
       face.parent.mkdir(parents=True)
       run(["magick", f"{avatar}[0]", "-auto-orient", "-strip", "-resize", "256x256^", "-gravity", "center",
            "-extent", "256x256", f"PNG:{face}"])
       face.chmod(0o644)
-    write(destination / "optional" / PurePosixPath(AUTOLOGIN_CONFIG).name, "[Autologin]\nUser=\nSession=\n")
-    write(destination / "optional/session", "everest\n")
+    if machine.login == "sddm":
+      write(destination / "optional" / PurePosixPath(AUTOLOGIN_CONFIG).name, "[Autologin]\nUser=\nSession=\n")
     for path in destination.rglob("*"):
       path.chmod(0o755 if path.is_dir() or path.stat().st_mode & 0o100 else 0o644)
     blocks, skipped = command_blocks(destination, session, account.pw_name, avatar,
                                      (Path(FACES) / f"{account.pw_name}.face.icon").exists(),
                                      current_plymouth_theme(Path(args.system_root) / "etc/plymouth/plymouthd.conf"),
-                                     rebuild_command(), machine, (Path(args.system_root) / DEFAULT_SESSION.lstrip("/")).exists())
+                                     rebuild_command(), machine)
     text = document(blocks, skipped)
     text += (f"\nStaged {datetime.datetime.now().astimezone().isoformat(timespec='seconds')} for {account.pw_name}, "
              f"native bundle {manifest.get('bundle_id', 'unknown')} (source {str(manifest.get('source_commit', 'unknown'))[:9]}).\n")
