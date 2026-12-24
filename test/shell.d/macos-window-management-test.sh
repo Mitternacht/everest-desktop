@@ -220,6 +220,65 @@ fullscreen(chromium, 0)
 moves = find("move")
 assert(#moves == 1 and moves[1].window == chromium and moves[1].workspace == "1" and moves[1].follow == false, "leaving full screen out of sight moved the view")
 assert(#find("focus") == 0, "leaving full screen out of sight focused another Space")
+
+-- The same half again steps through its shares, and any other key starts over
+-- at half.
+assert(M.next_share("left", nil, nil) == 1 / 2 and M.next_share("left", "left", 1 / 2) == 2 / 3, "the first press is not a half, or the second not two thirds")
+assert(M.next_share("left", "left", 2 / 3) == 1 / 3 and M.next_share("left", "left", 1 / 3) == 1 / 2, "the shares do not come round again")
+assert(M.next_share("right", "left", 2 / 3) == 1 / 2 and M.next_share("fill", "fill", 1 / 2) == 1 / 2, "another zone did not start at half")
+local wide, narrow = M.frame(area, "left", gaps, 2 / 3), M.frame(area, "right", gaps, 1 / 3)
+assert(wide.x == 1930 and narrow.x == wide.x + wide.w + 10 and narrow.x + narrow.w == 3830, "two thirds and a third do not fill the screen together")
+assert(math.abs(wide.w - 2 * narrow.w) <= 12, "the shares are not thirds")
+
+-- Where a window stands is read off its frame, and taking it to a display of
+-- another size keeps its zone and share, and the size it returns to fits.
+local small = { name = "DP-2", x = 3840, y = 0, width = 1280, height = 800, scale = 1, transform = 0, reserved = { left = 0, top = 28, right = 0, bottom = 0 } }
+local spot = M.frame(M.area(monitor), "right", gaps, 2 / 3)
+local travels = { address = "0xe", floating = true, fullscreen = 0, monitor = monitor, at = { x = 2000, y = 100 }, size = { x = 1500, y = 900 } }
+windows["0xe"] = travels
+-- Tiled from its own size, as a first press would.
+M.tile("right", "0xe")()
+travels.at, travels.size = { x = spot.x, y = spot.y }, { x = spot.w, y = spot.h }
+local zone, share = M.zone_of(travels)
+assert(zone == "right" and share == 2 / 3, "the zone and share of a tiled window were not recognised")
+dispatched = {}
+M.cross(travels, function() travels.monitor = small end)
+spot = M.frame(M.area(small), "right", gaps, 2 / 3)
+assert(dispatched[1].spec.x == spot.w and dispatched[1].spec.y == spot.h and dispatched[2].spec.x == spot.x, "a tiled window lost its zone on the other display")
+dispatched = {}
+M.tile("restore", "0xe")()
+assert(dispatched[1].spec.x == 1260 and dispatched[1].spec.y == 752 and dispatched[2].spec.x == 3850, "Return to Previous Size sent the window back to the display it left, or did not fit it")
+dispatched = {}
+M.cross(travels, function() end)
+assert(#dispatched == 0, "a window that stayed on its display was moved")
+windows["0xe"] = nil
+
+-- Window control: where the keys take a window and which Space they lead to.
+o.workspaces.move_window_to_monitor = function() return function() end end
+local C = dofile(root .. "/default/hypr/macos-window-control.lua")
+local function box(x, y, w, h) return { x = x, y = y, w = w, h = h } end
+
+assert(C.nudged(box(2000, 100, 400, 300), area, "left", 10).x == 1960, "a step to the left is not a step")
+assert(C.nudged(box(1950, 100, 400, 300), area, "left", 10).x == 1930, "a window did not stop at the margin")
+assert(C.nudged(box(1900, 100, 400, 300), area, "left", 10).x == 1900, "a window beyond the margin was pulled back")
+assert(C.nudged(box(1950, 100, 400, 300), area, "left", 10, true).x == 1910, "a window stopped at an edge another display lies beyond")
+
+local sized = C.resized(box(2000, 100, 400, 300), area, "right", 10)
+assert(sized.x == 2000 and sized.w == 440, "a window in the open did not grow to the right")
+sized = C.resized(box(3430, 100, 400, 300), area, "right", 10)
+assert(sized.x == 3390 and sized.x + sized.w == 3830, "a window against the right edge did not grow to the left")
+sized = C.resized(box(3430, 100, 400, 300), area, "left", 10)
+assert(sized.x == 3470 and sized.x + sized.w == 3830, "a window against the right edge left it as it shrank")
+sized = C.resized(box(2000, 100, 260, 300), area, "left", 10)
+assert(sized.w == 240, "a window shrank below the least size")
+assert(C.resized(box(2000, 100, 200, 300), area, "left", 10).w == 200, "a window already smaller than that was made larger")
+
+assert(C.beside(3, { 1, 3, 6 }, 1, 1, 10, true) == 6 and C.beside(3, { 1, 3, 6 }, -1, 1, 10, true) == 1, "the next Space is not the nearest one")
+assert(C.beside(6, { 1, 3, 6 }, 1, 1, 10, true) == 7, "there is no way past the last Space")
+assert(C.beside(6, { 1, 3, 6 }, 1, 1, 10, false) == nil, "an empty Space led to another empty one")
+assert(C.beside(10, { 10 }, 1, 1, 10, true) == nil and C.beside(11, { 11 }, -1, 11, 20, true) == nil, "a step left the display's own Spaces")
+assert(C.fresh({ 11, 13 }, 11, 20) == 14 and C.fresh({ 11, 12, 20 }, 11, 20) == 13, "a new Space did not come after the last, or in the first gap")
+assert(C.fresh({ 1, 2, 3 }, 1, 3) == nil, "a new Space was made where none is free")
 LUA
 then
   fail "Halves, quarters and full-screen Spaces lay out and move Spaces as on a Mac"

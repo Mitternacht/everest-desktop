@@ -209,4 +209,7 @@ else
   end)
 end
 
+-- The keyboard's way round windows and Spaces, Mission Control included.
+require("default.hypr.macos-window-control").setup()
+
 return M

@@ -37,6 +37,11 @@ local GRID = {
 }
 M.zones = GRID
 
+-- What a half takes when its chord is pressed again: two thirds, a third, and
+-- the half once more.
+local HALVES = { left = true, right = true, top = true, bottom = true }
+local SHARES = { 1 / 2, 2 / 3, 1 / 3 }
+
 -- A window's content box before it was tiled, and the zone it was tiled to,
 -- by address. A config reload forgets them; the windows stay where they are.
 local remembered = {}
@@ -48,6 +53,9 @@ local closing = {}
 -- What the Dock publishes per monitor name: its edge, the band it keeps out
 -- along it, and its app icons by window address.
 local docks = {}
+-- Windows tiled straight out of zoom, which the Dock tucks itself away for:
+-- { zone, share } by address until the Dock says it is back.
+local waiting = {}
 
 local function plugin(name)
   local plugins = type(hl.plugin) == "table" and hl.plugin or {}
@@ -59,42 +67,47 @@ local function selector(window)
 end
 
 -- Splits a span into two cells with a gap between them, in whole pixels, and
--- a margin at each end: { { from, to }, { from, to } }.
-local function cells(start, length, outer, inner)
+-- a margin at each end: { { from, to }, { from, to } }. `share` is the first
+-- cell's part of it.
+local function cells(start, length, outer, inner, share)
   local first = start + outer
   local last = start + length - outer
-  local split = first + math.floor((last - first - inner) / 2)
+  local split = first + math.floor((last - first - inner) * share)
   return { { first, split }, { split + inner, last } }
 end
 
 -- The frame, titlebar included, a zone gives a window in an area. A Mac keeps
--- a margin around tiled windows and between them; these follow the gaps.
-function M.frame(area, zone, gaps)
+-- a margin around tiled windows and between them; these follow the gaps. A
+-- half takes `share` of the area where one is given.
+function M.frame(area, zone, gaps, share)
   local spec = GRID[zone]
   if not spec or not area then
     return nil
   end
 
-  local columns = cells(area.x, area.width, gaps.outer, gaps.inner)
-  local rows = cells(area.y, area.height, gaps.outer, gaps.inner)
+  local across, down = 1 / 2, 1 / 2
+  if share and HALVES[zone] then
+    local first = (zone == "left" or zone == "top") and share or 1 - share
+    if zone == "left" or zone == "right" then across = first else down = first end
+  end
+  local columns = cells(area.x, area.width, gaps.outer, gaps.inner, across)
+  local rows = cells(area.y, area.height, gaps.outer, gaps.inner, down)
   local x1, x2 = columns[spec[1] + 1][1], columns[spec[1] + spec[3]][2]
   local y1, y2 = rows[spec[2] + 1][1], rows[spec[2] + spec[4]][2]
   return { x = x1, y = y1, w = x2 - x1, h = y2 - y1 }
 end
 
-local function gaps()
+function M.gaps()
   local outer = hl.get_config("general.gaps_out")
   local inner = hl.get_config("general.gaps_in")
   outer = type(outer) == "table" and (outer.top or 0) or tonumber(outer) or 0
   inner = type(inner) == "table" and (inner.top or 0) or tonumber(inner) or 0
   return { outer = outer, inner = inner * 2 }
 end
+local gaps = M.gaps
 
--- The part of a monitor a tiled window may cover: clear of the bar's
--- reserved edge and of a Dock that stays out. The Dock reserves nothing (it
--- places itself from the reserved edges), so windows the user drags under it
--- stay there; one that is tiled, or opens, does not go under it.
-function M.area(monitor)
+-- A monitor's whole rect in layout coordinates.
+function M.screen(monitor)
   if not monitor or not monitor.width then
     return nil
   end
@@ -104,13 +117,25 @@ function M.area(monitor)
   if (monitor.transform or 0) % 2 == 1 then
     width, height = height, width
   end
+  return { x = monitor.x or 0, y = monitor.y or 0, width = width, height = height }
+end
+
+-- The part of a monitor a tiled window may cover: clear of the bar's
+-- reserved edge and of a Dock that stays out. The Dock reserves nothing (it
+-- places itself from the reserved edges), so windows the user drags under it
+-- stay there; one that is tiled, or opens, does not go under it.
+function M.area(monitor)
+  local screen = M.screen(monitor)
+  if not screen then
+    return nil
+  end
 
   local reserved = monitor.reserved or {}
   local area = {
-    x = (monitor.x or 0) + (reserved.left or 0),
-    y = (monitor.y or 0) + (reserved.top or 0),
-    width = width - (reserved.left or 0) - (reserved.right or 0),
-    height = height - (reserved.top or 0) - (reserved.bottom or 0),
+    x = screen.x + (reserved.left or 0),
+    y = screen.y + (reserved.top or 0),
+    width = screen.width - (reserved.left or 0) - (reserved.right or 0),
+    height = screen.height - (reserved.top or 0) - (reserved.bottom or 0),
   }
 
   local dock = docks[monitor.name]
@@ -147,6 +172,98 @@ local function place(window, frame)
   set_content_box(window, frame)
 end
 
+-- Where a window stands now, titlebar included.
+local function frame_of(window)
+  local framed = plugin("frame")
+  return framed and framed({ window = selector(window) }) or content_box(window)
+end
+M.frame_of = frame_of
+
+-- Moves or sizes a window by hand from the keyboard. It is no longer tiled,
+-- but Return to Previous Size still knows what it was before.
+function M.adjust(window, frame)
+  remembered[window.address] = remembered[window.address] or content_box(window)
+  tiled[window.address] = nil
+  place(window, frame)
+end
+
+-- The zone a floating window fills, and its share of the area where that zone
+-- is a half: "left", 2 / 3. Read off where the window stands, so it holds for
+-- windows dropped at an edge and stops holding once one is moved. Nil for a
+-- window that stands freely.
+function M.zone_of(window)
+  local area = window and window.floating and (window.fullscreen or 0) == 0 and M.area(window.monitor)
+  if not area then
+    return nil
+  end
+
+  local frame, spacing = frame_of(window), gaps()
+  local function fits(zone, share)
+    local spot = M.frame(area, zone, spacing, share)
+    return math.abs(spot.x - frame.x) <= 2 and math.abs(spot.y - frame.y) <= 2
+      and math.abs(spot.w - frame.w) <= 2 and math.abs(spot.h - frame.h) <= 2
+  end
+  for zone in pairs(GRID) do
+    for _, share in ipairs(HALVES[zone] and SHARES or { 1 / 2 }) do
+      if fits(zone, share) then
+        return zone, share
+      end
+    end
+  end
+  return nil
+end
+
+-- The share a half's chord gives a window: half, or the next one along when
+-- the window already stands there.
+function M.next_share(zone, now, share)
+  if not HALVES[zone] or zone ~= now then
+    return SHARES[1]
+  end
+  for index, candidate in ipairs(SHARES) do
+    if candidate == share then
+      return SHARES[index % #SHARES + 1]
+    end
+  end
+  return SHARES[1]
+end
+
+-- A box from one display's area at the same place in another's: as far along
+-- the room around it, and no larger than fits there.
+function M.fitted(box, from, to, margin)
+  local function along(at, size, first, length, other_first, other_length)
+    local fitting = math.min(size, other_length - margin * 2)
+    local room = length - margin * 2 - size
+    local share = room > 0 and math.max(0, math.min(1, (at - first - margin) / room)) or 0
+    return other_first + margin + math.floor((other_length - margin * 2 - fitting) * share), fitting
+  end
+  local x, w = along(box.x, box.w, from.x, from.width, to.x, to.width)
+  local y, h = along(box.y, box.h, from.y, from.height, to.y, to.height)
+  return { x = x, y = y, w = w, h = h }
+end
+
+-- Takes a floating window to another display with `cross`. A window in a zone
+-- fills the same zone there, and any other one fits; so does the size it
+-- returns to.
+function M.cross(window, cross)
+  local from = window and window.floating and (window.fullscreen or 0) == 0 and M.area(window.monitor)
+  local origin, frame, zone, share
+  if from then
+    origin, frame = window.monitor.name, frame_of(window)
+    zone, share = M.zone_of(window)
+  end
+  cross()
+
+  local moved = from and hl.get_window(selector(window))
+  local to = moved and moved.monitor and moved.monitor.name ~= origin and M.area(moved.monitor)
+  if not to then
+    return
+  end
+  local spacing = gaps()
+  local previous = remembered[moved.address]
+  remembered[moved.address] = previous and M.fitted(previous, from, to, spacing.outer)
+  place(moved, zone and M.frame(to, zone, spacing, share) or M.fitted(frame, from, to, spacing.outer))
+end
+
 -- A window that opens floating where the Dock stays out ends above it: one
 -- reaching into the Dock's band is lifted clear, and shortened only when it
 -- would not fit between the bar and the Dock. Only as it opens; the user may
@@ -161,8 +278,7 @@ function M.keep_clear(window)
     return false
   end
 
-  local framed = plugin("frame")
-  local frame = framed and framed({ window = selector(window) }) or content_box(window)
+  local frame = frame_of(window)
   local margin = gaps().outer
   local target = { x = frame.x, y = frame.y, w = frame.w, h = frame.h }
   if dock.edge == "bottom" then
@@ -186,18 +302,20 @@ end
 
 -- Tiles only floating windows: a tiled workspace already lays its windows out.
 -- A zoomed window comes out of zoom first; a full-screen one stays.
-local function tile(window, zone, monitor)
+local function tile(window, zone, monitor, share)
   if not window or not window.floating or (window.fullscreen or 0) >= 2 then
     return false
   end
 
-  local frame = M.frame(M.area(monitor or window.monitor), zone, gaps())
+  local frame = M.frame(M.area(monitor or window.monitor), zone, gaps(), share)
   if not frame then
     return false
   end
 
+  waiting[window.address] = nil
   if (window.fullscreen or 0) == 1 then
     hl.dispatch(hl.dsp.window.fullscreen({ mode = "maximized", action = "unset", window = window }))
+    waiting[window.address] = { zone = zone, share = share }
   end
   if not tiled[window.address] then
     remembered[window.address] = content_box(window)
@@ -205,6 +323,40 @@ local function tile(window, zone, monitor)
   tiled[window.address] = zone
   place(window, frame)
   return true
+end
+
+-- On a tiled Space the layout decides how large a window is, so a zone means
+-- the side of the layout the window goes to, and Fill zooms it.
+local SIDES = {
+  left = { "l" },
+  right = { "r" },
+  top = { "u" },
+  bottom = { "d" },
+  ["top-left"] = { "l", "u" },
+  ["top-right"] = { "r", "u" },
+  ["bottom-left"] = { "l", "d" },
+  ["bottom-right"] = { "r", "d" },
+}
+M.sides = SIDES
+
+local function arrange(window, what)
+  local mode = window.fullscreen or 0
+  if mode >= 2 then
+    return
+  end
+  if what == "fill" or what == "restore" then
+    if (mode == 1) ~= (what == "fill") then
+      hl.dispatch(hl.dsp.window.fullscreen({ mode = "maximized", action = what == "fill" and "set" or "unset", window = window }))
+    end
+    return
+  end
+
+  if mode == 1 and SIDES[what] then
+    hl.dispatch(hl.dsp.window.fullscreen({ mode = "maximized", action = "unset", window = window }))
+  end
+  for _, side in ipairs(SIDES[what] or {}) do
+    hl.dispatch(hl.dsp.window.move({ direction = side, window = window }))
+  end
 end
 
 -- Return to Previous Size: the box the window had before it was first tiled.
@@ -226,8 +378,8 @@ local function center(window)
   if not area then
     return false
   end
-  local framed = plugin("frame")
-  local frame = framed and framed({ window = selector(window) }) or content_box(window)
+  remembered[window.address] = remembered[window.address] or content_box(window)
+  local frame = frame_of(window)
   place(window, {
     x = area.x + math.floor((area.width - frame.w) / 2),
     y = area.y + math.max(0, math.floor((area.height - frame.h) / 2)),
@@ -240,7 +392,11 @@ end
 -- A tiled window dragged by its titlebar takes back its own size first, under
 -- the pointer at the same place along its width, as on a Mac.
 local function drag_start(window)
-  if not window or not tiled[window.address] then
+  if not window then
+    return
+  end
+  if not tiled[window.address] then
+    remembered[window.address] = nil
     return
   end
   local box = remembered[window.address]
@@ -435,12 +591,18 @@ local function recover_spaces()
 end
 
 local function space_of(id)
-  for _, record in pairs(spaces) do
+  for address, record in pairs(spaces) do
     if record.space == id then
-      return record
+      return record, address
     end
   end
   return nil
+end
+
+-- The window whose full-screen Space this is, if it is one.
+function M.fullscreen_window(id)
+  local _, address = space_of(id)
+  return address and hl.get_window("address:" .. address) or nil
 end
 
 -- A window gone full screen moves to a Space of its own, just right of the
@@ -554,6 +716,7 @@ local function closed(window)
   end
   remembered[window.address] = nil
   tiled[window.address] = nil
+  waiting[window.address] = nil
 end
 
 -- Minimize ---------------------------------------------------------------
@@ -610,21 +773,25 @@ local function literal(value)
 end
 
 -- What the green traffic light's menu and the chords do to a window: a zone,
--- "center", "restore" or "fullscreen".
+-- "center", "restore" or "fullscreen". The menu names its window and always
+-- gives it a plain half; a chord takes the focused one, and pressed again
+-- gives a half its next share.
 function M.tile(what, address)
   return action(function()
     local window = target(address)
     if not window then
       return
     end
-    if what == "restore" then
+    if what == "fullscreen" then
+      hl.dispatch(hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle", window = window }))
+    elseif not window.floating then
+      arrange(window, what)
+    elseif what == "restore" then
       restore(window)
     elseif what == "center" then
       center(window)
-    elseif what == "fullscreen" then
-      hl.dispatch(hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle", window = window }))
     else
-      tile(window, what)
+      tile(window, what, nil, not address and M.next_share(what, M.zone_of(window)) or nil)
     end
   end, "everest_windows.tile(" .. literal(what) .. (address and ", " .. literal(address) or "") .. ")")
 end
@@ -648,7 +815,22 @@ end
 -- each window's app icon, in layout coordinates.
 function M.dock(monitor, edge, band, icons)
   return function()
+    local before = docks[monitor]
     docks[monitor] = { edge = edge, band = band, icons = icons or {} }
+    if (tonumber(band) or 0) <= 0 or (before and before.band == band) then
+      return
+    end
+    for address, spot in pairs(waiting) do
+      local window = hl.get_window("address:" .. address)
+      if not window then
+        waiting[address] = nil
+      elseif window.monitor and window.monitor.name == monitor then
+        if tiled[address] == spot.zone then
+          tile(window, spot.zone, nil, spot.share)
+        end
+        waiting[address] = nil
+      end
+    end
   end
 end
 
@@ -662,6 +844,7 @@ end
 -- Chords: the system's quick actions plane, with arrows for halves as a Mac's
 -- Control-Globe-arrows, and the quarters, Fill and the way back where
 -- window tilers on the Mac keep them.
+-- Pressing a half again gives it two thirds of the screen, then a third.
 local function bind_chords()
   o.bind("SUPER + CTRL + ALT + LEFT", "Tile window to the left half", M.tile("left"))
   o.bind("SUPER + CTRL + ALT + RIGHT", "Tile window to the right half", M.tile("right"))
@@ -672,6 +855,7 @@ local function bind_chords()
   o.bind("SUPER + CTRL + ALT + J", "Tile window to the bottom-left quarter", M.tile("bottom-left"))
   o.bind("SUPER + CTRL + ALT + K", "Tile window to the bottom-right quarter", M.tile("bottom-right"))
   o.bind("SUPER + CTRL + ALT + RETURN", "Fill the screen with the window", M.tile("fill"))
+  o.bind("SUPER + CTRL + ALT + SPACE", "Center window", M.tile("center"))
   o.bind("SUPER + CTRL + ALT + BACKSPACE", "Return window to its previous size", M.tile("restore"))
 end
 
