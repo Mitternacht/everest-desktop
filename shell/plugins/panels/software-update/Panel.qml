@@ -223,8 +223,9 @@ Item {
     radius: height / 2
     activeFocusOnTab: visible && enabled
     opacity: enabled ? 1 : 0.45
-    color: prominent
-      ? Util.alpha(Commons.Color.accent, pillMouse.containsMouse ? 1 : 0.88)
+    color: pillPad.glass ? "transparent" : tone
+    readonly property color tone: prominent
+      ? pillPad.glass ? Style.legibleFill(Style.glassAccent(Commons.Color.accent), "#ffffff") : Util.alpha(Commons.Color.accent, pillMouse.containsMouse ? 1 : 0.88)
       // On glass, with its module's fill under it, it lifts the glass behind
       // its label no more than Style.glassFillLimit.
       : Util.alpha(Commons.Color.foreground, root.opticalMaterial ? (pillMouse.containsMouse ? 0.08 : 0.05) : pillMouse.containsMouse ? 0.18 : 0.11)
@@ -236,12 +237,19 @@ Item {
     Keys.onEnterPressed: clicked()
     Keys.onSpacePressed: clicked()
 
+    GlassPad {
+      id: pillPad
+      visible: glass
+      mouse: pillMouse
+      fill: pill.tone
+    }
+
     Label {
       id: pillLabel
       anchors.centerIn: parent
       text: pill.text
       font.weight: Font.DemiBold
-      color: pill.prominent ? Commons.Color.background : Commons.Color.foreground
+      color: !pill.prominent ? Commons.Color.foreground : pillPad.glass ? "#ffffff" : Commons.Color.background
     }
 
     MouseArea {

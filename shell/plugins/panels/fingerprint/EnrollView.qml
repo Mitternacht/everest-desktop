@@ -13,10 +13,17 @@ Item {
 
   signal closeRequested()
 
-  // The scrim is near-black whatever the theme, so this palette is fixed.
-  readonly property color onScrimDim: Qt.rgba(1, 1, 1, 0.6)
-  readonly property color onScrimUrgent: "#ff6b6b"
-  readonly property color tone: ctl.phase === "failed" ? onScrimUrgent : Commons.Color.accent
+  // It stands on glass, which follows the theme; `printPlate` and `statusPlate`
+  // are where that glass goes.
+  property bool onGlass: false
+  readonly property Item printPlate: printRoom
+  readonly property Item statusPlate: statusRoom
+
+  // The scrim is near-black whatever the theme, so its palette is fixed.
+  readonly property color ink: onGlass ? Commons.Color.foreground : "white"
+  readonly property color onScrimDim: Util.alpha(ink, onGlass ? Style.glassSecondaryOpacity : 0.6)
+  readonly property color onScrimUrgent: onGlass ? Style.legibleInk(Commons.Color.urgent, ink, true) : "#ff6b6b"
+  readonly property color tone: ctl.phase === "failed" ? onScrimUrgent : onGlass ? Style.legibleInk(Commons.Color.accent, ink, true) : Commons.Color.accent
 
   readonly property string retryText: {
     switch (ctl.hint) {
@@ -139,6 +146,13 @@ Item {
       width: Style.space(264)
       height: width
 
+      Item {
+        id: printRoom
+        anchors.centerIn: parent
+        width: parent.width * 1.42
+        height: width
+      }
+
     Item {
       id: whorl
 
@@ -191,7 +205,7 @@ Item {
 
           ShapePath {
             strokeWidth: 1
-            strokeColor: Qt.rgba(1, 1, 1, 0.3)
+            strokeColor: Util.alpha(view.ink, 0.3)
             fillColor: "transparent"
             capStyle: ShapePath.RoundCap
             PathSvg { path: ridge.modelData.path }
@@ -239,16 +253,31 @@ Item {
           y: { const _ = view.frame; return Math.random() * stage.height }
           width: { const _ = view.frame; return Style.space(6) + Math.random() * Style.space(90) }
           height: Math.max(1, Style.space(1))
-          color: "white"
+          color: view.ink
           opacity: { const _ = view.frame; return Math.random() * 0.5 * view.noise }
         }
       }
+    }
+
+    // Room for the round of glass, which reaches past the print.
+    Item {
+      width: 1
+      height: Style.space(44)
+      visible: view.onGlass
     }
 
     Text {
       textFormat: Text.PlainText
       anchors.horizontalCenter: parent.horizontalCenter
       width: Math.min(view.width - Style.space(48), Style.space(520))
+
+      Item {
+        id: statusRoom
+        anchors.centerIn: parent
+        width: parent.contentWidth + Style.space(44)
+        height: parent.contentHeight + Style.space(22)
+        visible: view.statusText !== ""
+      }
       // Hold the line's height while it is empty, so the print never shifts.
       text: view.statusText !== "" ? view.statusText : " "
       opacity: { const _ = view.frame; return view.noise > 0 && Math.random() < 0.5 ? 0.3 : 1 }

@@ -8,6 +8,7 @@ import QtQuick
 import Quickshell
 import qs.Commons
 import qs.Commons as Commons
+import qs.Ui
 import qs.plugins.voice.effects
 
 Item {
@@ -27,6 +28,8 @@ Item {
   readonly property color phaseColor: hud ? hud.phaseColor : Commons.Color.accent
   readonly property color ink: hud ? hud.ink : Commons.Color.popups.text
   readonly property color mist: hud ? hud.mist : Commons.Color.background
+  readonly property bool onGlass: !!hud && hud.onGlass === true
+  readonly property var plates: [ringRoom, wordsRoom]
 
   readonly property int haloSize: Style.space(104)
   readonly property int ringRadius: Style.space(18)
@@ -59,8 +62,32 @@ Item {
       yScale: effect.stageScale
     }
 
+    // ── Glass ──────────────────────────────────────────────────────────────
+    // On liquid glass the ring stands on a round lens and its words on a
+    // capsule beside it, two drops of one glass, and need no mist.
+    Item {
+      id: ringRoom
+      readonly property real radius: width / 2
+      visible: effect.onGlass
+      anchors.centerIn: glow
+      width: glow.width * 0.94
+      height: width
+    }
+    Item {
+      id: wordsRoom
+      readonly property real radius: Math.min(height / 2, Style.space(24))
+      visible: effect.onGlass && wordsWide.value > 1
+      anchors.right: kicker.right
+      anchors.rightMargin: -Style.space(20)
+      anchors.verticalCenter: glow.verticalCenter
+      width: wordsWide.value + Style.space(40)
+      height: wordsMist.tall + Style.space(26)
+      GlassSpring { id: wordsWide; target: wordsMist.wide; rate: 20; firmness: 0.6; precision: 0.1 }
+    }
+
     // ── Mist ───────────────────────────────────────────────────────────────
     Mist {
+      visible: !effect.onGlass
       tint: effect.mist
       peak: 0.72
       anchors.centerIn: glow
@@ -70,6 +97,7 @@ Item {
 
     Mist {
       id: wordsMist
+      visible: !effect.onGlass
       tint: effect.mist
       peak: 0.78
       readonly property real wide: Math.max(kicker.width, effect.hasCaption ? captionText.contentWidth : 0)
@@ -383,7 +411,7 @@ Item {
       font.family: Style.font.family
       font.pixelSize: Style.font.body
       lineHeight: 1.25
-      color: effect.captionIsReply ? effect.ink : Util.alpha(effect.ink, 0.82)
+      color: effect.captionIsReply ? effect.ink : Util.alpha(effect.ink, Style.secondaryOpacity(effect.onGlass, 0.82))
       style: Text.Outline
       styleColor: Util.alpha(effect.mist, 0.55)
       opacity: effect.hasCaption ? 1 : 0

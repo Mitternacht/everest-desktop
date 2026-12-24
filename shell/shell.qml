@@ -418,6 +418,10 @@ ShellRoot {
       && manifest.kinds.indexOf(kind) !== -1
   }
 
+  function publicMaterials() {
+    return { layerGeometry: Util.layerGeometry(shell) }
+  }
+
   function pluginHasBarCapabilities(manifest) {
     return shell.manifestHasKind(manifest, "bar")
   }
@@ -693,6 +697,7 @@ ShellRoot {
         ? shell.pluginAppLibraryFor(cacheKey, key) : null,
       bar: shell.pluginBarStateFor(cacheKey, key),
       barConfig: shell.publicBarConfig(),
+      materials: shell.publicMaterials(),
       idleConfig: shell.publicIdleConfigFor(manifest),
       _serviceLookup: function(requestedId) {
         return allowOwnService ? shell.pluginServiceFor(key, requestedId) : null
@@ -790,6 +795,7 @@ ShellRoot {
     var api = pluginShellApiComponent.createObject(null, {
       pluginId: target,
       barConfig: shell.publicBarConfig(),
+      materials: shell.publicMaterials(),
       _summon: function(requestedId, payloadJson) {
         if (!owns(requestedId)
             && !shell.pluginCloneMaySummon(currentManifest(), requestedId)) return false
@@ -961,10 +967,13 @@ ShellRoot {
       var descriptor = _pluginShellApiDescriptors[shellKey]
       var shellManifest = descriptor ? plugins[descriptor.pluginId] : null
       shellApi.barConfig = shell.publicBarConfig()
+      shellApi.materials = shell.publicMaterials()
       shellApi.idleConfig = shell.publicIdleConfigFor(shellManifest)
     }
-    for (var entryKey in _pluginBarEntryShellApis)
+    for (var entryKey in _pluginBarEntryShellApis) {
       _pluginBarEntryShellApis[entryKey].barConfig = shell.publicBarConfig()
+      _pluginBarEntryShellApis[entryKey].materials = shell.publicMaterials()
+    }
   }
 
   // Reassigned as each service registers, so a binding that reads this before
@@ -1547,10 +1556,24 @@ ShellRoot {
       required property string sourceUrl
       // The manifest can be replaced on a rescan without the entry changing.
       readonly property var manifest: shell.pluginRegistry.installedPlugins[pluginId]
+      // A closed panel stays loaded for the moment it says it is still
+      // `leaving`: its glass pours away, and its window with it.
+      property bool lingers: false
+      property Connections leavingWatch: Connections {
+        target: panelEntry.panelLoader.item
+        ignoreUnknownSignals: true
+        function onLeavingChanged() {
+          if (target.leaving === true) panelEntry.lingers = true
+          else Qt.callLater(function() {
+            var item = panelEntry.panelLoader ? panelEntry.panelLoader.item : null
+            panelEntry.lingers = !!item && item.leaving === true
+          })
+        }
+      }
 
       property Loader panelLoader: Loader {
         source: panelEntry.sourceUrl
-        active: panelEntry.sourceUrl !== "" && ((panelEntry.keepLoaded && !shell.startupDeferring) || shell.openPanelIds[panelEntry.pluginId] === true)
+        active: panelEntry.sourceUrl !== "" && ((panelEntry.keepLoaded && !shell.startupDeferring) || shell.openPanelIds[panelEntry.pluginId] === true || panelEntry.lingers)
         asynchronous: true
         onLoaded: {
           if (!item) return

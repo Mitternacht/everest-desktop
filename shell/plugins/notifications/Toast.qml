@@ -254,7 +254,7 @@ Item {
   property bool liquid: false
   readonly property color plateFill: {
     var theme = Commons.Color.notifications.background
-    return liquid ? Util.alpha(theme, theme.a * 0.35) : theme
+    return liquid ? Util.alpha(theme, theme.a * 0.35) : glass ? theme : Style.plainFill(theme)
   }
 
   CardShadow {

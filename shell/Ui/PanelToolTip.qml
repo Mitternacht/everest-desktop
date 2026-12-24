@@ -31,9 +31,28 @@ ToolTip {
   padding: 0
 
   background: BorderSurface {
-    color: root.panelBackground
-    borderSpec: root.panelBorderSpec
-    radius: Style.cornerRadius
+    readonly property bool glass: plate.available
+    color: glass ? "transparent" : root.panelBackground
+    borderSpec: glass ? Border.none() : root.panelBorderSpec
+    radius: glass ? Math.min(height / 2, Style.space(12)) : Style.cornerRadius
+
+    GlassPlate {
+      id: plate
+      anchors.fill: parent
+      from: root.parent
+      corner: parent.radius
+      base: root.panelBackground
+      shadowSize: 6
+    }
+  }
+
+  // The glass swells into place under the words, and both only fade out.
+  enter: Transition {
+    NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Style.duration(plate.available ? 120 : 0); easing.type: Easing.OutCubic }
+    NumberAnimation { target: plate; property: "scale"; from: 0.9; to: 1; duration: Style.duration(plate.available ? 260 : 0); easing.type: Easing.OutBack; easing.overshoot: 1.6 }
+  }
+  exit: Transition {
+    NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Style.duration(plate.available ? 90 : 0); easing.type: Easing.OutCubic }
   }
 
   contentItem: Text {

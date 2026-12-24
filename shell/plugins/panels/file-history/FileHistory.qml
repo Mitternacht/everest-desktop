@@ -302,9 +302,9 @@ Item {
       width: Math.min(Style.space(1040), window.width - Style.gapsOut * 4)
       height: Math.min(Style.space(640), window.height - Style.gapsOut * 8)
       radius: Style.space(24)
-      // With blur off (Low Power Mode) no glass is drawn behind it, and the
-      // card is nearly solid where the theme's fill counts on blur.
-      color: Style.surfaceFill(Commons.Color.popups.background, Style.glassDrawn)
+      // With no glass drawn behind it (Low Power Mode, Liquid Glass off) the
+      // card is nearly solid where the theme's fill counts on it.
+      color: cardMaterial.liquidAvailable ? Commons.Color.popups.background : Style.plainFill(Commons.Color.popups.background)
       borderSpec: Border.surfaceSpec("popups", "border", Commons.Color.popups.border, Math.max(1, Style.space(2)))
 
       // Liquid glass brings its own rim from the compositor. On whether it is

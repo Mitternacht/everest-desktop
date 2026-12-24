@@ -167,9 +167,8 @@ Item {
   // a scrim would put the whole screen under glass, and Spotlight has none.
   // With blur off (Low Power Mode) there is no glass, and the card keeps the
   // theme's fill, made nearly solid where that counts on blur behind it.
-  readonly property bool layerGlass: Style.glassDrawn && !!shell && !!shell.shellConfig
-    && !!shell.shellConfig.materials && shell.shellConfig.materials.layerGeometry === true
-  readonly property bool glassCard: commandSurface && layerGlass
+  readonly property bool layerGlass: Style.glassDrawn && Util.layerGeometry(shell)
+  readonly property bool glassCard: layerGlass && (commandSurface || Style.liquidGlass)
   // Secondary text: the muted grey and a faint placeholder vanish where the
   // glass sits over a bright window, and the light theme's muted grey holds
   // only 4:1 on its solid card, so it keeps most of its ink on both
@@ -182,7 +181,7 @@ Item {
   property var selectedBorderSpec: Border.surfaceSpec("menu", "selected-border", selectedBorder, 0)
   readonly property real rowReservedBorderLeft: Border.left(selectedBorderSpec)
   readonly property real rowReservedBorderRight: Border.right(selectedBorderSpec)
-  readonly property int cornerRadius: commandSurface ? Style.space(24) : Style.cornerRadius
+  readonly property int cornerRadius: commandSurface || glassCard ? Style.space(24) : Style.cornerRadius
   property int contentMargin: Style.spacing.panelPadding
   property int headerHeight: Math.max(Style.space(commandSurface ? 48 : 34), Style.font.title + Style.spacing.controlPaddingY * 2)
   property int contentSpacing: Style.spacing.md
@@ -985,6 +984,7 @@ Item {
         var kbEntry = root.keybindingsEntries[Number(picked.itemId.substring(6))]
         applySerial = requestSerial
         opened = false
+        glass.vanish()
         filterText = ""
         if (kbEntry && kbEntry.dispatcher)
           Util.execArgv(["omarchy-menu-keybindings", "--dispatch", kbEntry.dispatcher, kbEntry.arg])
@@ -1019,6 +1019,7 @@ Item {
       var label = row.label
       applySerial = requestSerial
       opened = false
+      glass.vanish()
       filterText = ""
       if (root.appLibrary) root.appLibrary.launch(appId, label)
     } else {
@@ -1073,6 +1074,7 @@ Item {
   function applyDmenuSelection(value) {
     applySerial = requestSerial
     opened = false
+    glass.vanish()
     filterText = ""
     root.finishRequest(value)
   }
@@ -1082,6 +1084,7 @@ Item {
 
     applySerial = requestSerial
     opened = false
+    glass.vanish()
     filterText = ""
     root.runAction(action)
   }
@@ -1533,7 +1536,11 @@ Item {
   }
   OverlayWindow {
     id: panel
-    shown: root.opened && root.rowsLoaded
+    // On its way out it has let go of the keyboard and the pointer.
+    readonly property bool wanted: root.opened && root.rowsLoaded
+    shown: wanted || glass.present
+    shownKeyboardFocus: wanted ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    mask: Region { item: panel.wanted ? backdrop : null }
     WlrLayershell.namespace: "omarchy-menu"
 
     // The card opens centered exactly as always. The first search keystroke
@@ -1556,7 +1563,17 @@ Item {
     onShownChanged: if (!shown) { cardTop = -1; maxRowsHeight = -1 }
     onTargetScreenChanged: { cardTop = -1; maxRowsHeight = -1 }
 
+    OverlayGlass {
+      id: glass
+      layerWindow: panel
+      shell: root.shell
+      shown: panel.wanted
+      quick: true
+      GlassCard { item: card; radius: card.radius; active: root.glassCard }
+    }
+
     Rectangle {
+      id: backdrop
       anchors.fill: parent
       color: root.scrim
     }
@@ -1569,7 +1586,7 @@ Item {
     // Liquid glass brings its own rim, hairline and shadow from the compositor.
     CardShadow {
       anchors.fill: card
-      visible: root.glassCard && !cardMaterial.liquid
+      visible: root.glassCard && !glass.liquidAvailable
       casts: false
       radius: card.radius
     }
@@ -1583,22 +1600,23 @@ Item {
       y: panel.effectiveCardTop
       color: root.glassCard
         ? Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), Commons.Color.pickAlpha("glass.panel-alpha", Commons.Color.menu.background.a))
-        : Style.surfaceFill(root.background, Style.glassDrawn)
+        : Style.plainFill(root.background)
       borderSpec: root.glassCard ? Border.none() : root.borderSpec
       padding: root.contentMargin
+      // The rows are back at the top as soon as it closes: only the glass is
+      // to be seen leaving.
+      opacity: panel.wanted ? glass.reveal : 0
 
-      // On whether liquid glass is available rather than drawn right now: the
-      // material is active whenever this card shows, and the rim is not built
-      // and thrown away again on every open.
-      Loader { anchors.fill: parent; active: root.commandSurface && Style.glassDrawn && !cardMaterial.liquidAvailable; sourceComponent: GlassRim { radius: root.cornerRadius } }
+      Loader { anchors.fill: parent; active: root.commandSurface && Style.glassDrawn && !glass.liquidAvailable; sourceComponent: GlassRim { radius: root.cornerRadius } }
 
+      // Without the shell's own material the layer rule blurs what the card
+      // covers, square corners and all, unless it is told the card's shape.
       LayerMaterial {
-        id: cardMaterial
         layerWindow: panel
         regionItem: card
         shell: root.shell
         radius: card.radius
-        active: root.commandSurface && root.opened
+        active: root.commandSurface && root.opened && !glass.liquidAvailable
       }
 
       MouseArea {
@@ -1672,6 +1690,7 @@ Item {
 
         ConfirmDialog {
           id: deleteConfirm
+          behind: cardContent
 
           anchors.fill: parent
           opened: root.deleteConfirmOpen
@@ -1691,6 +1710,7 @@ Item {
       }
 
       Column {
+        id: cardContent
         anchors.fill: parent
         anchors.topMargin: card.contentTopInset
         anchors.rightMargin: card.contentRightInset

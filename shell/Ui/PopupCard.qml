@@ -4,18 +4,20 @@ import Quickshell.Hyprland
 import qs.Commons
 import qs.Commons as Commons
 
-PopupWindow {
+// The card of a bar widget: the media player, a tray menu. It stands on a layer
+// of its own (GlassPopup), so it is glass like the panels and pours out of the
+// widget it belongs to.
+GlassPopup {
   id: root
 
   required property Item anchorItem
   required property QtObject bar
   property var owner: null
   property int margin: Style.gapsOut
-  property int padding: Style.spacing.popupPadding
   property int contentWidth: Style.space(280)
   property int contentHeight: Style.space(200)
   property color borderColor: Commons.Color.popups.border
-  property var borderSpec: Border.localOrSurfaceSpec("popups", "border", borderColor, Commons.Color.popups.border, Math.max(1, Style.space(2)))
+  borderSpec: Border.localOrSurfaceSpec("popups", "border", borderColor, Commons.Color.popups.border, Math.max(1, Style.space(2)))
   property bool open: false
   property bool centerOnBar: false
   // "click" — uses HyprlandFocusGrab so clicking outside dismisses the popup.
@@ -25,7 +27,6 @@ PopupWindow {
   readonly property var coordinatorKey: owner || root
   readonly property var anchorWindow: anchorItem ? anchorItem.QsWindow.window : null
   readonly property var popupScreen: anchorWindow ? anchorWindow.screen : null
-  readonly property bool containsMouse: cardHover.hovered
   readonly property real screenW: popupScreen ? popupScreen.width : 0
   readonly property real screenH: popupScreen ? popupScreen.height : 0
   // Thickness of the painted bar strip on this screen, notch floor
@@ -66,15 +67,72 @@ PopupWindow {
     else root.open = false
   }
 
-  default property alias contentItem: contentHolder.children
+  // Where the widget stands. The bar's window lies along its edge of the
+  // screen, and any other window the widget is in tells where it lies itself.
+  function screenRectOf(item) {
+    var window = item ? item.QsWindow.window : null
+    if (!window) return Qt.rect(0, 0, 0, 0)
+    var at = window.contentItem.mapFromItem(item, 0, 0)
+    var x = window.layerLeft !== undefined ? window.layerLeft : bar && bar.position === "right" ? screenW - window.width : 0
+    var y = window.layerTop !== undefined ? window.layerTop : bar && bar.position === "bottom" ? screenH - window.height : 0
+    return Qt.rect(x + at.x, y + at.y, item.width, item.height)
+  }
 
-  visible: open || card.opacity > 0
-  color: "transparent"
-  // A closing card stays mapped until its fade ends; it must not take clicks
-  // meant for the bar underneath while it does.
-  mask: Region { item: root.open ? card : null }
-  implicitWidth: contentWidth
-  implicitHeight: contentHeight
+  TransformWatcher {
+    id: widgetPlace
+    a: root.anchorWindow ? root.anchorWindow.contentItem : null
+    b: root.anchorItem
+  }
+  // Follows the widget while the card is open and stays put on its way out.
+  readonly property rect widgetNow: {
+    // Read only to re-run when the widget moves.
+    // qmllint disable confusing-expression-statement
+    widgetPlace.transform
+    // qmllint enable confusing-expression-statement
+    return screenRectOf(anchorItem)
+  }
+  property rect widgetRect: Qt.rect(0, 0, 0, 0)
+  Binding on widgetRect { when: root.open; value: root.widgetNow; restoreMode: Binding.RestoreNone }
+
+  screen: popupScreen
+  shell: bar && bar.shell ? bar.shell : null
+  beside: anchorWindow
+  // Each card has a layer name of its own, or two of them on their way in and
+  // out would write each other's glass.
+  property string part: ""
+  surface: "everest-popup-" + (triggerMode === "hover" ? "hover-" : "card-")
+    + String(owner && owner.moduleName ? owner.moduleName : "widget").replace(/[^A-Za-z0-9_.-]/g, "-") + (part ? "-" + part : "")
+  shown: open
+  padding: Style.spacing.popupPadding
+  corner: Math.max(Style.cornerRadius, Style.liquidGlass ? Style.space(14) : 0)
+  cardWidth: contentWidth
+  cardHeight: contentHeight
+  from: !bar || bar.position === "top" ? Item.Top
+    : bar.position === "bottom" ? Item.Bottom
+    : bar.position === "left" ? Item.Left : Item.Right
+  // A bead on the widget, no larger than the bar is thick.
+  origin: {
+    var size = Math.min(widgetRect.width, widgetRect.height)
+    return Qt.rect(widgetRect.x + (widgetRect.width - size) / 2, widgetRect.y + (widgetRect.height - size) / 2, size, size)
+  }
+
+  readonly property bool besideBar: !!bar && (bar.position === "left" || bar.position === "right")
+  cardX: {
+    if (!bar) return 0
+    var x = bar.position === "left" ? barThickness + margin
+      : bar.position === "right" ? screenW - barThickness - margin - contentWidth
+      : centerOnBar ? (screenW - contentWidth) / 2
+      : widgetRect.x + (widgetRect.width - contentWidth) / 2
+    return Math.round(besideBar ? x : Math.max(margin, Math.min(x, screenW - contentWidth - margin)))
+  }
+  cardY: {
+    if (!bar) return 0
+    var y = bar.position === "top" ? barThickness + margin
+      : bar.position === "bottom" ? screenH - barThickness - margin - contentHeight
+      : centerOnBar ? (screenH - contentHeight) / 2
+      : widgetRect.y + (widgetRect.height - contentHeight) / 2
+    return Math.round(besideBar ? Math.max(margin, Math.min(y, screenH - contentHeight - margin)) : y)
+  }
 
   onOpenChanged: {
     if (!bar) return
@@ -90,117 +148,5 @@ PopupWindow {
     active: root.open && root.triggerMode === "click"
     windows: root.anchorWindow ? [root, root.anchorWindow] : [root]
     onCleared: root.close()
-  }
-
-  anchor {
-    window: anchorItem ? anchorItem.QsWindow.window : null
-    adjustment: PopupAdjustment.Slide
-    edges: Edges.Top | Edges.Left
-    gravity: Edges.Bottom | Edges.Right
-    rect.width: 1
-    rect.height: 1
-
-    onAnchoring: {
-      if (!root.anchorItem || !root.bar) return
-
-      var target = root.anchorItem
-      var popupWidth = root.implicitWidth
-      var popupHeight = root.implicitHeight
-      var localX = target.width / 2 - popupWidth / 2
-      var localY = target.height + root.margin
-
-      if (root.bar.position === "bottom") {
-        localY = -popupHeight - root.margin
-      } else if (root.bar.position === "left") {
-        localX = target.width + root.margin
-        localY = target.height / 2 - popupHeight / 2
-      } else if (root.bar.position === "right") {
-        localX = -popupWidth - root.margin
-        localY = target.height / 2 - popupHeight / 2
-      }
-
-      var window = target.QsWindow.window
-      if (!window) return
-
-      if (root.centerOnBar) {
-        var cx = 0;
-        var cy = 0;
-        if (root.bar.position === "top" || root.bar.position === "bottom") {
-          cx = window.width / 2 - popupWidth / 2
-          cy = root.bar.position === "bottom"
-            ? window.height - root.barThickness - popupHeight - root.margin
-            : root.barThickness + root.margin
-          cx = Math.max(root.margin, Math.min(cx, window.width - popupWidth - root.margin))
-        } else {
-          cx = root.bar.position === "left"
-            ? root.barThickness + root.margin
-            : window.width - root.barThickness - popupWidth - root.margin
-          cy = window.height / 2 - popupHeight / 2
-          cy = Math.max(root.margin, Math.min(cy, window.height - popupHeight - root.margin))
-        }
-
-        // qmllint disable unresolved-type
-        root.anchor.rect.x = Math.round(cx)
-        root.anchor.rect.y = Math.round(cy)
-        // qmllint enable unresolved-type
-        return
-      }
-
-      var point = window.contentItem.mapFromItem(target, localX, localY)
-
-      if (root.bar.position === "top" || root.bar.position === "bottom") {
-        point.x = Math.max(root.margin, Math.min(point.x, window.width - popupWidth - root.margin))
-      } else {
-        point.y = Math.max(root.margin, Math.min(point.y, window.height - popupHeight - root.margin))
-      }
-
-      // qmllint disable unresolved-type
-      root.anchor.rect.x = Math.round(point.x)
-      root.anchor.rect.y = Math.round(point.y)
-      // qmllint enable unresolved-type
-    }
-  }
-
-  BorderSurface {
-    id: card
-    anchors.fill: parent
-    color: Commons.Color.popups.background
-    borderSpec: root.borderSpec
-    padding: root.padding
-    radius: Style.cornerRadius
-
-    // Grows out of the bar from just under full size as it fades in, as the
-    // keyboard panels do, and goes in two thirds of the time.
-    property real shown: root.open ? 1 : 0
-    Behavior on shown {
-      id: showing
-      NumberAnimation {
-        duration: Style.duration(showing.targetValue > 0 ? 180 : 120)
-        easing.type: Easing.Bezier
-        easing.bezierCurve: Style.easeOut
-      }
-    }
-    opacity: shown
-    scale: 0.97 + 0.03 * shown
-    transformOrigin: !root.bar || root.bar.position === "top" ? Item.Top
-      : root.bar.position === "bottom" ? Item.Bottom
-      : root.bar.position === "left" ? Item.Left : Item.Right
-
-    Item {
-      id: contentHolder
-      anchors.fill: parent
-      // Right-to-left languages read the card mirrored; the card itself
-      // stays where the bar puts it.
-      LayoutMirroring.enabled: Commons.I18n.rightToLeft
-      LayoutMirroring.childrenInherit: true
-      anchors.topMargin: card.contentTopInset
-      anchors.rightMargin: card.contentRightInset
-      anchors.bottomMargin: card.contentBottomInset
-      anchors.leftMargin: card.contentLeftInset
-    }
-
-    HoverHandler {
-      id: cardHover
-    }
   }
 }

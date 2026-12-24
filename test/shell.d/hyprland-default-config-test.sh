@@ -390,6 +390,7 @@ hl = {
   get_config = function(key) return key == "animations.enabled" or 0 end,
   config = function(config) merge(set, config) end,
   layer_rule = function() end,
+  on = function() end,
 }
 _G.omarchy_macos_desktop = true
 _G.everest_material_api = 4

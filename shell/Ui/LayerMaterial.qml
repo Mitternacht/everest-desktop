@@ -64,8 +64,12 @@ Item {
   // Scale/Rotation objects. Callers with those transforms supply their state.
   property var transformState: null
   property bool active: true
-  readonly property bool geometryEnabled: !Style.reduceMotion && !!shell && !!shell.shellConfig
-    && !!shell.shellConfig.materials && shell.shellConfig.materials.layerGeometry === true
+  // For a layer that dims the whole screen behind its card. With layer geometry
+  // switched off in Settings it has no blur at all, instead of one over
+  // everything it dims (LayerMaterialGroup has the same).
+  property bool onlyShapes: false
+  readonly property bool holding: onlyShapes && !geometryEnabled && !Style.reduceMotion && mapped && groupApi && Style.liquidGlass
+  readonly property bool geometryEnabled: !Style.reduceMotion && Util.layerGeometry(shell)
   // Liquid glass can be drawn here at all, and is being drawn for this card:
   // the compositor then draws its rim, its shadow and its lens, so whoever
   // owns the card hides the rim and shadow the shell paints. Below `liquid`
@@ -175,13 +179,14 @@ Item {
     var key = Wire.key(layerNamespace, monitorName)
     var shape = { x: shapeRect.x, y: shapeRect.y, width: shapeRect.width, height: shapeRect.height,
                   radius: shapeRadius, power: roundingPower }
-    if (!geometryEnabled || !mapped || !layerNamespace || !monitorName || !Wire.validShape(shape)) {
+    if ((!geometryEnabled && !holding) || !mapped || !layerNamespace || !monitorName || !Wire.validShape(shape)) {
       clear()
       return
     }
     if (publishedKey && publishedKey !== key) clear()
     // Both verbs write the same entry, so going liquid or back needs no clear.
-    var command = liquidAvailable
+    var command = holding ? Wire.groupCommand(key, {}, [])
+      : liquidAvailable
       ? Wire.groupCommand(key, { clip: clipToRegion, glass: glass, strength: contentDrawn ? strength : 0,
                                  thickness: thickness, shadow: shadow, pointer: pointerIntensity }, [shape])
       : Wire.shapeCommand(key, shape, { api: geometryApi, clip: clipToRegion, glass: glass })
@@ -198,6 +203,7 @@ Item {
   }
 
   onGeometryEnabledChanged: queueUpdate()
+  onHoldingChanged: queueUpdate()
   // Going away clears at once and publishing waits a turn, so a material that
   // hands its layer to another in the same turn never erases what that one
   // publishes.

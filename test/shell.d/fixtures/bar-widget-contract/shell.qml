@@ -131,7 +131,7 @@ ShellRoot {
 
   function verifyMediaIdleAndPopup(item, done) {
     var popup = findDescendant(item, function(n) { return ("open" in n) && ("anchorItem" in n) && ("contentWidth" in n) })
-    var popupCard = findDescendant(popup, function(n) { return ("shown" in n) && ("opacity" in n) && ("padding" in n) })
+    var popupCard = findDescendant(popup, function(n) { return ("opacity" in n) && ("padding" in n) })
     var albumArt = findDescendant(item, function(n) { return ("crop" in n) && ("cache" in n) && ("url" in n) })
     root.assertTrue(popup !== null && popupCard !== null && albumArt !== null, "omarchy.media exposes popup, card, and album art")
     if (!popup || !popupCard || !albumArt) { done(); return }

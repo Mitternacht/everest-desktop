@@ -66,7 +66,7 @@ BarWidget {
   ```
 
   Copy the character it prints into the QML as it is. The `md-` glyphs lie past U+FFFF, so an escape needs braces, `"\u{F051F}"`: `"f"` is the glyph U+F051 followed by the letter f.
-- A card that opens on click, for details that don't fit the bar, is a `PopupCard` in the widget, the way the media widget shows the playing track. It grows from the widget and fades, closes when the user clicks anywhere else (by calling the widget's `close()`), and mirrors for right-to-left languages. In the counter above, left click opens it and right click resets:
+- A card that opens on click, for details that don't fit the bar, is a `PopupCard` in the widget, the way the media widget shows the playing track. It grows out of the widget, as liquid glass where the desktop has it, closes when the user clicks anywhere else (by calling the widget's `close()`), and mirrors for right-to-left languages. In the counter above, left click opens it and right click resets:
 
   ```qml
   property bool popupOpen: false
@@ -144,7 +144,7 @@ Text {
 
 ## Plugin Motion
 
-Motion in a plugin should feel like the rest of the shell. Most of it comes free from Omarchy's kit in `qs.Ui`: a `KeyboardPanel` grows out of its bar icon and fades, morphs into a neighbouring panel in the same bar section, and grows to fit content that arrives late; a `PopupCard` grows and fades; a `Button` gives a little when pressed. Build on those rather than animating your own open and close.
+Motion in a plugin should feel like the rest of the shell. Most of it comes free from Omarchy's kit in `qs.Ui`: a `KeyboardPanel` grows out of its bar icon and fades, morphs into a neighbouring panel in the same bar section, and grows to fit content that arrives late; a `PopupCard` grows out of its widget; a `Button` gives a little when pressed, and the kit's sliders, switches and fields turn to glass on a desktop that draws it. Build on those rather than animating your own open and close.
 
 For anything the plugin animates itself, `import qs.Commons` and:
 

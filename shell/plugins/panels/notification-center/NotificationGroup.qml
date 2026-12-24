@@ -192,9 +192,17 @@ Column {
     width: glyph !== "" ? height : label.implicitWidth + Style.space(16)
     height: Style.space(22)
     radius: height / 2
-    color: Util.alpha(Commons.Color.foreground, buttonMouse.containsMouse ? (root.glass ? Style.glassFillLimit : 0.2) : 0.1)
+    readonly property color tone: Util.alpha(Commons.Color.foreground, buttonMouse.containsMouse ? (root.glass ? Style.glassFillLimit : 0.2) : 0.1)
+    color: buttonPad.glass ? "transparent" : tone
     border.width: highlighted ? 1 : 0
     border.color: Util.alpha(Commons.Color.accent, 0.8)
+
+    GlassPad {
+      id: buttonPad
+      visible: glass
+      mouse: buttonMouse
+      fill: button.tone
+    }
 
     Text {
       id: label

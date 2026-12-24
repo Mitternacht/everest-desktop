@@ -24,7 +24,13 @@ cp "$SHELL_TEST_DIR/dropdown/Commons/"* "$fixture/qs/Commons/"
 cp "$ROOT/shell/Commons/Border.qml" "$ROOT/shell/Commons/BorderGeometry.js" "$fixture/qs/Commons/"
 cp "$ROOT/shell/Ui/Dropdown.qml" "$ROOT/shell/Ui/SearchableDropdown.qml" "$ROOT/shell/Ui/TextField.qml" \
   "$ROOT/shell/Ui/BorderSurface.qml" "$ROOT/shell/Ui/BorderOverlay.qml" \
-  "$ROOT/shell/Ui/PanelSlider.qml" "$ROOT/shell/Ui/PointerMoveGate.qml" "$ROOT/shell/Ui/WheelScroll.qml" "$fixture/qs/Ui/"
+  "$ROOT/shell/Ui/PanelSlider.qml" "$ROOT/shell/Ui/PointerMoveGate.qml" "$ROOT/shell/Ui/WheelScroll.qml" \
+  "$ROOT/shell/Ui/Glass"*.qml "$ROOT/shell/Ui/LiquidGlass.js" "$fixture/qs/Ui/"
+# The glass asks Quickshell where its shaders are; the module only exists in it.
+mkdir -p "$fixture/Quickshell"
+printf 'module Quickshell\nsingleton Quickshell 1.0 Quickshell.qml\nTransformWatcher 1.0 TransformWatcher.qml\n' >"$fixture/Quickshell/qmldir"
+printf 'pragma Singleton\nimport QtQuick\nQtObject { function env(name) { return "" } }\n' >"$fixture/Quickshell/Quickshell.qml"
+printf 'import QtQuick\nQtObject { property Item a; property Item b; property var transform }\n' >"$fixture/Quickshell/TransformWatcher.qml"
 cp "$SHELL_TEST_DIR/dropdown/qml/"* "$fixture/"
 
 output=$(HOME="$fixture/home" XDG_CONFIG_HOME="$fixture/home/.config" XDG_STATE_HOME="$fixture/home/.state" \

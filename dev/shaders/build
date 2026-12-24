@@ -1,0 +1,41 @@
+#!/bin/bash
+# Compiles the shell's shaders: shell/Ui/shaders/*.frag, with the .glsl they
+# include, to the .qsb files Qt Quick loads. Run it after editing one and commit
+# both.
+#
+#   dev/shaders/build
+#
+# Needs glslang, a C++ compiler and Qt's private headers (all in Arch's glslang,
+# gcc and qt6-base). Qt's own tool for this, qsb, is in qt6-shadertools, which
+# Omarchy does not install; pack-shader.cpp does the part of it used here.
+set -euo pipefail
+
+here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+shaders=$here/../../shell/Ui/shaders
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+qt=$(pkg-config --modversion Qt6Gui)
+include=$(pkg-config --variable=includedir Qt6Gui)
+# shellcheck disable=SC2046
+g++ -std=c++20 -O1 -fPIC "$here/pack-shader.cpp" -o "$work/pack-shader" \
+  $(pkg-config --cflags Qt6Gui) -I"$include/QtGui/$qt" -I"$include/QtGui/$qt/QtGui" -I"$include/QtCore/$qt" -I"$include/QtCore/$qt/QtCore" \
+  $(pkg-config --libs Qt6Gui)
+
+cd "$shaders"
+for shader in *.frag; do
+  # One plain file: includes and #ifdefs worked out, for the packer to read.
+  glslangValidator -E -I. -S frag "$shader" 2>/dev/null | sed -E '/^#(line|extension)/d' | cat -s >"$work/$shader"
+  glslangValidator -V -S frag -o "$work/shader.spv" "$work/$shader" >"$work/log" 2>&1 || { cat "$work/log" >&2; exit 1; }
+  "$work/pack-shader" "$work/$shader" "$work/shader.spv" "$shader.qsb" | sort >"$work/packed"
+  # The uniform table is worked out from the text: glslang's reflection of the
+  # compiled shader has to agree on every offset, except of a uniform it dropped.
+  glslangValidator -V -q -S frag -o "$work/shader.spv" "$work/$shader" 2>/dev/null | sed -nE 's/^buf\.(\w+): offset ([0-9]+),.*/\1 \2/p' | sort >"$work/reflected"
+  if [[ ! -s $work/reflected ]] || [[ -n $(comm -13 "$work/packed" "$work/reflected") ]]; then
+    printf '%s: uniform offsets differ from glslang:\n' "$shader" >&2
+    comm -3 "$work/packed" "$work/reflected" >&2
+    exit 1
+  fi
+  printf '%s.qsb\n' "$shader"
+done
+sha256sum *.frag *.glsl >SOURCES.sha256

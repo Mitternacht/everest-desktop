@@ -60,6 +60,7 @@ Item {
   // not a surface role.
   property color dimColor: Commons.Color.background
   property color foreground: Commons.Color.imagePicker.text
+  property var shell: null
   property color selectedBorder: Commons.Color.imagePicker.selectedBorder
   property color unselectedBorder: Commons.Color.imagePicker.unselectedBorder
   property int expandedWidth: 768
@@ -812,6 +813,16 @@ Item {
     shownKeyboardFocus: root.imagesLoaded ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     WlrLayershell.namespace: "omarchy-image-selector"
 
+    // The name, and what is typed to filter by, stand on a drop of glass under
+    // the pictures.
+    OverlayGlass {
+      id: glass
+      layerWindow: panel
+      shell: root.shell
+      shown: root.opened && root.layoutSettled
+      GlassCard { item: labelRoom; radius: labelRoom.height / 2 }
+    }
+
     MouseArea {
       anchors.fill: parent
       enabled: root.opened && root.imagesLoaded
@@ -1010,7 +1021,7 @@ Item {
                 ShapePath {
                   fillColor: "transparent"
                   strokeColor: item.selected ? root.selectedBorder : root.unselectedBorder
-                  strokeWidth: item.selected ? 3 : 1
+                  strokeWidth: item.selected ? (glass.liquid ? 1.5 : 3) : 1
                   startX: item.topLeft; startY: 0
                   PathLine { x: item.topRight; y: 0 }
                   PathLine { x: item.bottomRight; y: item.height }
@@ -1029,6 +1040,25 @@ Item {
           }
         }
 
+        Item {
+          id: labelRoom
+          readonly property bool filtering: root.filterable && root.filterText !== ""
+          visible: glass.liquid && (root.showLabels || filtering)
+          anchors.horizontalCenter: carousel.horizontalCenter
+          y: selectedLabel.y - Style.space(9)
+          width: labelWide.value + Style.space(48)
+          height: selectedLabel.height + Style.space(18) + (filtering ? filterLabel.height + Style.space(8) : 0)
+          // Follows the length of the name on a spring as the pictures go by.
+          GlassSpring {
+            id: labelWide
+            target: Math.max(root.showLabels ? selectedLabel.contentWidth : 0, labelRoom.filtering ? filterLabel.contentWidth : 0)
+            springs: root.layoutSettled
+            rate: 20
+            firmness: 0.58
+            precision: 0.1
+          }
+        }
+
         Text {
           id: selectedLabel
           textFormat: Text.PlainText
@@ -1038,8 +1068,8 @@ Item {
           anchors.horizontalCenter: carousel.horizontalCenter
           width: root.expandedWidth
           text: root.currentLabel()
-          color: root.foreground
-          style: Text.Outline
+          color: glass.liquid ? Commons.Color.foreground : root.foreground
+          style: glass.liquid ? Text.Normal : Text.Outline
           styleColor: Util.alpha(root.dimColor, 0.7)
           font.pixelSize: Style.font.display
           font.weight: Font.DemiBold
@@ -1048,6 +1078,7 @@ Item {
         }
 
         Text {
+          id: filterLabel
           textFormat: Text.PlainText
           visible: root.filterable && root.filterText
           anchors.top: selectedLabel.bottom
@@ -1055,9 +1086,9 @@ Item {
           anchors.horizontalCenter: carousel.horizontalCenter
           width: root.expandedWidth
           text: root.filterText
-          color: root.foreground
-          opacity: 0.85
-          style: Text.Outline
+          color: glass.liquid ? Commons.Color.foreground : root.foreground
+          opacity: Style.secondaryOpacity(glass.liquid, 0.85)
+          style: glass.liquid ? Text.Normal : Text.Outline
           styleColor: Util.alpha(root.dimColor, 0.7)
           font.pixelSize: Style.font.title
           horizontalAlignment: Text.AlignHCenter
@@ -1090,6 +1121,7 @@ Item {
     // a destructive choice should take over the screen.
     ConfirmDialog {
       id: deleteConfirm
+      behind: card
       anchors.fill: parent
       opened: root.deleteConfirmOpen
       z: 10

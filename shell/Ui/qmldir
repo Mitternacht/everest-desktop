@@ -19,7 +19,17 @@ EdgeMist 1.0 EdgeMist.qml
 FilterInput 1.0 FilterInput.qml
 IconContentBounds 1.0 IconContentBounds.qml
 KeyboardPanel 1.0 KeyboardPanel.qml
+GlassCard 1.0 GlassCard.qml
+GlassDrop 1.0 GlassDrop.qml
+GlassField 1.0 GlassField.qml
+GlassFocus 1.0 GlassFocus.qml
+GlassLens 1.0 GlassLens.qml
+GlassPad 1.0 GlassPad.qml
+GlassPlate 1.0 GlassPlate.qml
+GlassPopup 1.0 GlassPopup.qml
 GlassRim 1.0 GlassRim.qml
+GlassSegments 1.0 GlassSegments.qml
+GlassSpring 1.0 GlassSpring.qml
 LayerMaterial 1.0 LayerMaterial.qml
 LayerMaterialGroup 1.0 LayerMaterialGroup.qml
 LayerMaterialShape 1.0 LayerMaterialShape.qml
@@ -28,6 +38,7 @@ MountainMark 1.0 MountainMark.qml
 MultiSelect 1.0 MultiSelect.qml
 NumberField 1.0 NumberField.qml
 OpticalGlyph 1.0 OpticalGlyph.qml
+OverlayGlass 1.0 OverlayGlass.qml
 OverlayWindow 1.0 OverlayWindow.qml
 Panel 1.0 Panel.qml
 PanelActionButton 1.0 PanelActionButton.qml

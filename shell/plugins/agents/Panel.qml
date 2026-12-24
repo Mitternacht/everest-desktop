@@ -2191,6 +2191,7 @@ Panel {
       ConfirmDialog {
         id: deleteConfirm
         anchors.fill: parent
+        behind: panelFlick
         z: 20
         opened: root.deleteTarget !== null
         onOpenedChanged: {

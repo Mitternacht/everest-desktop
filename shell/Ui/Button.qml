@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Controls
 import qs.Commons
 import qs.Commons as Commons
 
@@ -15,6 +14,10 @@ import qs.Commons as Commons
 //
 // All fills/borders come from `qs.Commons.Style` tokens, so themes
 // control the look via [controls] in shell.toml.
+//
+// On liquid glass the fill is a GlassPad: it swells a little under the pointer
+// and lights up where it is pressed, instead of shrinking, and a selected or
+// active button is tinted glass with a white label.
 //
 // Emits `hovered(bool)` so panels with their own keyboard cursor model
 // can update state on mouse enter/leave.
@@ -59,6 +62,12 @@ BorderSurface {
   property color tooltipForeground: Commons.Color.tooltip.text
   property color tooltipBorder: Commons.Color.tooltip.border
 
+  // On glass: how bright the light on its rim is, 0 where the compositor
+  // draws the button's own shape and its rim, which then swells by these.
+  property real rimLight: 1
+  readonly property real swellX: glass ? pad.reachX : 0
+  readonly property real swellY: glass ? pad.reachY : 0
+
   signal clicked()
   signal rightClicked()
   signal hovered(bool isHovered)
@@ -79,8 +88,10 @@ BorderSurface {
 
   readonly property bool hot: mouseArea.containsMouse || hasCursor
   readonly property bool _showFocusRing: focusable && activeFocus
-  readonly property color _selectedColor: Style.selectedStateColor(root.foreground, root.accent)
-  readonly property var _tooltipBorderSpec: Border.localOrSurfaceSpec("tooltip", "border", root.tooltipBorder, Commons.Color.tooltip.border, Math.max(1, Style.normalBorderWidth))
+  readonly property bool glass: Style.glassControls && pad.available
+  readonly property bool _tinted: selected || active
+  readonly property color _selectedColor: Style.selectedInk(root.foreground, root.accent)
+  readonly property color _ink: glass && _tinted ? "#ffffff" : selected ? _selectedColor : foreground
   readonly property var _focusBorderSpec: Border.controlSpec("focus", root.foreground, root.accent)
   readonly property var _hoverBorderSpec: Border.controlSpec("hover-cursor", root.foreground, root.accent)
   readonly property var _selectedBorderSpec: Border.controlSpec("selected", root.foreground, root.accent)
@@ -120,7 +131,8 @@ BorderSurface {
     : bordered                 ? _normalBorderSpec
     : Border.none()
 
-  color: mouseArea.pressed ? Style.pressedFillFor(root.foreground, root.accent)
+  color: glass             ? "transparent"
+    : mouseArea.pressed    ? Style.pressedFillFor(root.foreground, root.accent)
     : _showFocusRing       ? Style.focusFillFor(root.foreground, root.accent)
     : hot                  ? Style.hoverFillFor(root.foreground, root.accent)
     : selected             ? Style.selectedFillFor(root.foreground, root.accent)
@@ -134,12 +146,42 @@ BorderSurface {
   // default for plain buttons; explicitly bordered buttons keep their
   // normal border when selected unless selected-border-width opts in to a
   // dedicated selected border.
-  borderSpec: _borderSpec
+  borderSpec: glass ? Border.none() : _borderSpec
 
-  Behavior on color { ColorAnimation { duration: Style.duration(120) } }
+  Behavior on color {
+    enabled: !root.glass
+    ColorAnimation { duration: Style.duration(120) }
+  }
+
+  GlassPad {
+    id: pad
+    visible: root.glass
+    hovered: mouseArea.containsMouse
+    pressed: mouseArea.pressed
+    pressX: mouseArea.mouseX
+    pressY: mouseArea.mouseY
+    corner: root.radius
+    fill: root._tinted ? Style.legibleFill(Style.glassAccent(root.accent), "#ffffff")
+      : root.hot || root._showFocusRing ? Util.alpha(root.foreground, Style.glassHoverFill)
+      : root.background.a > 0 ? root.background
+      : Util.alpha(root.foreground, root.bordered ? Style.glassRestFill : 0)
+    rim: root._tinted || root.bordered || root.hot || root._showFocusRing ? root.rimLight : 0
+
+    Behavior on fill { ColorAnimation { duration: Style.duration(120); easing.type: Easing.InOutQuad } }
+    Behavior on rim { NumberAnimation { duration: Style.duration(120); easing.type: Easing.InOutQuad } }
+  }
+
+  GlassFocus {
+    // A theme whose hover-cursor has no border needs it without glass too.
+    visible: root.glass || (root.hasCursor && !Border.controlHasWidth("hover-cursor"))
+    shown: root._showFocusRing || (root.hasCursor && !mouseArea.containsMouse)
+    accent: root.accent
+    corner: root.radius
+    gap: root.rimLight > 0 ? 3 : 0
+  }
 
   // Held down, the button gives a little, so a click is felt as well as seen.
-  scale: mouseArea.pressed ? 0.97 : 1
+  scale: mouseArea.pressed && !glass ? 0.97 : 1
   Behavior on scale {
     NumberAnimation {
       duration: Style.duration(160)
@@ -148,28 +190,13 @@ BorderSurface {
     }
   }
 
-  ToolTip {
+  PanelToolTip {
     visible: root.tooltipText !== "" && mouseArea.containsMouse
     text: root.tooltipText
-    delay: 400
-    padding: 0
-    background: BorderSurface {
-      color: root.tooltipBackground
-      borderSpec: root._tooltipBorderSpec
-      radius: 0
-    }
-    contentItem: Text {
-      textFormat: Text.PlainText
-      text: root.tooltipText
-      color: root.tooltipForeground
-      font.family: root.fontFamily
-      font.pixelSize: Style.font.bodySmall
-      font.letterSpacing: Style.tracking(Style.font.bodySmall)
-      leftPadding: Border.left(root._tooltipBorderSpec) + Style.spacing.controlPaddingX
-      rightPadding: Border.right(root._tooltipBorderSpec) + Style.spacing.controlPaddingX
-      topPadding: Border.top(root._tooltipBorderSpec) + Style.spacing.controlPaddingY
-      bottomPadding: Border.bottom(root._tooltipBorderSpec) + Style.spacing.controlPaddingY
-    }
+    fontFamily: root.fontFamily
+    panelForeground: root.tooltipForeground
+    panelBackground: root.tooltipBackground
+    panelBorder: root.tooltipBorder
   }
 
   // Selection makes the label bold. Reserve both natural widths so a
@@ -199,6 +226,7 @@ BorderSurface {
 
   Row {
     id: row
+    transform: Translate { x: pad.slip.x; y: pad.slip.y }
     anchors.verticalCenter: parent.verticalCenter
     anchors.left: root.leftAlign ? parent.left : undefined
     anchors.leftMargin: root.leftAlign ? root._reservedContentLeftInset : 0
@@ -210,7 +238,7 @@ BorderSurface {
       textFormat: Text.PlainText
       visible: root.iconText !== ""
       text: root.iconText
-      color: root.selected ? root._selectedColor : root.foreground
+      color: root._ink
       font.family: root.fontFamily
       font.pixelSize: root.iconSize
       rotation: root.iconSpinning ? 0 : root.iconRotation
@@ -231,7 +259,7 @@ BorderSurface {
       textFormat: Text.PlainText
       visible: root.text !== ""
       text: root.text
-      color: root.selected ? root._selectedColor : root.foreground
+      color: root._ink
       font.family: root.fontFamily
       font.pixelSize: root.fontSize
       font.letterSpacing: Style.tracking(root.fontSize)

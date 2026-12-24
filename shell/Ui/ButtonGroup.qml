@@ -16,12 +16,15 @@ import qs.Commons as Commons
 // the current one. The selected chip is the default landing point so
 // users see their existing choice on arrival.
 //
+// On liquid glass the options stand on one track with a pill under the choice
+// (GlassSegments); given more width than they need, they share it evenly.
+//
 // Panel-cursor consumers (the bar widget panels) drive `cursorIndex`
 // directly and listen on `hovered` to sync the mouse — Tab focus and
 // `cursorIndex` are independent; either one paints the chip's hot
 // state, and the bar widget panels never give Tab focus to a
 // ButtonGroup so they only see the cursorIndex path.
-Row {
+Item {
   id: root
 
   property var options: []
@@ -46,7 +49,16 @@ Row {
   signal changed(string value)
   signal hovered(int index, bool isHovered)
 
-  spacing: Style.spacing.md
+  property real spacing: Style.spacing.md
+  // Give it a width and have the options share it evenly. (On glass they do.)
+  property bool fills: false
+  property real horizontalPadding: Style.spacing.controlPaddingX
+  property real verticalPadding: Style.spacing.controlPaddingY
+
+  implicitWidth: glass ? segments.implicitWidth : chips.implicitWidth
+  implicitHeight: glass ? segments.implicitHeight : chips.implicitHeight
+
+  readonly property bool glass: Style.glassControls && segments.available
 
   activeFocusOnTab: focusable
 
@@ -101,31 +113,64 @@ Row {
     }
   }
 
-  Repeater {
-    model: root.options
+  GlassSegments {
+    id: segments
+    visible: root.glass
+    enabled: visible
+    width: root.width
+    height: root.height
+    options: root.glass ? root.options.map(function(o) {
+      return { value: root.optionValue(o), label: root.optionLabel(o), icon: root.optionIcon(o), tooltip: root.optionTooltip(o) }
+    }) : []
+    current: root.selectedOptionIndex()
+    cursor: root.cursorIndex >= 0 ? root.cursorIndex : root.activeFocus ? root._focusedIndex : -1
+    foreground: root.foreground
+    accent: root.accent
+    fontFamily: root.fontFamily
+    fontSize: root.fontSize
+    onPicked: function(index) {
+      root._focusedIndex = root.activeFocus ? index : -1
+      root.changed(root.optionValue(root.options[index]))
+    }
+    onHovered: function(index, isHovered) { root.hovered(index, isHovered) }
+  }
 
-    delegate: Button {
-      required property var modelData
-      required property int index
-      text: root.optionLabel(modelData)
-      iconText: root.optionIcon(modelData)
-      tooltipText: root.optionTooltip(modelData)
-      selected: root.optionValue(modelData) === root.value
-      // Chip lights up when either the external panel cursor lands here
-      // or the group has Tab focus and h/l has walked to this index.
-      hasCursor: root.cursorIndex === index
-        || (root.activeFocus && root._focusedIndex === index)
-      // Every chip carries the standard bordered-button chrome so the
-      // group reads as a row of distinct options. selected / hover-cursor /
-      // focus are all painted by Button from Style's shared state tokens.
-      bordered: true
-      foreground: root.foreground
-      background: root.background
-      accent: root.accent
-      fontFamily: root.fontFamily
-      fontSize: root.fontSize
-      onClicked: root.changed(root.optionValue(modelData))
-      onHovered: function(h) { root.hovered(index, h) }
+  Row {
+    id: chips
+    visible: !root.glass
+    spacing: root.spacing
+
+    Repeater {
+      model: root.glass ? [] : root.options
+
+      delegate: Button {
+        required property var modelData
+        required property int index
+        // The last one takes the remainder, so the row ends flush.
+        readonly property real share: Math.floor((root.width - root.spacing * (root.options.length - 1)) / Math.max(1, root.options.length))
+        width: !root.fills ? implicitWidth : index < root.options.length - 1 ? share : root.width - (share + root.spacing) * index
+        horizontalPadding: root.horizontalPadding
+        verticalPadding: root.verticalPadding
+        text: root.optionLabel(modelData)
+        iconText: root.optionIcon(modelData)
+        tooltipText: root.optionTooltip(modelData)
+        selected: root.optionValue(modelData) === root.value
+        // Chip lights up when either the external panel cursor lands here
+        // or the group has Tab focus and h/l has walked to this index.
+        hasCursor: root.cursorIndex === index
+          || (root.activeFocus && root._focusedIndex === index)
+        // Every chip carries the standard bordered-button chrome so the
+        // group reads as a row of distinct options. selected / hover-cursor /
+        // focus are all painted by Button from Style's shared state tokens.
+        bordered: true
+        foreground: root.foreground
+        background: root.background
+        accent: root.accent
+        fontFamily: root.fontFamily
+        fontSize: root.fontSize
+        onClicked: root.changed(root.optionValue(modelData))
+        onHovered: function(h) { root.hovered(index, h) }
+      }
     }
   }
 }

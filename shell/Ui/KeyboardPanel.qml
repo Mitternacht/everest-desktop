@@ -58,7 +58,7 @@ PanelWindow {
   property real cardRadius: Style.cornerRadius
   property bool materialRim: false
   readonly property var materialShell: bar && bar.shell ? bar.shell : null
-  readonly property bool materialRequested: !!materialShell && !!materialShell.shellConfig && !!materialShell.shellConfig.materials && materialShell.shellConfig.materials.layerGeometry === true
+  readonly property bool materialRequested: Util.layerGeometry(materialShell)
   readonly property string materialOwnerName: owner && owner.moduleName ? String(owner.moduleName).replace(/[^A-Za-z0-9_.-]/g, "-") : ""
 
   // Liquid glass can be drawn under this panel: the compositor then draws the

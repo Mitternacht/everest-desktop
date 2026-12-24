@@ -6,7 +6,7 @@ Every animation needs a reason: it shows where something came from or went, it c
 
 ## Should it animate
 
-- Things opened many times a day by a single keystroke and gone in a moment don't animate: the menu, launcher, clipboard and emoji pickers have no open or close motion, and the volume/brightness OSD appears and disappears at once.
+- Things opened many times a day by a single keystroke and gone in a moment don't animate: the menu, launcher, clipboard and emoji pickers have no open or close motion, and the volume/brightness OSD appears and disappears at once. On liquid glass the menu and the pickers are the exception: their glass swells in and drains away (`OverlayGlass` with `quick: true`), the words come up with it, and the keyboard is theirs from the first frame and released on the last keystroke. A choice that acts still leaves at once (`OverlayGlass.vanish()`), since what it starts may be a screenshot.
 - A keystroke that acts and is done jumps: dismissing the newest notification, dismissing all, invoking the newest. They pass `instant` through `closeToasts()` in `shell/plugins/notifications/Service.qml`.
 - Inside something the user stays and watches, keys get the same motion as the pointer: panels opened or closed by hotkey grow and fade like a click, and notification keyboard mode closes the selected card with its normal exit. There the motion shows where things went.
 - Hover effects seen constantly stay small and quick, or don't animate.
@@ -27,21 +27,29 @@ Every animation needs a reason: it shows where something came from or went, it c
 
 ## Liquid glass
 
-The shape of liquid glass is the one thing that breaks the two rules above, on purpose. Glass moves like a drop: it grows out of the thing it belongs to (a panel out of its bar icon, a menu out of the Dock), runs a little past its rest shape and settles in a wobble or two, which takes longer than 300ms.
+The shape of liquid glass is the one thing that breaks the two rules above, on purpose. Glass moves like a drop: it grows out of the thing it belongs to (a panel out of its bar icon, a menu out of the Dock), runs a little past its rest shape and settles in a wobble or two, which takes longer than 300ms. It comes in two sizes, each with its own spring:
 
-- Only the glass geometry the shell publishes does this: a shape's `grow` from its `originRect`, a group's `merge`. It rides `LiquidSpring` (`shell/Ui/LiquidSpring.qml`), whose defaults are the house wobble; override them per surface only where a surface needs it, and never write a spring by hand.
+- Panels, menus and popups are the compositor's glass. Their geometry rides `LiquidSpring`.
+- Controls, and panes that lie on their own window's content (a dropdown's list, a dialog, a tooltip), draw their glass in the shell with the engine of Liquid Glass UI. They ride `GlassSpring`, whose springs, stretch, pull and pouring all come from `shell/Ui/LiquidGlass.js`. Pick one of its `SPRINGS` by what moves (`press`, `drag`, `slide`, `knob`, `value`) rather than writing numbers.
+
+The rules for both:
+
+- Only glass geometry does this: a shape's `grow` from its `originRect`, a group's `merge`, a control's lens or pad, a pane pouring out of its trigger. `LiquidSpring`'s defaults are the house wobble; override them per surface only where a surface needs it, and never write a spring by hand.
+- A control's glass follows the finger. A slider's or switch's knob clears into a lens while it is held and carries what is under it; a button swells a little, lights up where it is pressed and is pulled along through a rubber band; a segment's lens slides from choice to choice. Keys that change a value move the knob without opening the lens.
 - Everything on the glass keeps every other rule in this file. Text, icons, controls and rows do not overshoot, do not ride the wobble and are done in under 300ms. Nothing is readable outside its glass while the glass is still small.
 - The surface is usable at once: the glass is within a tenth of its rest shape in about 200ms and still in about half a second. The far edge runs past by a few percent of its travel, with one or two rebounds, each much smaller than the last.
 - The way out does not wobble. It is damped hard, fades as it goes and is gone in 250ms or less.
-- With animations off the shell publishes no glass geometry, so none of this runs.
+- A spring at rest runs no clock, and a `ShaderEffectSource` under a lens captures only while the lens is open.
+- With animations off the shell publishes no glass geometry and `Style.glassControls` is false, so none of this runs and every control falls back to its flat form.
 
 ## Patterns already in the shell
 
 Build on these rather than writing a new open/close animation:
 
 - `shell/Ui/KeyboardPanel.qml` - panels grow from 0.97 out of the point on their bar-facing edge nearest the icon they hang from (`growOrigin`), and fade. Switching between two panels in the same bar section morphs one card from the old place and size to the new (`morphFromLastCard`, `bar.popoutCardFor()`); across sections the old card fades and the new one grows in fresh. Content that arrives after opening, like a Wi-Fi scan, grows the card through `drawnHeight` and the card crops the new rows meanwhile.
-- `shell/Ui/PopupCard.qml` - the same grow and fade for tray and media popups.
-- `shell/Ui/Button.qml` - a button held down scales to 0.97. The `MouseArea` takes `1 / root.scale`, so only the drawing shrinks and a press near the edge still clicks.
+- `shell/Ui/GlassPopup.qml` - a card on a layer window of its own, so the compositor can put glass behind it: it pours out of a bead on what it belongs to, and without liquid glass grows from 0.97 and fades. `PopupCard` (tray and media popups) and the bar's tooltip are built on it. `OverlayGlass` with `GlassCard` does the same for a card in the middle of a full-screen overlay: keep its window up while `present`, without keyboard or clicks, and give a plugin that is unloaded on closing a `leaving` property, which the shell waits for.
+- `shell/Ui/GlassDrop.qml` - a dropdown's list pours out of its trigger, joined by a neck that thins and snaps. The rows fade in once the pane has reached them.
+- `shell/Ui/Button.qml` - without glass, a button held down scales to 0.97. The `MouseArea` takes `1 / root.scale`, so only the drawing shrinks and a press near the edge still clicks.
 - `shell/plugins/notifications/Service.qml` - one scene clock for the whole deck. A change snapshots where every card is now and retargets from there, so a move interrupted by another never jumps. A Behavior per card would restart from scratch on every retarget.
 
 ## Pitfalls

@@ -97,8 +97,16 @@ Item {
       readonly property bool _hot: triggerHover.hovered || root.hasCursor
       readonly property var _borderSpec: Border.controlSpec(trigger._focused ? "focus" : (trigger._hot ? "hover-cursor" : "normal"), root.foreground, root.accent)
 
-      color: Style.controlFill(trigger._focused, trigger._hot, root.foreground, root.accent)
-      borderSpec: _borderSpec
+      color: body.available ? "transparent" : Style.controlFill(trigger._focused, trigger._hot, root.foreground, root.accent)
+      borderSpec: body.available ? Border.none() : _borderSpec
+
+      GlassField {
+        id: body
+        hot: trigger._hot
+        focused: trigger._focused
+        foreground: root.foreground
+        accent: root.accent
+      }
 
       activeFocusOnTab: true
 
@@ -134,6 +142,8 @@ Item {
 
       Text {
         id: chevron
+        rotation: body.available && popup.visible ? 180 : 0
+        Behavior on rotation { NumberAnimation { duration: Style.duration(160); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut } }
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
         anchors.rightMargin: trigger.borderRight + Style.spacing.controlGap
@@ -165,18 +175,32 @@ Item {
         implicitHeight: Math.min(root.options.length * root.popupRowHeight + Math.max(0, root.options.length - 1) * Style.spacing.labelGap,
                                  root.popupRowHeight * 8 + 7 * Style.spacing.labelGap)
                         + topPadding + bottomPadding
-        padding: Style.spacing.hairline
-        leftPadding: Border.left(root.popupBorderSpec) + Style.spacing.hairline
-        rightPadding: Border.right(root.popupBorderSpec) + Style.spacing.hairline
-        topPadding: Border.top(root.popupBorderSpec) + Style.spacing.hairline
-        bottomPadding: Border.bottom(root.popupBorderSpec) + Style.spacing.hairline
+        padding: inset
+        leftPadding: Border.left(root.popupBorderSpec) + popup.inset
+        rightPadding: Border.right(root.popupBorderSpec) + popup.inset
+        topPadding: Border.top(root.popupBorderSpec) + popup.inset
+        bottomPadding: Border.bottom(root.popupBorderSpec) + popup.inset
         focus: true
 
+        // The list sits in from the glass's round corners.
+        readonly property real inset: Style.spacing.hairline + (drop.available ? Style.space(5) : 0)
         background: BorderSurface {
-          color: root.background
-          borderSpec: root.popupBorderSpec
+          color: drop.available ? "transparent" : root.background
+          borderSpec: drop.available ? Border.none() : root.popupBorderSpec
           radius: Style.cornerRadius
+
+          GlassDrop {
+            id: drop
+            anchors.fill: parent
+            popup: popup
+            trigger: trigger
+            base: root.background
+          }
         }
+        exit: Transition {
+          NumberAnimation { property: "opacity"; to: 0; duration: Style.duration(drop.leaving); easing.type: drop.moving ? Easing.InExpo : Easing.OutCubic }
+        }
+        onAboutToShow: opacity = 1
 
         onOpened: {
           pointerGate.reset()
@@ -186,6 +210,7 @@ Item {
 
         contentItem: ListView {
           id: optionList
+          opacity: drop.reveal
           spacing: Style.spacing.labelGap
 
           Keys.priority: Keys.BeforeItem
@@ -235,6 +260,7 @@ Item {
             required property int index
             width: optionList.width
             height: root.popupRowHeight
+            radius: drop.available ? Style.space(8) : 0
             color: index === optionList.currentIndex
               ? Style.hoverFillFor(root.foreground, root.accent)
               : "transparent"

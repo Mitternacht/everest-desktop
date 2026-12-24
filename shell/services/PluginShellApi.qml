@@ -17,6 +17,8 @@ QtObject {
   property var barConfig: ({})
   property var idleConfig: ({})
   property bool sessionLocked: false
+  // Whether this desktop's cards publish their glass (Util.layerGeometry).
+  property var materials: ({})
 
   property var _serviceLookup: null
   property var _firstPartyServiceLookup: null

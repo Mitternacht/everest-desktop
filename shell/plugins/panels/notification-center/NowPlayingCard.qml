@@ -123,7 +123,16 @@ TodayCard {
     width: Style.space(30)
     height: width
     radius: width / 2
-    color: Util.alpha(Commons.Color.foreground, mediaMouse.containsMouse ? 0.16 : 0)
+    color: Util.alpha(Commons.Color.foreground, mediaMouse.containsMouse && !mediaPad.glass ? 0.16 : 0)
+
+    GlassPad {
+      id: mediaPad
+      visible: glass
+      mouse: mediaMouse
+      rim: mediaMouse.containsMouse ? 1 : 0
+      fill: Util.alpha(Commons.Color.foreground, mediaMouse.containsMouse ? Style.glassHoverFill : 0)
+      Behavior on fill { ColorAnimation { duration: Style.duration(120); easing.type: Easing.InOutQuad } }
+    }
 
     Text {
       anchors.centerIn: parent

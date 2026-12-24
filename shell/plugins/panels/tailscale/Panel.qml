@@ -1113,10 +1113,21 @@ Panel {
             Qt.callLater(function() { keyCatcher.forceActiveFocus() })
           }
         }
-        background: BorderSurface {
-          color: Commons.Color.background
-          borderSpec: Border.flat(root.dim, 1)
-          radius: Style.cornerRadius
+        background: Item {
+          BorderSurface {
+            anchors.fill: parent
+            visible: !copyGlass.available
+            color: Commons.Color.background
+            borderSpec: Border.flat(root.dim, 1)
+            radius: Style.cornerRadius
+          }
+          GlassPlate {
+            id: copyGlass
+            anchors.fill: parent
+            visible: available
+            from: peerList
+            corner: Style.space(14)
+          }
         }
 
         contentItem: Column {

@@ -10,6 +10,11 @@ Item {
   width: 520
   height: 650
 
+  Component {
+    id: glassSpringComponent
+    GlassSpring { target: 1 }
+  }
+
   property var dropdown: null
   Component {
     id: dropdownComponent
@@ -313,6 +318,18 @@ Item {
       mouseMove(list, 30, hoverY)
       mouseMove(list, 36, hoverY)
       tryCompare(list, "currentIndex", targetIndex)
+    }
+
+    // A device on its way in reads as no number: a spring that took one in
+    // would hand it on for good.
+    function test_glass_spring_waits_out_no_number() {
+      var spring = createTemporaryObject(glassSpringComponent, scene)
+      verify(spring !== null)
+      spring.target = NaN
+      wait(50)
+      compare(spring.value, 1)
+      spring.target = 2
+      tryCompare(spring, "value", 2)
     }
 
     function test_panel_slider_wheel() {

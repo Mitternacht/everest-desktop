@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Commons
 import qs.Commons as Commons
+import "LiquidGlass.js" as Liquid
 
 // Bare on/off switch: a track with a sliding knob and no label. This is the
 // switch `Toggle` parks at the end of its labeled row, factored out so panel
@@ -22,6 +23,10 @@ import qs.Commons as Commons
 // panel background the ring reads immediately. `cursorRing` follows
 // `interactive` — a switch whose surrounding row owns the click owns the
 // cursor too.
+//
+// On liquid glass the track is a pill and the knob a white one that clears into
+// a lens as it crosses, bending the track under it; it can be dragged or
+// flicked across as well as clicked. The track's color goes with the knob.
 //
 // `rounded` auto-detects from Style.cornerRadius so the switch follows the
 // theme: pill shape when Hyprland corners are rounded, square on sharp.
@@ -72,19 +77,46 @@ Item {
 
   readonly property int _pad: cursorRing ? cursorPad : 0
 
+  onCheckedChanged: if (glass && clearing.lively) crossing.restart()
+
+  readonly property bool glass: Style.glassControls && lens.available
+  readonly property color _onColor: Style.glassAccent(accent)
+  // The glass knob is wider than tall and stands a little closer to the edge.
+  readonly property real _glassInset: Math.max(1.5, Math.round(trackHeight * 0.09))
+  readonly property real _glassHeight: trackHeight - 2 * _glassInset
+  readonly property real _glassWidth: Math.round(trackWidth * 0.57)
+  readonly property real _travel: trackWidth - _glassWidth - 2 * _glassInset
+
   implicitWidth: trackWidth + _pad * 2
   implicitHeight: trackHeight + _pad * 2
 
   BorderSurface {
     anchors.fill: parent
-    visible: root.cursorRing && root.hot
+    visible: root.cursorRing && root.hot && !root.glass
     color: "transparent"
     radius: Style.cornerRadius
     borderSpec: Border.controlSpec("hover-cursor", root.foreground, root.accent)
   }
 
+  // Glass answers the pointer itself, by swelling; the ring is the keyboard's.
+  // A theme whose hover-cursor has no border needs it without glass too.
+  Item {
+    visible: root.glass || !Border.controlHasWidth("hover-cursor")
+    width: root.trackWidth
+    height: root.trackHeight
+    anchors.centerIn: parent
+
+    GlassFocus {
+      shown: root.cursorRing && root.hasCursor && !mouse.containsMouse
+      accent: root.accent
+      corner: root.rounded ? height / 2 : 0
+      gap: 4
+    }
+  }
+
   BorderSurface {
     id: track
+    visible: !root.glass
     width: root.trackWidth
     height: root.trackHeight
     anchors.centerIn: parent
@@ -109,6 +141,66 @@ Item {
     }
   }
 
+  Item {
+    id: glassTrack
+    visible: root.glass
+    width: root.trackWidth
+    height: root.trackHeight
+    anchors.centerIn: parent
+
+    Rectangle {
+      anchors.fill: parent
+      radius: height / 2
+      color: Util.mix(Util.alpha(root.foreground, Util.luminance(root.foreground) > 0.5 ? 0.18 : 0.28), root._onColor, Math.max(0, Math.min(1, place.value)))
+    }
+  }
+
+  // 0 off, 1 on.
+  GlassSpring {
+    id: place
+    springs: root.glass
+    target: mouse.dragging ? mouse.dragged : root.checked ? 1 : 0
+    like: mouse.dragging ? Liquid.SPRINGS.drag : Liquid.SPRINGS.knob
+    precision: 0.002
+  }
+  GlassSpring {
+    id: clearing
+    // Only a knob someone is working clears: a panel that learns its real
+    // state as it opens just moves the pill over.
+    readonly property bool lively: mouse.containsMouse || root.hasCursor || !root.interactive
+    springs: root.glass
+    target: mouse.pressed || mouse.dragging || (lively && (place.gap > 0.08 || crossing.running)) ? 1 : 0
+  }
+  // A quick click still shows the glass: long enough to have cleared.
+  Timer {
+    id: crossing
+    interval: 240
+  }
+  GlassSpring {
+    id: swell
+    springs: root.glass
+    target: mouse.containsMouse && !root.busy ? 1 : 0
+    like: Liquid.SPRINGS.hoverX
+    precision: 0.02
+  }
+
+  GlassLens {
+    id: lens
+    readonly property real drawn: Liquid.stretch(place.speed * root._travel / root._glassWidth, 0.2)
+    visible: root.glass
+    under: glassTrack
+    awake: root.glass && (clearing.target > 0 || !clearing.settled)
+    open: clearing.value
+    centerX: root._glassInset + root._glassWidth / 2 + root._travel * (root.mirrored ? 1 - place.value : place.value)
+    centerY: root.trackHeight / 2
+    restHeight: root._glassHeight
+    lensHeight: root._glassHeight * 1.55
+    // Half as large again as the knob, it stands out over the track: the
+    // track's own edge shows bent inside it.
+    glassWidth: (root._glassWidth * (1 + 0.55 * clearing.value) + swell.value) * (1 + drawn)
+    glassHeight: (root._glassHeight * (1 + 0.55 * clearing.value) + swell.value) * (1 - drawn / 2)
+  }
+
   MouseArea {
     id: mouse
     anchors.fill: parent
@@ -116,6 +208,39 @@ Item {
     hoverEnabled: true
     cursorShape: Qt.PointingHandCursor
     onContainsMouseChanged: root.hovered(containsMouse)
-    onClicked: if (!root.busy) root.toggled()
+
+    // Glass can be taken across by hand: `dragged` is where the pointer has
+    // the knob, 0 to 1. Let go, it falls to the nearer side, or the way it was
+    // flicked.
+    property bool dragging: false
+    property real dragged: 0
+    property real from: 0
+    property real grabbed: 0
+    property real flick: 0
+    preventStealing: dragging
+    onPressed: function(mouse) {
+      from = mouse.x
+      grabbed = place.value
+      flick = 0
+    }
+    onPositionChanged: function(mouse) {
+      if (!pressed || !root.glass || root.busy) return
+      var way = root.mirrored ? from - mouse.x : mouse.x - from
+      if (!dragging && Math.abs(way) < 4) return
+      var next = Math.max(0, Math.min(1, grabbed + way / root._travel))
+      if (dragging) flick = flick * 0.5 + (next - dragged) * 0.5
+      dragged = next
+      dragging = true
+    }
+    onReleased: function(mouse) {
+      if (!dragging) {
+        if (containsMouse && !root.busy) root.toggled()
+        return
+      }
+      var on = Math.abs(flick) > 0.04 ? flick > 0 : dragged > 0.5
+      dragging = false
+      if (on !== root.checked && !root.busy) root.toggled()
+    }
+    onCanceled: dragging = false
   }
 }

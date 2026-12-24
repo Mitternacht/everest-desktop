@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Commons
 import qs.Commons as Commons
+import qs.Ui
 
 // A rounded card of rows with an optional heading above and note below, as in
 // a Mac settings pane.
@@ -32,10 +33,22 @@ Column {
   Rectangle {
     width: parent.width
     height: rows.implicitHeight
-    radius: Style.space(10)
-    color: height > 0 ? Util.alpha(Commons.Color.foreground, 0.045) : "transparent"
-    border.width: height > 0 ? 1 : 0
+    readonly property bool glass: Style.glassControls && plate.available
+    radius: Style.space(glass ? 14 : 10)
+    color: height > 0 && !glass ? Util.alpha(Commons.Color.foreground, 0.045) : "transparent"
+    border.width: height > 0 && !glass ? 1 : 0
     border.color: Util.alpha(Commons.Color.foreground, 0.07)
+
+    GlassPad {
+      id: plate
+      visible: parent.glass && parent.height > 0
+      swells: false
+      corner: parent.radius
+      // A group is a shade of the slab; the light on a rim is for what can be
+      // pressed.
+      rim: 0.15
+      fill: Util.alpha(Commons.Color.foreground, 0.065)
+    }
 
     Column {
       id: rows

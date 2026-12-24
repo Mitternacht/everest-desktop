@@ -1045,11 +1045,13 @@ Panel {
                   x: inputSlider.knobSize / 2
                   width: parent.width - inputSlider.knobSize
                   height: Math.max(Style.space(5), Style.spacing.xs)
+                  radius: Style.liquidGlass ? height / 2 : 0
                   color: Util.alpha(root.bar.foreground, 0.18)
                   opacity: root.inputMuted ? 0.35 : 1.0
 
                   Rectangle {
                     height: parent.height
+                    radius: parent.radius
                     width: parent.width * Math.max(0, Math.min(1, inputPeakMonitor.peak))
                     color: root.bar.foreground
                     Behavior on width { NumberAnimation { duration: Style.duration(70) } }

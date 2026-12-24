@@ -3,7 +3,8 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 
-// A Control Center slider module: title and reading over a capsule slider.
+// A Control Center slider module: title and reading over a slider, with its
+// glyph before it. With canToggle the glyph is a button (mute).
 BorderSurface {
   id: root
 
@@ -29,7 +30,7 @@ BorderSurface {
   implicitHeight: Style.space(82)
   radius: Style.space(18)
   color: Util.alpha(Commons.Color.foreground, root.glass ? 0.04 : 0.07)
-  borderSpec: root.hasCursor ? Border.flat(Util.alpha(Commons.Color.accent, 0.8), 1) : Border.none()
+  borderSpec: root.hasCursor ? Border.flat(Style.focusInk(Commons.Color.accent), 2) : Border.none()
 
   HoverHandler {
     onHoveredChanged: if (hovered) root.pointed()
@@ -38,7 +39,7 @@ BorderSurface {
   Column {
     anchors.fill: parent
     anchors.margins: Style.space(14)
-    spacing: Style.space(10)
+    spacing: Style.space(8)
 
     Item {
       width: parent.width
@@ -69,19 +70,48 @@ BorderSurface {
       }
     }
 
-    CapsuleSlider {
+    Item {
       width: parent.width
-      icon: root.icon
-      value: root.value
-      maximum: root.maximum
-      step: root.step
-      canToggle: root.canToggle && root.available
-      enabled: root.available
-      opacity: enabled ? 1 : 0.45
-      onMoved: function(value) { root.moved(value) }
-      onReleased: function(value) { root.released(value) }
-      onToggled: root.toggled()
-      onRightClicked: if (root.canToggle) root.toggled()
+      height: Style.space(30)
+      opacity: root.available ? 1 : 0.45
+
+      PanelActionButton {
+        id: glyph
+        anchors.left: parent.left
+        anchors.leftMargin: -Style.space(6)
+        anchors.verticalCenter: parent.verticalCenter
+        size: Style.space(30)
+        iconText: root.icon
+        tooltipText: root.toggleHint
+        visible: root.canToggle
+        enabled: root.available
+        onClicked: root.toggled()
+      }
+      Text {
+        anchors.centerIn: glyph
+        visible: !root.canToggle
+        textFormat: Text.PlainText
+        text: root.icon
+        color: Commons.Color.foreground
+        font.family: Style.font.family
+        font.pixelSize: Style.font.icon
+      }
+
+      PanelSlider {
+        anchors.left: glyph.right
+        anchors.leftMargin: Style.space(2)
+        anchors.right: parent.right
+        height: parent.height
+        enabled: root.available
+        value: root.value
+        maximum: root.maximum
+        step: root.step
+        trackColor: Util.alpha(Commons.Color.foreground, 0.16)
+        fillColor: Commons.Color.pick("glass.active", Commons.Color.accent)
+        onMoved: function(value) { root.moved(value) }
+        onReleased: function(value) { root.released(value) }
+        onRightClicked: if (root.canToggle) root.toggled()
+      }
     }
   }
 }

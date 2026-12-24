@@ -21,43 +21,32 @@ local everest_glass = {
       brightness = 1.08, vibrancy = 0.7, vibrancy_darkness = 0.3,
       tint = "rgba(0c0d1226)", dim = 0.9,
       lens_tint = "rgba(0c0d1214)", lens_dim = 0.4, clarity = 0.45,
-      -- What liquid glass (below) takes instead. Regular glass is a smoked
-      -- slab, as the Nox Glaze widget's dark one: a denser dark tint, the
-      -- full dim over a bright backdrop, and the shader's smoke (as strong as
-      -- depth below) darker still away from the light, so light text keeps
-      -- about 4.6:1 over a white page where the slab is lightest (a card's
-      -- lit top-left corner) and more elsewhere. At saturation 1.3 a pink
-      -- backdrop turned the smoke deep magenta where Glaze's slab stays near
-      -- neutral; 1.15 takes a tenth off the slab's colour. The compositor has
-      -- one saturation for both kinds of glass, so clear glass shows its backdrop
-      -- less vivid as well: by up to about 25/255 where the colour is strong
-      -- (a bright blue, the desktop's swatches), at most 5/255 over a night
-      -- sky and not at all over grey. The ring light the prism adds stays as
-      -- bright as it was, on average within 0.2/255. Clear glass keeps its
-      -- own light tint and dim.
+      -- What liquid glass (below) takes instead. Its tone is the library's
+      -- curve (acrylicfinish.frag, LIQUID_TONE_DARK): the tint is what the
+      -- glass shows over black, the smoke's own colour (30 of 255 there; 19
+      -- here, the depth of the Nox Glaze widget's smoked slab), and dim how
+      -- much of the curve there is, all of it where text stands.
+      -- The tint's alpha is absorption before the curve, for the tinted
+      -- style. The compositor has one saturation for both kinds of glass.
       liquid = {
-        brightness = 1.1, saturation = 1.15,
-        tint = "rgba(0c0d1259)", dim = 1,
-        lens_tint = "rgba(0c0d1214)", lens_dim = 0.15,
+        brightness = 1, saturation = 1.2,
+        tint = "rgba(12141a08)", dim = 1,
+        lens_tint = "rgba(12141a08)", lens_dim = 0.2,
       },
     },
     light = {
       brightness = 1.12, vibrancy = 0.55, vibrancy_darkness = 0.1,
       tint = "rgba(f4f6fa99)", dim = 0.5,
       lens_tint = "rgba(f4f6fa66)", lens_dim = 0.3, clarity = 0.4,
-      -- Liquid glass carries its own light, so the heavy white tint that
-      -- kept acrylic from going grey would make it milky: a thin
-      -- warm-neutral veil instead, as the Nox Glaze widget's light slab,
-      -- that lets the frosted scene show through, with the dim lifting what
-      -- is dark enough to cost dark text its contrast. Over black, labels
-      -- keep about 5.3:1 at worst and secondary text, which the shell
-      -- draws at 0.95 on glass, at least 4.6:1. A dim of 0.45 let the
-      -- Control Center's power-profile choices fall to 4.3:1; 0.6 would
-      -- hide a fifth more of the scene. More light and more colour as well.
+      -- Liquid glass is milk rather than white paint: the same curve, whose
+      -- lift is two thirds of this tint, so black behind it comes out a mid
+      -- grey dark text still reads on, and white stays white.
       liquid = {
-        brightness = 1.25, saturation = 1.4,
-        tint = "rgba(f6f5f226)", dim = 0.5,
-        lens_tint = "rgba(f4f6fa1a)", lens_dim = 0.15,
+        brightness = 1, saturation = 1.1,
+        tint = "rgba(f5f7fa08)", dim = 1,
+        lens_tint = "rgba(f4f6fa08)", lens_dim = 0.2,
+        -- On a white page the full shadow is a dirty edge round every module.
+        shadow = 0.16,
       },
     },
   },
@@ -119,17 +108,17 @@ local glass = everest_glass[_G.everest_glass_style == "tinted" and "tinted" or "
 -- right and 90 top to bottom. A thin glow in the lower rim of regular glass,
 -- which carries text, and the lower half of clear glass (the Dock and beads).
 -- To change it, set everest_glass_prism before this module loads:
---   everest_glass_prism = { colors = { "rgb(ff5f6d)", "rgb(ffc371)" }, angle = 0, regular = 0.4, clear = 0.55 }
+--   everest_glass_prism = { colors = { "rgb(ff5f6d)", "rgb(ffc371)" }, angle = 0, regular = 0.34, clear = 0.45 }
 -- colors = "theme" takes the theme's own warm-to-cool colours, and
 -- everest_glass_prism = false turns it off.
 local everest_prism = {
   -- The recorder's light: amber, peach, pink, orchid, lavender, periwinkle, azure.
   colors = { "rgb(ff8f2b)", "rgb(ff9f7f)", "rgb(ff79aa)", "rgb(f07af2)", "rgb(b78dff)", "rgb(8b9dff)", "rgb(18a4f5)" },
   angle = 0,
-  regular = 0.4,
+  regular = 0.34,
   -- 0.85 made the dark Dock read as a neon bar, the first thing the eye
-  -- landed on; at 0.55 it is light inside the glass.
-  clear = 0.55,
+  -- landed on; at 0.45 it is light inside the glass.
+  clear = 0.45,
 }
 
 -- The theme's colours, warm to cool: orange, then the bright shade of red,
@@ -238,6 +227,10 @@ if material_api >= 4 then
       decoration = {
         blur = {
           brightness = liquid.brightness or glass.brightness,
+          -- The blur's own colour boost belongs to the older acrylic look:
+          -- under the library's curve, which keeps colour as it takes light, a
+          -- pale pink behind the glass came out crimson.
+          vibrancy = 0,
           acrylic = {
             liquid = true,
             -- The frosted layer comes up from 1/8 resolution (1/16 on outputs
@@ -254,26 +247,25 @@ if material_api >= 4 then
             -- so none of the sharp layer shows through as ghost text) whose
             -- polished edge bends the backdrop, with a soft lit rim and no
             -- colour fringe; aberration only matters below a frost of 0.85.
-            -- The bezel is 14 px: at 28 the lit edge of a Control Center
-            -- module ran 20 px into it at the top and read as a thick border
-            -- rather than an edge. Refraction stays at clear glass's 24: the
-            -- compositor bounds every sampling shift by the larger of the
-            -- two (times 1.5), so more here would bend clear glass further
-            -- as well; the narrower bezel caps the bend itself.
-            refraction = 24, bulb = 14, clarity = 0, aberration = 0.02,
+            -- The library's pane has a rim a quarter of its shorter side wide,
+            -- 20 px at most, that looks up to 60 px in. Here 18: the
+            -- compositor bounds every sampling shift by 1.5 times the larger
+            -- of the two, and a wider rim read as a border round a module.
+            refraction = 36, bulb = 18, clarity = 0, aberration = 0.02,
             tint = liquid.tint or glass.tint,
             dim = liquid.dim or glass.dim,
             -- The lens pass draws the shadow below the glass along the merged
             -- outline: its alpha, blur radius and downward offset (logical
             -- pixels).
-            shadow = 0.24, shadow_size = 28, shadow_offset = 8,
-            -- The lit rim line, the glow across the bezel and the backdrop's
-            -- saturation inside the glass.
-            rim = 0.6, glow = 0.12, saturation = liquid.saturation or 1.3,
+            shadow = liquid.shadow or 0.24, shadow_size = 28, shadow_offset = 8,
+            -- The library's light: the lines on the rim (0.275 at its brightest
+            -- on frosted glass, 0.55 on clear), the sheen under a frosted
+            -- rim, and the backdrop's saturation inside the glass.
+            rim = 0.58, glow = 0.085, saturation = liquid.saturation or 1.2,
             -- Thick lens glass: the backdrop's light pooled inside the far
-            -- rim, the face enlarging what is behind it a little, and the
-            -- glass's own shade inside the lit rim.
-            caustic = 0.6, magnify = 0.14, depth = 0.6,
+            -- rim (Everest's), the face enlarging what is behind it a little,
+            -- and the glass's own shade: 1 is the library's.
+            caustic = 0.5, magnify = 0.1, depth = 1,
             -- The prism (above): strength, how far it rises in logical
             -- pixels, and its colours. On regular glass it is a coloured
             -- edge, 6 px: at 14 it was a band at the foot of every panel.
@@ -283,7 +275,7 @@ if material_api >= 4 then
             -- backdrop stays nearly sharp and the rim does the work, a
             -- bezel of 20 px (28 read as a frame round the Dock).
             clear = {
-              refraction = 24, bulb = 20, clarity = 0.9, aberration = 0.025,
+              refraction = 30, bulb = 20, clarity = 0.9, aberration = 0.042,
               tint = liquid.lens_tint or glass.lens_tint,
               dim = liquid.lens_dim or glass.lens_dim,
               prism = prism.clear, prism_reach = prism.colors and 90,
@@ -300,6 +292,21 @@ end
 -- Dock's card shape and blur stays inside it, so a lower cutoff is safe.
 hl.layer_rule({ name = "macos-dock-material", match = { namespace = "^omarchy-dock$" }, blur = true, ignore_alpha = 0.02 })
 
+-- The menu bar's capsules (shell/plugins/bar/Bar.qml) and the cards that come up
+-- over a dimmed desktop (shell/Ui/OverlayGlass.qml) have blur only inside the
+-- shapes the shell registers, and only where the core draws such groups:
+-- without them the whole bar, or the whole screen under the scrim, would blur.
+if material_api >= 4 and liquid_switch ~= "0" then
+  hl.layer_rule({
+    name = "everest-liquid-only",
+    match = { namespace = "^omarchy-(bar|clipboard|emojis|reminders|polkit|fingerprint|recovery-key|network-qr|network-speedtest|disk-speedtest|voice|image-selector|dock-preview)$" },
+    blur = true,
+    ignore_alpha = 0.02,
+    -- The glass pours in and out by itself.
+    no_anim = true,
+  })
+end
+
 -- Cards the shell registers with the compositor draw hardly any fill of their
 -- own, so their layers need the same low cutoff. Blur stays inside each card's
 -- shape, which keeps their shadows sharp.
@@ -313,6 +320,35 @@ for _, namespace in ipairs({
   "everest-app-switcher",
   "omarchy-osd",
   "omarchy-keyboard-card-.+",
+  "everest-popup-.+",
+  "everest-bar-tooltip",
 }) do
   hl.layer_rule({ name = "everest-glass-cutoff-" .. namespace:gsub("[^%w-]", ""), match = { namespace = "^" .. namespace .. "$" }, blur = true, ignore_alpha = 0.02 })
 end
+
+-- System Settings is one slab of glass with its titlebar, as a terminal is
+-- under Glassy (toggles/window-glassy.lua): the bar takes the see-through
+-- background the window draws (shell/plugins/settings/Settings.qml), over the
+-- same glass. Known only once the whole configuration has loaded, titlebars
+-- plugin, animations toggle and Low Power Mode included.
+local settings_bar
+local function settings_slab()
+  if not settings_bar and hl.plugin and hl.plugin.hyprbars then
+    local background = (theme.background or ""):match("^#(%x%x%x%x%x%x)$")
+    if background then
+      settings_bar = hl.window_rule({
+        enabled = false,
+        match = { class = "^org\\.quickshell$" },
+        ["hyprbars:bar_color"] = "rgba(" .. background .. "66)",
+        ["hyprbars:bar_blur"] = true,
+      })
+    end
+  end
+  if settings_bar then
+    settings_bar:set_enabled(hl.get_config("decoration.blur.acrylic.liquid") == true
+      and hl.get_config("decoration.blur.enabled") ~= false
+      and hl.get_config("animations.enabled") ~= false)
+  end
+end
+hl.on("config.reloaded", settings_slab)
+hl.on("hyprland.start", settings_slab)

@@ -50,11 +50,20 @@ Item {
   // straight line, at 1 the shape is the pill its rect allows until it is most
   // of the way, a drop that squares off as it lands.
   property real roundness: 0
+  // How far the glass stands out past its item on every side, in logical
+  // pixels: a module that swells under the pointer. The item itself stays.
+  property real swellX: 0
+  property real swellY: 0
   // What crops the item, a parent with `clip` say. The glass is cut to its
   // rect, after any grow, so none stands where the item is cropped away, and
   // a shape with nothing left inside is not sent. The cut keeps the shape's
   // corners; only a sliver too thin for them rounds off.
   property Item clipItem: null
+  // Set, the shape stays here, whatever becomes of its item: a card on its way
+  // out whose content is already gone.
+  property rect heldRect: Qt.rect(0, 0, 0, 0)
+  property real heldRadius: 0
+  readonly property bool held: heldRect.width > 0 && heldRect.height > 0
 
   readonly property LayerMaterialGroup resolvedGroup: group ? group : (parent as LayerMaterialGroup)
   // The group it is attached to. A group that is destroyed first clears this
@@ -82,20 +91,21 @@ Item {
     geometryWatcher.transform
     root.transformState
     // qmllint enable confusing-expression-statement
+    if (held) return heldRect
     if (!item || !surfaceItem) return Qt.rect(0, 0, 0, 0)
     return item.mapToItem(surfaceItem, Qt.rect(0, 0, item.width, item.height))
   }
-  readonly property real localRadius: item && item.width > 0 && item.height > 0
+  readonly property real localRadius: held ? heldRadius : item && item.width > 0 && item.height > 0
     ? Math.max(0, radius) * Math.min(localRect.width / item.width, localRect.height / item.height) : 0
   readonly property bool growing: (growX !== 1 || growY !== 1) && originRect.width > 0 && originRect.height > 0
   // The glass before any cut: the item's place, or the way there from the
   // origin.
   readonly property rect fullRect: {
-    if (!growing) return localRect
-    var at = Wire.grownRect(originRect, localRect, growX, growY, { bounds: growBounds, cover: keepCover })
-    return Qt.rect(at.x, at.y, at.width, at.height)
+    var at = growing ? Wire.grownRect(originRect, localRect, growX, growY, { bounds: growBounds, cover: keepCover }) : localRect
+    return Qt.rect(at.x - swellX, at.y - swellY, at.width + 2 * swellX, at.height + 2 * swellY)
   }
-  readonly property real fullRadius: growing ? Wire.grownRadius(originRadius, localRadius, Math.min(growX, growY), fullRect, roundness) : localRadius
+  readonly property real fullRadius: growing ? Wire.grownRadius(originRadius, localRadius, Math.min(growX, growY), fullRect, roundness)
+    : localRadius > 0 ? localRadius + Math.min(swellX, swellY) : 0
 
   TransformWatcher {
     id: clipWatcher
@@ -119,7 +129,7 @@ Item {
   }
   readonly property real shapeRadius: clipItem ? Math.min(fullRadius, shapeRect.width / 2, shapeRect.height / 2) : fullRadius
   // What the group sends: a shape that is on show and has somewhere to be.
-  readonly property bool publishable: active && !!item && item.visible && strength > 0
+  readonly property bool publishable: active && !!item && (item.visible || held) && strength > 0
     && localRect.width > 0 && localRect.height > 0
     && (!clipItem || (shapeRect.width > 0 && shapeRect.height > 0))
 

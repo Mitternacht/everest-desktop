@@ -237,10 +237,15 @@ Panel {
   property bool cursorActive: false
   property int cursorIndex: 0
 
-  function pointAt(index) { cursorActive = true; cursorIndex = index }
+  // Where the pointer is the keyboard goes on from. On glass the pointer has
+  // no ring, the glass itself answers it; the ring shows once a key moves it.
+  property bool cursorKeyed: false
+  readonly property bool cursorShown: cursorActive && (cursorKeyed || !Style.glassControls)
+  function pointAt(index) { cursorActive = true; cursorKeyed = false; cursorIndex = index }
 
   function moveCursor(dx, dy) {
-    if (!cursorActive) { pointAt(0); return }
+    if (!cursorActive) { pointAt(0); cursorKeyed = true; return }
+    cursorKeyed = true
     if (dx !== 0 && cursorIndex === 5 && outputAvailable) {
       audioPanel.setOutputVolume(outputVolume + dx * 0.05)
     } else if (dx !== 0 && cursorIndex === 6 && brightnessAvailable) {
@@ -257,7 +262,7 @@ Panel {
   }
 
   function activateCursor() {
-    if (!cursorActive) { pointAt(0); return }
+    if (!cursorActive) { pointAt(0); cursorKeyed = true; return }
     if (cursorIndex === 0 && wifiAvailable) Networking.wifiEnabled = !Networking.wifiEnabled
     else if (cursorIndex === 1) toggleBluetooth()
     else if (cursorIndex === 2 && nightlightService) nightlightService.toggle()
@@ -395,7 +400,7 @@ Panel {
             icon: "󰤨"
             available: root.wifiAvailable
             checked: root.wifiAvailable && Networking.wifiEnabled
-            hasCursor: root.cursorActive && root.cursorIndex === 0
+            hasCursor: root.cursorShown && root.cursorIndex === 0
             onPointed: root.pointAt(0)
             onTriggered: Networking.wifiEnabled = !Networking.wifiEnabled
             onDetailRequested: root.showDetails("omarchy.network")
@@ -410,7 +415,7 @@ Panel {
             icon: "󰂯"
             available: !!root.bluetoothAdapter
             checked: !!root.bluetoothAdapter && root.bluetoothAdapter.enabled
-            hasCursor: root.cursorActive && root.cursorIndex === 1
+            hasCursor: root.cursorShown && root.cursorIndex === 1
             onPointed: root.pointAt(1)
             onTriggered: root.toggleBluetooth()
             onDetailRequested: root.showDetails("omarchy.bluetooth")
@@ -431,7 +436,7 @@ Panel {
             icon: "󰔎"
             available: !!root.nightlightService
             checked: !!root.nightlightService && root.nightlightService.enabled
-            hasCursor: root.cursorActive && root.cursorIndex === 2
+            hasCursor: root.cursorShown && root.cursorIndex === 2
             onPointed: root.pointAt(2)
             onTriggered: root.nightlightService.toggle()
           }
@@ -446,7 +451,7 @@ Panel {
             icon: ""
             available: !!root.idleService && root.idleService.stayAwakeStateLoaded
             checked: !!root.idleService && root.idleService.stayAwake
-            hasCursor: root.cursorActive && root.cursorIndex === 3
+            hasCursor: root.cursorShown && root.cursorIndex === 3
             onPointed: root.pointAt(3)
             onTriggered: root.idleService.setIdleEnabled(root.idleService.stayAwake)
           }
@@ -462,7 +467,7 @@ Panel {
             icon: "󰂛"
             available: !!root.notificationService
             checked: !!root.notificationService && root.notificationService.doNotDisturb
-            hasCursor: root.cursorActive && root.cursorIndex === 4
+            hasCursor: root.cursorShown && root.cursorIndex === 4
             onPointed: root.pointAt(4)
             onTriggered: root.notificationService.setDoNotDisturb(!root.notificationService.doNotDisturb)
           }
@@ -481,7 +486,7 @@ Panel {
           available: root.outputAvailable
           canToggle: true
           toggleHint: root.outputMuted ? Commons.I18n.t("audio.unmute") : Commons.I18n.t("audio.mute")
-          hasCursor: root.cursorActive && root.cursorIndex === 5
+          hasCursor: root.cursorShown && root.cursorIndex === 5
           onPointed: root.pointAt(5)
           onMoved: function(value) { if (root.outputAvailable) root.audioPanel.setOutputVolume(value) }
           onToggled: if (root.outputAvailable) root.audioPanel.toggleOutputMute()
@@ -500,7 +505,7 @@ Panel {
           maximum: 100
           step: 5
           available: root.brightnessAvailable
-          hasCursor: root.cursorActive && root.cursorIndex === 6
+          hasCursor: root.cursorShown && root.cursorIndex === 6
           onPointed: root.pointAt(6)
           onMoved: function(value) { root.previewBrightness(value) }
           onReleased: function(value) { root.commitBrightness(value) }
@@ -513,7 +518,7 @@ Panel {
           radius: Style.space(18)
           color: glassGroup.liquid ? root.glassFill : Util.alpha(Commons.Color.foreground, 0.07)
           opacity: powerGlass.reveal
-          borderSpec: root.cursorActive && root.cursorIndex === 7 ? Border.flat(Util.alpha(Commons.Color.accent, 0.8), 1) : Border.none()
+          borderSpec: root.cursorShown && root.cursorIndex === 7 ? Border.flat(Style.focusInk(Commons.Color.accent), 2) : Border.none()
 
           Column {
             id: powerColumn
@@ -531,63 +536,21 @@ Panel {
               font.weight: Font.DemiBold
             }
 
-            // A segmented capsule: the active profile is a raised pill.
-            Rectangle {
+            ButtonGroup {
               width: parent.width
-              height: Style.space(30)
-              radius: height / 2
-              color: Util.alpha(Commons.Color.foreground, 0.08)
               visible: root.profiles.length > 0
-
-              Row {
-                anchors.fill: parent
-                anchors.margins: Style.space(2)
-                Repeater {
-                  model: root.profiles
-                  delegate: Rectangle {
-                    id: segment
-                    required property string modelData
-                    required property int index
-                    readonly property bool selected: root.activeProfile === modelData
-                    readonly property bool cursor: root.cursorActive && root.cursorIndex === 7 && root.profileIndex === index
-                    width: parent.width / Math.max(1, root.profiles.length)
-                    height: parent.height
-                    radius: height / 2
-                    color: selected ? Util.alpha("#FFFFFF", 0.18) : segmentMouse.containsMouse ? Util.alpha("#FFFFFF", 0.06) : "transparent"
-                    border.width: cursor ? 1 : 0
-                    border.color: Util.alpha(Commons.Color.accent, 0.8)
-
-                    Behavior on color {
-                      ColorAnimation { duration: Style.duration(160); easing.type: Easing.OutCubic }
-                    }
-
-                    Text {
-                      anchors.centerIn: parent
-                      textFormat: Text.PlainText
-                      text: PowerModel.profileLabel(segment.modelData, Commons.I18n.t)
-                      color: Commons.Color.foreground
-                      // Full ink under the pointer on glass, where the hover
-                      // fill lifts the glass behind it.
-                      opacity: segment.selected || glassGroup.liquid && segmentMouse.containsMouse ? 1
-                        : Style.secondaryOpacity(glassGroup.liquid, 0.7)
-                      font.family: Style.font.family
-                      font.pixelSize: Style.font.bodySmall
-                      font.letterSpacing: Style.tracking(Style.font.bodySmall)
-                      font.weight: segment.selected ? Font.DemiBold : Font.Normal
-                    }
-
-                    MouseArea {
-                      id: segmentMouse
-                      anchors.fill: parent
-                      hoverEnabled: true
-                      enabled: !profileWrite.running
-                      cursorShape: Qt.PointingHandCursor
-                      onEntered: { root.pointAt(7); root.profileIndex = segment.index }
-                      onClicked: root.setProfile(segment.modelData)
-                    }
-                  }
-                }
+              focusable: false
+              fontSize: Style.font.bodySmall
+              options: root.profiles.map(function(name) { return { value: name, label: PowerModel.profileLabel(name, Commons.I18n.t) } })
+              value: root.activeProfile
+              background: "transparent"
+              cursorIndex: root.cursorShown && root.cursorIndex === 7 ? root.profileIndex : -1
+              onHovered: function(index, isHovered) {
+                if (!isHovered) return
+                root.pointAt(7)
+                root.profileIndex = index
               }
+              onChanged: function(name) { if (!profileWrite.running) root.setProfile(name) }
             }
 
             Row {
@@ -616,13 +579,14 @@ Panel {
           tooltipText: Commons.I18n.t("controlCenter.lowPowerHint")
           icon: "󰌪"
           checked: root.lowPower
-          hasCursor: root.cursorActive && root.cursorIndex === 8
+          hasCursor: root.cursorShown && root.cursorIndex === 8
           onPointed: root.pointAt(8)
           onTriggered: root.toggleLowPower()
         }
 
         Button {
           id: historyButton
+          rimLight: glassGroup.liquid ? 0 : 1
           background: glassGroup.liquid ? root.glassFill : "transparent"
           opacity: historyGlass.reveal
           width: parent.width
@@ -630,7 +594,7 @@ Panel {
           iconText: "󰂚"
           radius: Style.space(18)
           enabled: !!root.notificationService
-          hasCursor: root.cursorActive && root.cursorIndex === 9
+          hasCursor: root.cursorShown && root.cursorIndex === 9
           onHovered: function(hovered) { if (hovered) root.pointAt(9) }
           onClicked: root.showNotifications()
         }
@@ -651,16 +615,16 @@ Panel {
         merge: root.glassMerge
 
         ModuleGlass { id: headingGlass; host: panel; item: heading; radius: heading.radius; order: 0 }
-        ModuleGlass { id: wifiGlass; host: panel; item: wifiTile; radius: wifiTile.radius; order: 1 }
-        ModuleGlass { id: bluetoothGlass; host: panel; item: bluetoothTile; radius: bluetoothTile.radius; order: 2 }
-        ModuleGlass { id: nightLightGlass; host: panel; item: nightLightTile; radius: nightLightTile.radius; order: 3 }
-        ModuleGlass { id: stayAwakeGlass; host: panel; item: stayAwakeTile; radius: stayAwakeTile.radius; order: 4 }
-        ModuleGlass { id: doNotDisturbGlass; host: panel; item: doNotDisturbTile; radius: doNotDisturbTile.radius; order: 5 }
+        ModuleGlass { id: wifiGlass; host: panel; item: wifiTile; radius: wifiTile.radius; swellX: wifiTile.swellX; swellY: wifiTile.swellY; order: 1 }
+        ModuleGlass { id: bluetoothGlass; host: panel; item: bluetoothTile; radius: bluetoothTile.radius; swellX: bluetoothTile.swellX; swellY: bluetoothTile.swellY; order: 2 }
+        ModuleGlass { id: nightLightGlass; host: panel; item: nightLightTile; radius: nightLightTile.radius; swellX: nightLightTile.swellX; swellY: nightLightTile.swellY; order: 3 }
+        ModuleGlass { id: stayAwakeGlass; host: panel; item: stayAwakeTile; radius: stayAwakeTile.radius; swellX: stayAwakeTile.swellX; swellY: stayAwakeTile.swellY; order: 4 }
+        ModuleGlass { id: doNotDisturbGlass; host: panel; item: doNotDisturbTile; radius: doNotDisturbTile.radius; swellX: doNotDisturbTile.swellX; swellY: doNotDisturbTile.swellY; order: 5 }
         ModuleGlass { id: volumeGlass; host: panel; item: volumeCard; radius: volumeCard.radius; order: 6 }
         ModuleGlass { id: brightnessGlass; host: panel; item: brightnessCard; radius: brightnessCard.radius; order: 7 }
         ModuleGlass { id: powerGlass; host: panel; item: powerBlock; radius: powerBlock.radius; order: 8 }
-        ModuleGlass { id: lowPowerGlass; host: panel; item: lowPowerTile; radius: lowPowerTile.radius; order: 9 }
-        ModuleGlass { id: historyGlass; host: panel; item: historyButton; radius: historyButton.radius; order: 10 }
+        ModuleGlass { id: lowPowerGlass; host: panel; item: lowPowerTile; radius: lowPowerTile.radius; swellX: lowPowerTile.swellX; swellY: lowPowerTile.swellY; order: 9 }
+        ModuleGlass { id: historyGlass; host: panel; item: historyButton; radius: historyButton.radius; swellX: historyButton.swellX; swellY: historyButton.swellY; order: 10 }
       }
     }
   }

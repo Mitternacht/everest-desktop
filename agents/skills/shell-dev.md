@@ -53,6 +53,20 @@ The shell runs all day on battery. The built-in bar creates a `BarPanel` for eac
 
 Polling is the last resort, kept for state with no change signal at all (a remote API, say). Gate the timer on the panel being open where you can and pick the longest interval the UI can tolerate. Put network fetches, `Process` spawns, and startup timers in one shared service and let `BarWidget.qml` read its state. Set `keepLoaded: true` in the plugin manifest if the service must retain its state or in-flight work across plugin hot-reload. For polling that serves only the bar, use `bar.layout` to know when the built-in bar needs it and account separately for replacement bars that use the service. Never poll a privileged probe: every `sudo -n` can write to the auth log.
 
+## Liquid glass
+
+Glass is drawn in two places. The compositor draws it behind whole layers, where it can bend the live desktop; the shell draws it for anything that lies on its own window's content, which the compositor's glass never sees. Both run the engine of Liquid Glass UI (https://github.com/bilalgursen/liquid-glass, MIT, licence in `shell/Ui/shaders/LICENSE.liquid-glass`) with Everest's changes marked in the code. Use the parts in `shell/Ui/` rather than a rectangle with a border:
+
+- A card in the middle of a full-screen overlay: `OverlayGlass` with a `GlassCard` for each piece.
+- A card or tooltip next to something on the bar: `PopupCard`, or `GlassPopup` under it. An `xdg_popup` gets no rounded glass, so these are layer windows: a `PopupCard` takes `contentWidth` and `contentHeight`, and its children are its `content`; it has no `anchor` of its own. Their layers are named `everest-popup-…`, one per card, and both the stock no-animation rule (`default/hypr/apps/omarchy-shell.lua`) and the glass rules (`default/hypr/macos-materials.lua`) go by that name.
+- Something over its own window's content (a list, a dialog): `GlassPlate`, frosted so text on it stays readable, given what is `behind` it; `GlassDrop` pours one out of a trigger.
+- Controls: `Button`, `PanelActionButton`, `HeroButton`, `ButtonGroup`, `PanelSlider`, `ToggleSwitch`, the text fields and the dropdowns are glass already. A new control takes `GlassPad` (its body), `GlassLens` (a knob that clears into a lens) or `GlassField` (a well for text).
+- The keyboard's place on a control: `GlassFocus`, a ring in `Style.focusInk`, which keeps 3:1 on the glass. A brighter fill or rim is the pointer's answer and is not enough for the keyboard. A panel that moves its cursor with the pointer passes `shown` for the keyboard alone.
+
+Rules that keep it right: frost wherever there is text and clear glass only where there is none; text keeps 4.5:1 over white, black and saturated colour; edges are one hairline, never a border on top of a rim; every part has a flat form for when `Style.liquidGlass` or its own `available` is false, and stock themes and compositors get that one. The flat form of a see-through card is `Style.plainFill(fill)`: nearly solid with animations or Liquid Glass off, so check both before calling a card done. A layer that dims more than its card sets `onlyShapes` on its material, or the whole screen blurs when Liquid Glass is switched off. Motion is in [`motion.md`](motion.md).
+
+The shell's shaders are `shell/Ui/shaders/*.frag` over one `liquid-glass.glsl`. Qt loads only the compiled `.qsb` next to them: run `dev/shaders/build` after any edit and commit both. The compositor's is `default/hypr/shaders/acrylicfinish.frag`; it has no spare register on Mesa's Intel driver, so check a change with `dev/macos/design/liquid-glass/bench/finishbench.sh`, which also measures contrast and cost.
+
 ## Editing widget files with glyphs
 
 Widget files in `shell/plugins/bar/widgets/` contain Nerd Font glyphs as raw

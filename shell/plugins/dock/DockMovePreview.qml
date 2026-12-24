@@ -4,11 +4,13 @@ import Quickshell.Hyprland
 import Quickshell.Wayland
 import qs.Commons
 import qs.Commons as Commons
+import qs.Ui
 
 // Where the dock would land while it is dragged by its apps button: an
 // outline of it on the nearest edge, jumping between edges as the pointer
-// does. The dock itself does not move until the drop, so without this the
-// drag shows nothing until it is over. Mapped only for the drag, covering the
+// does; as liquid glass it flows from one edge to the next. The dock itself
+// does not move until the drop, so without this the drag shows nothing until it
+// is over. Mapped only for the drag, covering the
 // screen and letting every click through.
 PanelWindow {
   id: preview
@@ -40,7 +42,17 @@ PanelWindow {
     right: true
   }
 
+  LayerMaterialGroup {
+    id: glass
+    layerWindow: preview
+    shell: preview.dock ? preview.dock.shell : null
+    glass: "clear"
+    LayerMaterialShape { item: landing; radius: landing.radius }
+  }
+
   Rectangle {
+    id: place
+    visible: !glass.liquid
     readonly property real thickness: preview.dock ? preview.dock.moveThickness : 0
     readonly property real length: preview.dock ? preview.dock.moveLength : 0
     readonly property real gap: Style.spacing.xs
@@ -61,5 +73,22 @@ PanelWindow {
     color: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.18)
     border.color: Commons.Color.accent
     border.width: Style.normalBorderWidth
+  }
+
+  // The same place on springs: the first edge at once, every next one a flow.
+  Rectangle {
+    id: landing
+    visible: glass.liquid
+    x: left.value
+    y: top.value
+    width: Math.max(1, right.value - left.value)
+    height: Math.max(1, bottom.value - top.value)
+    radius: Math.min(Style.space(22), width / 2, height / 2)
+    color: Util.alpha(Commons.Color.accent, 0.1)
+
+    GlassSpring { id: left; target: place.x; springs: preview.visible; rate: 15; firmness: 0.6; precision: 0.2 }
+    GlassSpring { id: right; target: place.x + place.width; springs: preview.visible; rate: 15; firmness: 0.6; precision: 0.2 }
+    GlassSpring { id: top; target: place.y; springs: preview.visible; rate: 15; firmness: 0.6; precision: 0.2 }
+    GlassSpring { id: bottom; target: place.y + place.height; springs: preview.visible; rate: 15; firmness: 0.6; precision: 0.2 }
   }
 }

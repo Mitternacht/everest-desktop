@@ -1009,41 +1009,26 @@ Panel {
             fontFamily: root.bar.fontFamily
           }
 
-          Row {
-            id: profileRow
+          ButtonGroup {
             width: parent.width
+            focusable: false
+            fills: true
             spacing: Style.space(6)
-
-            readonly property real cellWidth: root.profiles.length > 0
-              ? (width - spacing * (root.profiles.length - 1)) / root.profiles.length
-              : 0
-
-            Repeater {
-              model: root.profiles
-              Button {
-                required property var modelData
-                required property int index
-                width: profileRow.cellWidth
-                iconText: root.profileIcon(String(modelData))
-                iconSize: Style.font.title
-                text: Model.profileLabel(modelData, Commons.I18n.t)
-                fontSize: Style.font.bodySmall
-                foreground: root.bar.foreground
-                fontFamily: root.bar.fontFamily
-                horizontalPadding: Style.spacing.controlPaddingX
-                verticalPadding: Style.spacing.controlPaddingY + Style.space(2)
-                bordered: true
-                active: root.activeProfile === modelData
-                hasCursor: root.cursorActive && root.focusRow === "profile" && root.profileIndex === index
-                onClicked: root.setProfile(modelData)
-                onHovered: function(h) {
-                  if (h) {
-                    root.cursorActive = true
-                    root.focusRow = "profile"
-                    root.profileIndex = index
-                  }
-                }
-              }
+            verticalPadding: Style.spacing.controlPaddingY + Style.space(2)
+            foreground: root.bar.foreground
+            fontFamily: root.bar.fontFamily
+            fontSize: Style.font.bodySmall
+            options: root.profiles.map(function(profile) {
+              return { value: String(profile), label: Model.profileLabel(profile, Commons.I18n.t), icon: root.profileIcon(String(profile)) }
+            })
+            value: root.activeProfile
+            cursorIndex: root.cursorActive && root.focusRow === "profile" ? root.profileIndex : -1
+            onChanged: function(value) { root.setProfile(value) }
+            onHovered: function(index, isHovered) {
+              if (!isHovered) return
+              root.cursorActive = true
+              root.focusRow = "profile"
+              root.profileIndex = index
             }
           }
         }

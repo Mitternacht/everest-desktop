@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Wayland
 import qs.Commons
 import qs.Commons as Commons
+import qs.Ui
 
 // Full-screen fingerprint setup: a big fingerprint on a darkened scrim with one
 // status line. Summoning it registers the next free finger, running the whole
@@ -25,6 +26,8 @@ Item {
   property var manifest: null
 
   property bool opened: false
+  // Closed, but its glass is still on its way out: the shell keeps it loaded.
+  readonly property bool leaving: !opened && glass.present
   // Fades the whole panel out after the sign-off.
   property real veil: 1
 
@@ -94,12 +97,15 @@ Item {
 
     // The authorization prompt comes first, on its own: the panel only maps
     // once the helper is running, or there is something else to say.
-    visible: root.opened && enrollment.phase !== "idle" && enrollment.phase !== "auth"
+    // On its way out it has let go of the keyboard and the pointer.
+    readonly property bool wanted: root.opened && enrollment.phase !== "idle" && enrollment.phase !== "auth"
+    visible: wanted || glass.present
+    mask: Region { item: window.wanted ? backdrop : null }
     // Mapped hidden, so take the focus and open the transmission once the
     // surface is actually on screen.
-    onVisibleChanged: {
-      if (visible) Qt.callLater(function() {
-        if (root.opened && window.visible) view.transmit()
+    onWantedChanged: {
+      if (wanted) Qt.callLater(function() {
+        if (window.wanted) view.transmit()
       })
     }
     anchors { top: true; bottom: true; left: true; right: true }
@@ -107,11 +113,23 @@ Item {
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: "omarchy-fingerprint"
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+    WlrLayershell.keyboardFocus: wanted ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+
+    // The print is a round of glass and the line under it a drop of its own.
+    OverlayGlass {
+      id: glass
+      layerWindow: window
+      shell: root.shell
+      shown: window.wanted && !fadeOut.running
+      merge: Style.space(48)
+      GlassCard { item: view.printPlate; radius: view.printPlate.width / 2; order: 0 }
+      GlassCard { item: view.statusPlate; radius: Math.min(view.statusPlate.height / 2, Style.space(22)); order: 1 }
+    }
 
     Rectangle {
+      id: backdrop
       anchors.fill: parent
-      color: Qt.rgba(0, 0, 0, 0.82)
+      color: glass.scrim(Qt.rgba(0, 0, 0, 0.82))
       opacity: root.veil
 
       // A stray click must not throw away a scan in flight.
@@ -125,9 +143,10 @@ Item {
       id: view
       anchors.fill: parent
       ctl: enrollment
+      onGlass: glass.liquidAvailable
       onCloseRequested: root.dismiss()
       onSignedOff: if (root.opened) fadeOut.restart()
-      opacity: root.veil
+      opacity: root.veil * glass.reveal
     }
   }
 }

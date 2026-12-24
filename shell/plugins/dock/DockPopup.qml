@@ -286,8 +286,16 @@ PanelWindow {
       }
     }
 
+    LayerMaterialGroup {
+      id: confirmGlass
+      layerWindow: popup
+      shell: popup.dock ? popup.dock.shell : null
+      active: confirm.opened
+    }
+
     ConfirmDialog {
       id: confirm
+      layerGroup: confirmGlass
       anchors.fill: parent
       opened: popup.mode === "confirm" && popup.wanted
       message: Commons.I18n.t("dock.emptyTrashConfirm")

@@ -19,6 +19,8 @@ Item {
   property var manifest: null
 
   property bool opened: false
+  // Its glass is still on its way out: the shell keeps it loaded.
+  readonly property bool leaving: overlay.leaving
   property string connectionName: ""
 
   property bool running: false
@@ -188,6 +190,8 @@ Item {
   }
 
   SpeedTestOverlay {
+    id: overlay
+    shell: root.shell
     fontFamily: Style.font.family
     layerNamespace: "omarchy-network-speedtest"
     title: root.connectionName

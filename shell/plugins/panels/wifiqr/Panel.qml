@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 import "Model.js" as Model
 
@@ -23,6 +24,8 @@ Item {
   property var manifest: null
 
   property bool opened: false
+  // Closed, but its glass is still on its way out: the shell keeps it loaded.
+  readonly property bool leaving: !opened && glass.present
   property string iface: ""
   property string ssid: ""
   property bool secured: false
@@ -42,10 +45,11 @@ Item {
   readonly property bool showingQr: qrSize > 0 && !loading && error === ""
 
   // The scrim below is a fixed near-black regardless of theme, so text on
-  // it needs a fixed light palette, not the themed foreground.
-  readonly property color onScrim: "white"
-  readonly property color onScrimDim: Qt.rgba(1, 1, 1, 0.55)
-  readonly property color onScrimUrgent: "#ff6b6b"
+  // it needs a fixed light palette, not the themed foreground. On its card of
+  // glass, which follows the theme, it wears the theme's.
+  readonly property color onScrim: glass.liquidAvailable ? Commons.Color.foreground : "white"
+  readonly property color onScrimDim: glass.liquidAvailable ? Util.alpha(Commons.Color.foreground, Style.glassSecondaryOpacity) : Qt.rgba(1, 1, 1, 0.55)
+  readonly property color onScrimUrgent: glass.liquidAvailable ? Style.legibleInk(Commons.Color.urgent, Commons.Color.foreground, true) : "#ff6b6b"
   readonly property string fontFamily: Style.font.family
 
   function open(payloadJson) {
@@ -227,14 +231,27 @@ Item {
   }
 
   OverlayWindow {
-    shown: root.opened
+    id: panel
+    // On its way out it has let go of the keyboard and the pointer.
+    shown: root.opened || glass.present
+    shownKeyboardFocus: root.opened ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    mask: Region { item: root.opened ? backdrop : null }
     WlrLayershell.namespace: "omarchy-network-qr"
+
+    OverlayGlass {
+      id: glass
+      layerWindow: panel
+      shell: root.shell
+      shown: root.opened
+      GlassCard { item: plate; radius: plate.radius }
+    }
 
     // Deep scrim: the floating code needs the backdrop to carry the contrast
     // on any wallpaper.
     Rectangle {
+      id: backdrop
       anchors.fill: parent
-      color: Qt.rgba(0, 0, 0, 0.78)
+      color: glass.scrim(Qt.rgba(0, 0, 0, 0.78))
 
       MouseArea {
         anchors.fill: parent
@@ -259,13 +276,23 @@ Item {
           (keyCatcher.width - Style.space(32)) / Math.max(1, width),
           (keyCatcher.height - Style.space(32)) / Math.max(1, height))
 
+        // The card of glass the code stands on; without glass it floats on
+        // the scrim.
+        Item {
+          id: plate
+          property real radius: Style.space(28)
+          anchors.fill: parent
+          anchors.margins: -Style.space(28)
+        }
+
         // Swallow clicks so only the scrim outside the content dismisses.
-        MouseArea { anchors.fill: parent; onClicked: {} }
+        MouseArea { anchors.fill: glass.liquid ? plate : parent; onClicked: {} }
 
         ColumnLayout {
           id: content
           anchors.fill: parent
           spacing: Style.space(16)
+          opacity: glass.reveal
 
           Text {
             textFormat: Text.PlainText
@@ -295,7 +322,7 @@ Item {
             Layout.preferredWidth: root.qrSize * moduleSize
             Layout.preferredHeight: root.qrSize * moduleSize
             color: "white"
-            radius: Style.cornerRadius
+            radius: glass.corner(Style.cornerRadius, Style.space(14))
             Layout.alignment: Qt.AlignHCenter
 
             Grid {
@@ -363,7 +390,7 @@ Item {
               : root.passwordVisible ? root.password
               : I18n.t("wifiqr.showPassword")
             color: root.passwordError !== "" ? root.onScrimUrgent : root.onScrim
-            opacity: root.passwordVisible || root.passwordError !== "" ? 1 : 0.6
+            opacity: root.passwordVisible || root.passwordError !== "" ? 1 : Style.secondaryOpacity(glass.liquid, 0.6)
             font.family: root.fontFamily
             font.pixelSize: Style.font.bodySmall
             wrapMode: Text.WrapAnywhere

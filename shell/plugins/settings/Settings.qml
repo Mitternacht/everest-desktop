@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Hyprland
 import qs.Commons
 import qs.Commons as Commons
+import qs.Ui
 import "SettingsModel.js" as Model
 
 // Everest System Settings: one ordinary floating window, so it has titlebar
@@ -105,9 +106,12 @@ Item {
     FloatingWindow {
       id: window
       title: Commons.I18n.t("settings.title")
-      // The sidebar is translucent, so the compositor blurs what is behind the
-      // window; the pane side paints its own opaque background. With blur off
-      // (Low Power Mode) the sidebar is nearly solid too.
+      // The window is one slab of the compositor's glass, titlebar and all
+      // (macos-materials.lua), with the sidebar a pane of its own lying on it.
+      // The pane side keeps more of the theme's background, as it is read
+      // rather than glanced at. Without liquid glass that side is opaque and
+      // only the sidebar is see-through; with blur off (Low Power Mode) the
+      // sidebar is nearly solid too.
       color: "transparent"
       implicitWidth: 960
       implicitHeight: 680
@@ -136,17 +140,31 @@ Item {
           anchors.bottom: parent.bottom
           anchors.left: parent.left
           width: Style.space(236)
-          color: Style.surfaceFill(Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), Commons.Color.pickAlpha("glass.panel-alpha", 0.78)), Style.glassDrawn)
+          readonly property bool slab: Style.glassControls && sidePane.available
+          color: slab ? body.color : Style.surfaceFill(Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), Commons.Color.pickAlpha("glass.panel-alpha", 0.78)), Style.glassDrawn)
+
+          GlassPad {
+            id: sidePane
+            visible: glass.slab
+            anchors.margins: Style.space(8)
+            swells: false
+            corner: Style.space(16)
+            rim: 0.35
+            fill: Util.alpha(Commons.Color.foreground, 0.055)
+          }
 
           Sidebar {
             id: sidebar
             anchors.fill: parent
+            anchors.margins: glass.slab ? Style.space(8) : 0
+            clip: glass.slab
             current: root.pane
             onPicked: function(pane) { root.pick(pane) }
             onWalked: function(pane) { root.pane = pane }
           }
 
           Rectangle {
+            visible: !glass.slab
             anchors.right: parent.right
             width: 1
             height: parent.height
@@ -155,11 +173,12 @@ Item {
         }
 
         Rectangle {
+          id: body
           anchors.top: parent.top
           anchors.bottom: parent.bottom
           anchors.left: glass.right
           anchors.right: parent.right
-          color: Commons.Color.background
+          color: glass.slab ? Util.alpha(Commons.Color.background, 0.4) : Commons.Color.background
 
           Text {
             id: heading

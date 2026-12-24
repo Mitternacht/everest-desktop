@@ -8,6 +8,7 @@ import QtQuick
 import Quickshell
 import qs.Commons
 import qs.Commons as Commons
+import qs.Ui
 import qs.plugins.voice.effects
 
 Item {
@@ -27,6 +28,8 @@ Item {
   readonly property color phaseColor: hud ? hud.phaseColor : Commons.Color.accent
   readonly property color ink: hud ? hud.ink : Commons.Color.popups.text
   readonly property color mist: hud ? hud.mist : Commons.Color.background
+  readonly property bool onGlass: !!hud && hud.onGlass === true
+  readonly property var plates: [cardRoom]
 
   readonly property int ribbonWidth: Style.space(220)
   readonly property int ribbonHeight: Style.space(62)
@@ -60,8 +63,25 @@ Item {
       yScale: effect.stageScale
     }
 
+    // ── Glass ──────────────────────────────────────────────────────────────
+    // On liquid glass the ribbon and its words stand on one card and need no
+    // mist.
+    Item {
+      id: cardRoom
+      readonly property real radius: Style.space(26)
+      visible: effect.onGlass
+      readonly property real wide: Math.max(glow.width, kicker.width, effect.hasCaption ? captionText.contentWidth : 0) + Style.space(28)
+      anchors.right: glow.right
+      anchors.rightMargin: -Style.space(8)
+      y: kicker.y - Style.space(12)
+      width: cardWide.value
+      height: (effect.hasCaption ? captionText.y + captionText.height : glow.y + glow.height) - y + Style.space(10)
+      GlassSpring { id: cardWide; target: cardRoom.wide; rate: 20; firmness: 0.6; precision: 0.1 }
+    }
+
     // ── Mist ───────────────────────────────────────────────────────────────
     Mist {
+      visible: !effect.onGlass
       tint: effect.mist
       peak: 0.7
       anchors.centerIn: glow
@@ -70,6 +90,7 @@ Item {
     }
 
     Mist {
+      visible: !effect.onGlass
       tint: effect.mist
       peak: 0.58
       anchors.centerIn: kicker
@@ -78,6 +99,7 @@ Item {
     }
 
     Mist {
+      visible: !effect.onGlass
       tint: effect.mist
       peak: 0.78
       anchors.centerIn: captionText
