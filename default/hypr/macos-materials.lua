@@ -299,7 +299,7 @@ hl.layer_rule({ name = "macos-dock-material", match = { namespace = "^omarchy-do
 if material_api >= 4 and liquid_switch ~= "0" then
   hl.layer_rule({
     name = "everest-liquid-only",
-    match = { namespace = "^omarchy-(bar|clipboard|emojis|reminders|polkit|fingerprint|recovery-key|network-qr|network-speedtest|disk-speedtest|voice|image-selector|dock-preview)$" },
+    match = { namespace = "^(omarchy-(bar|clipboard|emojis|reminders|polkit|fingerprint|recovery-key|network-qr|network-speedtest|disk-speedtest|voice|image-selector|dock-preview)|everest-window-control)$" },
     blur = true,
     ignore_alpha = 0.02,
     -- The glass pours in and out by itself.
