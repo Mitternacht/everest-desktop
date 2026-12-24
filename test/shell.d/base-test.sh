@@ -35,8 +35,10 @@ unset XDG_CONFIG_HOME XDG_CACHE_HOME XDG_DATA_HOME XDG_STATE_HOME
 
 # A session with a shell layout of its own (Everest) names that file here, and
 # commands under test would read and rewrite the live one. Unset, the layout
-# follows HOME. A test of the variable sets it itself.
-unset OMARCHY_SHELL_CONFIG
+# follows HOME. A test of the variable sets it itself. The rest of what that
+# session says about itself would answer for the checkout under test.
+unset OMARCHY_SHELL_CONFIG OMARCHY_SHELL_DEFAULTS OMARCHY_HYPRLAND_CONFIG OMARCHY_MACOS_PREFIX
+unset OMARCHY_HYMISSION_BUILD OMARCHY_MATERIAL_GEOMETRY_API EVEREST_WINDOW_MANAGEMENT
 
 # Run from inside an agent session, the agent's own account home would leak
 # into tests of agent accounts the same way.
