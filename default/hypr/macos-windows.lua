@@ -54,7 +54,7 @@ local closing = {}
 -- along it, and its app icons by window address.
 local docks = {}
 -- Windows tiled straight out of zoom, which the Dock tucks itself away for:
--- { zone, share } by address until the Dock says it is back.
+-- what puts each back in its place, by address, once the Dock says it is back.
 local waiting = {}
 
 local function plugin(name)
@@ -162,9 +162,13 @@ local function set_content_box(window, box)
   hl.dispatch(hl.dsp.window.move({ x = box.x, y = box.y, relative = false, window = window }))
 end
 
--- Gives a floating window a frame. The titlebars build allows for the
--- titlebar; without it there is none to allow for.
-local function place(window, frame)
+-- Where a window stands now, titlebar included.
+local function frame_of(window)
+  local framed = plugin("frame")
+  return framed and framed({ window = selector(window) }) or content_box(window)
+end
+
+local function put(window, frame)
   local placed = plugin("place")
   if placed and placed({ window = selector(window), x = frame.x, y = frame.y, w = frame.w, h = frame.h }) then
     return
@@ -172,19 +176,102 @@ local function place(window, frame)
   set_content_box(window, frame)
 end
 
--- Where a window stands now, titlebar included.
-local function frame_of(window)
-  local framed = plugin("frame")
-  return framed and framed({ window = selector(window) }) or content_box(window)
+-- Where a window belongs whose application did not go as small as `asked`.
+-- The compositor gives it its least size around the middle of that frame, so
+-- half of what it is larger goes to each side; it belongs at the frame's left
+-- and top, or against the far side of an axis in `far`. Nil when it took the
+-- size, or went elsewhere since.
+function M.held(asked, now, far)
+  local frame = { x = asked.x, y = asked.y, w = now.w, h = now.h }
+  local refused = false
+  for at, size in pairs({ x = "w", y = "h" }) do
+    local over = now[size] - asked[size]
+    if over < -1 or math.abs(now[at] - (asked[at] - over / 2)) > 1.5 then
+      return nil
+    end
+    refused = refused or over > 1
+    if far and far[at] then
+      frame[at] = asked[at] - over
+    end
+  end
+  return refused and frame or nil
 end
-M.frame_of = frame_of
+
+-- The least size each window has shown to take, for the keyboard not to ask
+-- for less again and again. Forgotten each time window control begins, since
+-- an application may change it.
+local limits = {}
+function M.limits(window)
+  return limits[window.address]
+end
+function M.forget_limits()
+  limits = {}
+end
+
+-- An application says no only when it draws the new size, and nothing tells of
+-- it: these are the moments, in milliseconds, to look.
+local ANSWERS = { 40, 120, 400 }
+-- What a window was last asked to shrink to, { frame, far }, until it answers.
+local asked = {}
+
+local function refusal(window)
+  local request = asked[window.address]
+  local now = request and frame_of(window)
+  local belongs = request and M.held(request.frame, now, request.far)
+  if belongs then
+    local least = limits[window.address] or {}
+    limits[window.address] = least
+    for _, size in ipairs({ "w", "h" }) do
+      least[size] = now[size] > request.frame[size] + 1 and now[size] or least[size]
+    end
+  end
+  return belongs
+end
+
+-- As frame_of, or where the window is about to be put back to.
+function M.frame_of(window)
+  return refusal(window) or frame_of(window)
+end
+
+local function settle(address, request, look)
+  if not ANSWERS[look] then
+    return
+  end
+  hl.timer(function()
+    local window = asked[address] == request and hl.get_window("address:" .. address)
+    if not window or not window.floating or (window.fullscreen or 0) ~= 0 then
+      return
+    end
+    local belongs = refusal(window)
+    if belongs then
+      asked[address] = nil
+      put(window, belongs)
+    else
+      settle(address, request, look + 1)
+    end
+  end, { type = "oneshot", timeout = ANSWERS[look] - (ANSWERS[look - 1] or 0) })
+end
+
+-- Gives a floating window a frame. The titlebars build allows for the
+-- titlebar; without it there is none to allow for. An application that does
+-- not go that small keeps the frame's left and top, or the far side of an axis
+-- in `far`.
+local function place(window, frame, far)
+  local before = frame_of(window)
+  put(window, frame)
+  asked[window.address] = nil
+  if frame.w < before.w or frame.h < before.h then
+    asked[window.address] = { frame = frame, far = far }
+    settle(window.address, asked[window.address], 1)
+  end
+end
 
 -- Moves or sizes a window by hand from the keyboard. It is no longer tiled,
 -- but Return to Previous Size still knows what it was before.
-function M.adjust(window, frame)
+function M.adjust(window, frame, far)
   remembered[window.address] = remembered[window.address] or content_box(window)
   tiled[window.address] = nil
-  place(window, frame)
+  place(window, frame, far)
 end
 
 -- The zone a floating window fills, and its share of the area where that zone
@@ -315,13 +402,17 @@ local function tile(window, zone, monitor, share)
   waiting[window.address] = nil
   if (window.fullscreen or 0) == 1 then
     hl.dispatch(hl.dsp.window.fullscreen({ mode = "maximized", action = "unset", window = window }))
-    waiting[window.address] = { zone = zone, share = share }
+    waiting[window.address] = function(current)
+      if tiled[current.address] == zone then
+        tile(current, zone, nil, share)
+      end
+    end
   end
   if not tiled[window.address] then
     remembered[window.address] = content_box(window)
   end
   tiled[window.address] = zone
-  place(window, frame)
+  place(window, frame, { x = zone:find("right") ~= nil, y = zone:find("bottom") ~= nil })
   return true
 end
 
@@ -359,8 +450,20 @@ local function arrange(window, what)
   end
 end
 
+local function unzoom(window)
+  hl.dispatch(hl.dsp.window.fullscreen({ mode = "maximized", action = "unset", window = window }))
+end
+
 -- Return to Previous Size: the box the window had before it was first tiled.
+-- For a zoomed window that is the one it had before the zoom.
 local function restore(window)
+  local mode = window and window.fullscreen or 0
+  if mode ~= 0 then
+    if mode == 1 then
+      unzoom(window)
+    end
+    return mode == 1
+  end
   local box = window and remembered[window.address]
   if not box then
     return false
@@ -372,20 +475,32 @@ local function restore(window)
 end
 
 -- Center keeps the window's size and puts its frame, titlebar included, in
--- the middle of the area, its top never above the area's.
+-- the middle of the area, its top never above the area's. As for a zone, a
+-- zoomed window comes out of zoom first and a full-screen one stays.
 local function center(window)
-  local area = window and window.floating and M.area(window.monitor)
+  local area = window and window.floating and (window.fullscreen or 0) < 2 and M.area(window.monitor)
   if not area then
     return false
   end
+  local zoomed = (window.fullscreen or 0) == 1
+  if zoomed then
+    unzoom(window)
+  end
   remembered[window.address] = remembered[window.address] or content_box(window)
   local frame = frame_of(window)
-  place(window, {
+  local middle = {
     x = area.x + math.floor((area.width - frame.w) / 2),
     y = area.y + math.max(0, math.floor((area.height - frame.h) / 2)),
     w = frame.w,
     h = frame.h,
-  })
+  }
+  place(window, middle)
+  waiting[window.address] = zoomed and function(current)
+    local now = frame_of(current)
+    if math.abs(now.x - middle.x) <= 1 and math.abs(now.y - middle.y) <= 1 then
+      center(current)
+    end
+  end or nil
   return true
 end
 
@@ -717,6 +832,8 @@ local function closed(window)
   remembered[window.address] = nil
   tiled[window.address] = nil
   waiting[window.address] = nil
+  limits[window.address] = nil
+  asked[window.address] = nil
 end
 
 -- Minimize ---------------------------------------------------------------
@@ -820,15 +937,13 @@ function M.dock(monitor, edge, band, icons)
     if (tonumber(band) or 0) <= 0 or (before and before.band == band) then
       return
     end
-    for address, spot in pairs(waiting) do
+    for address, settled in pairs(waiting) do
       local window = hl.get_window("address:" .. address)
       if not window then
         waiting[address] = nil
       elseif window.monitor and window.monitor.name == monitor then
-        if tiled[address] == spot.zone then
-          tile(window, spot.zone, nil, spot.share)
-        end
         waiting[address] = nil
+        settled(window)
       end
     end
   end

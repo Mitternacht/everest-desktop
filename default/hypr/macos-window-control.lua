@@ -83,11 +83,12 @@ end
 -- moves is the right or lower one, or the other where the window stands
 -- against that side of the screen and only that side: a window tiled to the
 -- right half grows to the left.
-function M.resized(frame, area, towards, margin)
+-- `limits` is the least size an application is known to take.
+function M.resized(frame, area, towards, margin, limits)
   local to = TOWARDS[towards]
   local first, last = area[to.at] + margin, area[to.at] + area[to.length] - margin
   local start, stop = frame[to.at], frame[to.at] + frame[to.size]
-  local smallest = math.min(frame[to.size], to.size == "w" and MIN_WIDTH or MIN_HEIGHT)
+  local smallest = math.min(frame[to.size], math.max(to.size == "w" and MIN_WIDTH or MIN_HEIGHT, limits and limits[to.size] or 0))
   local held = stop >= last - 1 and start > first + 1
 
   if held then
@@ -146,16 +147,8 @@ function M.resize(towards)
       return
     end
 
-    local frame, held = M.resized(windows.frame_of(window), area, towards, windows.gaps().outer)
-    windows.adjust(window, frame)
-    -- An application may refuse to get that small. One held against the far
-    -- edge then has to be put back against it.
-    local now = held and windows.frame_of(window)
-    if now and now[to.size] ~= frame[to.size] then
-      frame[to.at] = frame[to.at] + frame[to.size] - now[to.size]
-      frame[to.size] = now[to.size]
-      windows.adjust(window, frame)
-    end
+    local frame, held = M.resized(windows.frame_of(window), area, towards, windows.gaps().outer, windows.limits(window))
+    windows.adjust(window, frame, held and { [to.at] = true } or nil)
   end, "resize(\"" .. towards .. "\")")
 end
 
@@ -491,6 +484,7 @@ function M.mode()
     if active() then
       M.leave()
     else
+      windows.forget_limits()
       hl.dispatch(hl.dsp.submap(SUBMAP))
       report()
     end

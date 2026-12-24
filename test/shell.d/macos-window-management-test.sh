@@ -279,6 +279,17 @@ assert(C.beside(6, { 1, 3, 6 }, 1, 1, 10, false) == nil, "an empty Space led to 
 assert(C.beside(10, { 10 }, 1, 1, 10, true) == nil and C.beside(11, { 11 }, -1, 11, 20, true) == nil, "a step left the display's own Spaces")
 assert(C.fresh({ 11, 13 }, 11, 20) == 14 and C.fresh({ 11, 12, 20 }, 11, 20) == 13, "a new Space did not come after the last, or in the first gap")
 assert(C.fresh({ 1, 2, 3 }, 1, 3) == nil, "a new Space was made where none is free")
+
+-- An application that stays larger than it was asked to be: the compositor
+-- gives it its least size around the middle, and it goes back to its edge.
+local put = M.held(box(1000, 100, 860, 600), box(980, 100, 900, 600), {})
+assert(put.x == 1000 and put.w == 900, "a window that refused a size did not keep its left edge")
+put = M.held(box(1000, 100, 860, 600), box(980, 100, 900, 600), { x = true })
+assert(put.x == 960 and put.x + put.w == 1860, "a window that refused a size did not keep its right edge")
+assert(M.held(box(1000, 100, 860, 600), box(1000, 100, 860, 600), {}) == nil, "a window that took its size was moved")
+assert(M.held(box(1000, 100, 860, 600), box(1400, 300, 900, 600), {}) == nil, "a window that was moved since was pulled back")
+sized = C.resized(box(2000, 100, 900, 600), area, "left", 10, { w = 900 })
+assert(sized.x == 2000 and sized.w == 900, "a window was asked again for less than it takes")
 LUA
 then
   fail "Halves, quarters and full-screen Spaces lay out and move Spaces as on a Mac"
