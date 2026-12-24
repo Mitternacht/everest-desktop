@@ -251,6 +251,18 @@ assert(dispatched[1].spec.x == 1260 and dispatched[1].spec.y == 752 and dispatch
 dispatched = {}
 M.cross(travels, function() end)
 assert(#dispatched == 0, "a window that stayed on its display was moved")
+-- An application that refuses the size there keeps to the zone's own edge.
+timers = {}
+spot = M.frame(M.area(monitor), "right", gaps)
+travels.monitor, travels.at, travels.size = monitor, { x = spot.x, y = spot.y }, { x = spot.w, y = spot.h }
+M.cross(travels, function() travels.monitor = small end)
+spot = M.frame(M.area(small), "right", gaps)
+travels.size = { x = 900, y = spot.h }
+travels.at = { x = spot.x - (900 - spot.w) / 2, y = spot.y }
+dispatched = {}
+timers[1]()
+assert(#dispatched == 2 and dispatched[2].spec.x == spot.x + spot.w - 900, "a window too wide for its half of the other display hung over the display's edge")
+timers = {}
 windows["0xe"] = nil
 
 -- Window control: where the keys take a window and which Space they lead to.
