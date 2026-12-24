@@ -1926,7 +1926,7 @@ index 15f3946..eaecde7 100644
  
      CTexPassElement(const SRenderData& data);
 diff --git i/src/render/shaders/glsl/acrylicfinish.frag w/src/render/shaders/glsl/acrylicfinish.frag
-index b193f98..6e1e770 100644
+index b193f98..e9b2f26 100644
 --- i/src/render/shaders/glsl/acrylicfinish.frag
 +++ w/src/render/shaders/glsl/acrylicfinish.frag
 @@ -5,8 +5,9 @@
@@ -2066,7 +2066,7 @@ index b193f98..6e1e770 100644
      acrylicLinear *= 1.0 - shadow;
      acrylicLinear += mix(vec3(acrylicLuminanceScale), tintLinear, 0.08) * highlight;
  
-@@ -251,7 +298,865 @@ vec4 applyAcrylic(vec4 blurred) {
+@@ -251,7 +298,851 @@ vec4 applyAcrylic(vec4 blurred) {
      return mix(blurred, acrylic, shape);
  }
  
@@ -2078,32 +2078,40 @@ index b193f98..6e1e770 100644
 +// top-left quarter. One pass draws the whole material for a GROUP of up to 16
 +// shapes joined by a smooth minimum, so glass merges, splits and morphs.
 +//
-+// Every shape is a slab of thick clear glass with a rounded shoulder. Its
-+// shoulder (the bezel) bends the backdrop hard at the outline, squeezing and
-+// mirroring it into a thin band, and relaxes into the face; the face enlarges
-+// the backdrop a little about the shape's centre; red, green and blue bend by
-+// different amounts, so the rim fringes. Light from the upper left of the
-+// screen draws a thin specular line on the outline and a fainter one where the
-+// shoulder meets the face, shades the inside of the lit rim and pools, in the
-+// backdrop's own colour, inside the far rim. Frosted glass (regular glass,
-+// which carries text) is a thick frosted slab instead of a lens: one softened
-+// picture behind it with no trace of the sharp layer, a polished edge that
-+// bends the backdrop broadly, a soft lit edge with no colour fringe and, when
-+// it is dark, smoke that deepens away from the light. Frost, saturation, tint
-+// and dimming act on the face; the pointer lights it; and when the caller
-+// composites the group's bounds without a stencil (liquidShadow.w = 1) the
-+// pass also draws the soft shadow and hairline outside the glass.
++// The glass is Liquid Glass UI's (https://github.com/bilalgursen/liquid-glass,
++// Copyright (c) 2026 Bilal Abdullah Gürşen, MIT; its frosted face from
++// https://github.com/unzoid/liquid-glass, MIT; both notices are in
++// shell/Ui/shaders/LICENSE.liquid-glass), as the shell's own controls draw it
++// (shell/Ui/shaders/liquid-glass.glsl): how its rim bends, softens and parts
++// what is behind, the light on that rim, the shade inside it, and the tone of a
++// frosted face. Constants marked "library" are its own values. Two kinds:
++//
++// Clear glass is a lens. Its rim curls over and looks inwards, the colours part
++// there, and it is lit as in a studio, brightest at the sides. Frosted glass
++// (regular glass, which carries text) is a thick pane: one softened picture
++// behind it with no trace of the sharp layer, a polished edge, light from
++// straight above, and a tone that draws whatever is behind towards smoke, or
++// milk on a light theme, just as far as the words on it need.
++//
++// Everest's own, on top: up to 16 shapes that merge, split and morph over the
++// live desktop; the prism, light in the colours of a rainbow rising from the
++// lower edge and running round the rim; the pooled light inside the far rim;
++// smoke that deepens away from the light; a ceiling that keeps white text
++// readable over any colour; the pointer's light; and the soft shadow and
++// hairline outside the glass when the caller composites the group's bounds
++// without a stencil (liquidShadow.w = 1).
 +//
 +// Everything is in physical pixels of gl_FragCoord, whose y grows DOWN the
 +// screen in this pass. The quad is 1:1 with the buffer. No derivatives and no
 +// implicit-LOD fetches here: pixels return early.
 +//
-+// Settings: refraction = inward shift at the outline in pixels, bulb = bezel
-+// width, clarity = how sharp the backdrop stays (1 = the scene itself, 0.5 =
-+// level 1, 0 = frosted), aberration = width of the rim's colour fringe, tint as
-+// in the acrylic path, dim = how far the face moves toward the tint where the
-+// backdrop is far from it. liquidOptics adds the pooled light (caustic), the
-+// face's enlargement (magnify) and the shade inside the lit rim (depth); at
++// Settings: refraction = inward shift at the outline in pixels, bulb = the
++// rim's width, clarity = how sharp the backdrop stays (1 = the scene itself,
++// 0.5 = level 1, 0 = frosted), aberration = how much further the rim bends red
++// than green, as a share of the bend, tint = the smoke's or milk's colour and,
++// in its alpha, how much it absorbs, dim = how much of the frosted tone there
++// is. liquidOptics adds the pooled light (caustic), the face's enlargement
++// (magnify) and the glass's own shade and smoke (depth); at
 +// zero each is off. liquidPrism adds coloured light inside the glass, rising
 +// from each shape's lower edge, in the colours of a gradient set like a
 +// border's; the same light runs round the whole rim (strongest below, where it
@@ -2131,19 +2139,24 @@ index b193f98..6e1e770 100644
 +const float LIQUID_HAIRLINE = 0.4;                      // dark line just outside the edge, bounded mode
 +const float LIQUID_POINTER = 0.10;                      // most the pointer light adds inside, linear
 +const float LIQUID_BEZEL_CAP = 0.72;                    // widest bezel, as a share of the shape's smaller half extent
-+const float LIQUID_BEND_TAIL = 0.42;                    // share of the bend carried by the shoulder's long slope
-+const float LIQUID_BEND_SPIKE = 26.0;                   // how fast the rest falls off behind the outline
-+const float LIQUID_DIM_KNEE = 0.10;                     // distance from the tint at which dimming is half way
++const float LIQUID_BEND_POWER = 1.6;                    // library: how steeply a clear rim's bend falls off behind the outline
++const float LIQUID_RIM_SOFT = 1.3;                      // library: the same for how much softer the rim shows the backdrop
 +const float LIQUID_POOL_REACH = 1.6;                    // how far the pooled light runs into a clear face, in bezel widths
 +// Frosted glass (a frost from 0.5, all of it from 0.85) is a thick slab rather
 +// than a lens: these set how it differs from clear glass.
-+const float LIQUID_SLAB_TAIL = 0.72;                    // share of the bend on the shoulder's long slope (LIQUID_BEND_TAIL on clear glass)
 +const float LIQUID_SLAB_POLISH = 0.5;                   // the polished edge, unfrosted out to this share of the bezel
 +const float LIQUID_SLAB_POLISH_LIGHT = 0.3;             // on light glass frosted this much further (0.5 = fully frosted)
-+const float LIQUID_SLAB_LINE = 1.0;                     // the rim line this much wider ...
-+const float LIQUID_SLAB_LINE_DIM = 0.45;                // ... and this share dimmer at its peak
-+const float LIQUID_SLAB_SHEEN = 0.4;                    // the shoulder's glow on the side away from the light, against 1 on the lit side
-+const float LIQUID_SMOKE = 1.4;                         // dark glass: most of the way to the tint the far side goes, at depth 1
++// The library's tone for a frosted face that carries text: what is behind is
++// drawn towards smoke (milk on light glass) by a curve, on gamma-encoded
++// values, that no grey comes out of too bright (too dark) to read on.
++const vec2  LIQUID_TONE_DARK = vec2(0.62, 0.34);        // library: gain and curve, over a lift the settings' tint gives
++const vec2  LIQUID_TONE_PALE = vec2(0.32, 0.03);        // light glass (library: 0.42, which over a dark desktop is grey plastic); the lift is this share of the tint:
++const float LIQUID_MILK = 0.72;                         // (library: 0.5, where dark text over black keeps only 3.5:1)
++const float LIQUID_SMOKE_GREY = 0.75;                   // Everest: how much of its colour smoke takes from a bright backdrop, or a pale pink comes out deep red
++const float LIQUID_MILK_GREY = 0.45;                    // Everest: and milk of any, which turns pastel what would come out neon
++const float LIQUID_CEILING = 0.135;                     // Everest: the brightest a colour may leave dark glass, linear, so white text keeps 5:1
++const float LIQUID_SHEEN_REACH = 6.0;                   // library: the light on a frosted rim's shoulder, logical pixels
++const float LIQUID_SMOKE = 0.55;                        // dark glass: most of the backdrop the far side keeps back, at depth 1
 +const float LIQUID_SMOKE_FAR = 0.8;                     // where across the shape (lit corner -1.4, far corner 1.4) the smoke is full
 +const float LIQUID_FROST_RADIUS = 9.0;                  // widest disc of the frost on level 1, logical pixels
 +const int   LIQUID_FROST_TAPS = 12;                     // taps in that disc
@@ -2285,7 +2298,9 @@ index b193f98..6e1e770 100644
 +        // over half the merge distance outside it: where the fold hands over
 +        // between two bands, the stronger one is kept instead of cut.
 +        float shapeCover = clamp(shape.w, 0.0, 1.0);
-+        float rise = clamp((h.y - p.y) / max(min(liquidPrism.y, minHalf), 1.0), 0.0, 1.0);
++        // A thin shape, like a capsule of the menu bar, wears less of it: under
++        // 40 logical pixels to its middle the reach falls off with the square.
++        float rise = clamp((h.y - p.y) / max(min(liquidPrism.y, minHalf * min(minHalf * 0.025 / liquidLight.w, 1.0)), 1.0), 0.0, 1.0);
 +        float band = (1.0 - smoothstep(0.25, 1.0, rise)) * (1.0 - shapeCover) * si;
 +        body = max(body, band * clamp(1.0 - di / max(0.5 * k, 1.0), 0.0, 1.0));
 +
@@ -2403,16 +2418,14 @@ index b193f98..6e1e770 100644
 +    return mix(near, liquidLevel(tex, uv, 0.25), far);
 +}
 +
-+// The slab's shoulder in profile, from 1 at the outline (u = 0) to 0 where it
-+// meets the face (u = 1): a spike right behind the outline, which squeezes and
-+// mirrors the backdrop into a thin band, on a long slope that lands flat on
-+// the face; `tail` is the slope's share of the bend. Returns the bend and its
-+// derivative.
-+vec2 liquidBend(float u, float tail) {
-+    float x = 1.0 - clamp(u, 0.0, 1.0);
-+    float spike = 1.0 / (1.0 + LIQUID_BEND_SPIKE * u);
-+    float lift = tail + (1.0 - tail) * spike;
-+    return vec2(x * x * lift, -2.0 * x * lift - x * x * (1.0 - tail) * LIQUID_BEND_SPIKE * spike * spike);
++// The rim in profile, from 1 at the outline (u = 0) to 0 where it meets the
++// face (u = 1): how far in it looks. Liquid Glass UI's two: a clear lens, whose
++// rim curls over (`edge` is also how much softer the rim shows what it bends),
++// and the frosted slab, a quarter circle, the edge of a thick pane.
++float liquidEdge(float u) { return 1.0 - smoothstep(0.0, 1.0, u); }
++float liquidBend(float u, float edge, float slab) {
++    float t = clamp(u, 0.0, 1.0);
++    return mix(pow(edge, LIQUID_BEND_POWER), 1.0 - sqrt(t * (2.0 - t)), slab);
 +}
 +
 +// The prism's colour at `t`, blended in OkLab like a border's and returned in
@@ -2543,7 +2556,7 @@ index b193f98..6e1e770 100644
 +        // the edge seems further than -d / slope says, and both fade there.
 +        float px = max(liquidLight.w, 1.0);
 +        float ringDepth = edgeDepth / max(slope, 0.001);
-+        float fall = clamp(LIQUID_RING_FALL * bezel, 1.5 * px, 3.5 * px) * (1.0 - 0.45 * frost);
++        float fall = clamp(LIQUID_RING_FALL * bezel, 1.5 * px, 3.5 * px) * (1.0 - 0.4 * frost);
 +        float echoReach = max(min(LIQUID_ECHO_REACH * min(liquidPrism.y, field.cap), 0.8 * bezel), px);
 +        if (ringDepth < 4.0 * fall || ringDepth < echoReach) {
 +            vec2  side = field.grad * inversesqrt(max(dot(field.grad, field.grad), 0.00000001));
@@ -2554,14 +2567,14 @@ index b193f98..6e1e770 100644
 +            // further, so the top of a tall one is dimmer than the bottom
 +            // but not dark.
 +            float travel = (1.0 - clamp(field.place.y, -1.0, 1.0)) * field.cap;
-+            float carried = exp(-travel / max((LIQUID_CARRY * px + 0.5 * liquidPrism.y + LIQUID_CARRY_SIZE * field.cap) * (1.0 - 0.55 * frost), 1.0));
++            float carried = exp(-travel / max((LIQUID_CARRY * px + 0.5 * liquidPrism.y + LIQUID_CARRY_SIZE * field.cap) * (1.0 - 0.1 * frost), 1.0));
 +            // The ring: rising over a pixel from the outline and gone a few
 +            // pixels in (a gaussian, so no long tail lights a closed seam),
 +            // as wide as an eighth of the bezel, narrower on frosted glass.
 +            // Full along the bottom; up the sides and along the top as much
 +            // as is carried there. Only on the group's own outline.
 +            float ring = (1.0 - exp(-ringDepth / (LIQUID_RING_RISE * px))) * exp(-(ringDepth * ringDepth) / (fall * fall));
-+            float light = LIQUID_RING * (1.0 - 0.65 * frost) * ring * (below + (1.0 - below) * LIQUID_RING_TOP * carried * (1.0 - 0.5 * field.prismCover));
++            float light = LIQUID_RING * (1.0 - 0.3 * frost) * ring * (below + (1.0 - below) * LIQUID_RING_TOP * carried * (1.0 - 0.5 * field.prismCover));
 +            // The echo: the underglow reflected off the top face, a soft band
 +            // under the top edge, as strong as the underglow it mirrors (none
 +            // where joined glass covers the lower edge) and what is carried
@@ -2584,121 +2597,56 @@ index b193f98..6e1e770 100644
 +            prismBody += light * field.open;
 +        }
 +    }
-+    // Frosted glass is a slab (1 from a frost of 0.85 on): its shoulder
-+    // carries more of the bend on its long slope, a thick edge that displaces
-+    // the backdrop broadly instead of mirroring it into a thin band.
++    // Frosted glass is a slab (1 from a frost of 0.85 on), light glass pale.
 +    float slab = smoothstep(0.5, 0.85, frost);
-+    vec2  bend = liquidBend(u, mix(LIQUID_BEND_TAIL, LIQUID_SLAB_TAIL, slab));
-+    float reach = min(max(acrylicRefraction, 0.0) * thickness, liquidShiftMax) * small * e;
-+    vec2  bent = -field.lens * (bend.x * reach);
-+    vec2  shift = bent;
++    float pale = smoothstep(0.1, 0.4, dot(acrylicTint.rgb, LIQUID_LUMA) / max(acrylicLuminanceScale, 0.001));
 +
-+    float magnify = clamp(liquidOptics.y, 0.0, 0.25) * min(thickness, 2.0) * min(1.0 / small, 2.5) * e;
-+    if (magnify > 0.0) {
-+        // About the shape's centre, levelling off along a long shape so its
-+        // far ends are not dragged across the screen.
-+        float span = max(1.5 * field.cap, 0.5);
-+        vec2  pull = field.offset * inversesqrt(vec2(1.0) + field.offset * field.offset / (span * span)) * magnify;
-+        float pullMax = 0.5 * liquidShiftMax;
-+        shift -= pull * inversesqrt(1.0 + dot(pull, pull) / max(pullMax * pullMax, 0.0001));
-+    }
-+
-+    // The backdrop's scale along the bend: 1 on the face, large and negative
-+    // where the shoulder squeezes and mirrors it, near zero where it is
-+    // stretched into streaks.
-+    float squeeze = 1.0 + bend.y * reach / bezel;
-+    float shoulder = 1.0 - clamp(u, 0.0, 1.0);
-+
-+    // Red bends least and blue most. The fringe is widest at the rim and gone
-+    // on the face (whose gentle enlargement splits nothing). It is sized as it
-+    // shows on screen: where the backdrop is stretched the colours are read
-+    // closer together, or they would part into separate pictures there. No
-+    // colour reads further away than the compositor pads for. Frosted glass
-+    // scatters its fringe away: none on it.
-+    float spread = clamp(acrylicAberration, 0.0, 0.25) * 4.0 * (1.0 - slab);
-+    float fringe = min(spread * reach * shoulder * shoulder * shoulder * min(abs(squeeze), 2.0), liquidShiftMax);
-+    vec2  split = -field.lens * fringe;
-+    shift *= min(1.0, (liquidShiftMax - fringe) / max(length(shift), 0.0001));
-+    // Where the pooled light is gathered from: up the light's way and inward.
-+    vec2 from = shift + (LIQUID_LIGHT - field.lens) * (0.5 * bezel);
-+    from *= min(1.0, liquidShiftMax / max(length(from), 0.0001));
-+
-+    // Behind the face the backdrop is as sharp as the clarity asks. Where the
-+    // shoulder squeezes it, a softer level stands in for the texels skipped
-+    // between neighbouring pixels. The frost is all there by the time the
-+    // frost disc starts to settle (LIQUID_FROST_SETTLE short of full
-+    // effect): a fully frosted face takes no taps, so the frames of the
-+    // settle cost no more than settled glass.
-+    float blur = max(frost * min(e / (1.0 - LIQUID_FROST_SETTLE), 1.0), clamp((abs(squeeze) - 1.5) * 0.14, 0.0, 0.5) * step(u, 1.0));
-+    // A frosted slab keeps a polished edge: across the outer shoulder the
-+    // backdrop it bends stays as sharp as the soft level, then frosts. Light
-+    // glass keeps it softer: on a pale veil, dark text squeezed into the edge
-+    // reads as dirt rather than polish.
-+    float polish = 0.5 + LIQUID_SLAB_POLISH_LIGHT * smoothstep(0.1, 0.4, dot(acrylicTint.rgb, LIQUID_LUMA) / max(acrylicLuminanceScale, 0.001));
-+    blur = mix(blur, min(blur, polish), slab * (1.0 - smoothstep(LIQUID_SLAB_POLISH * 0.3, LIQUID_SLAB_POLISH, u)));
-+
-+    // Light from the upper left, as far as the outline decides it. Where the
-+    // edge sits in its shape leans the normal a little, so a long straight
-+    // edge is brightest toward the lit corner instead of evenly outlined. All
-+    // of it fades where the gradient does, so nothing flips at a neck.
-+    float shade = 0.0, band = 0.0, white = 0.0, glow = 0.0, seam = 0.0, seamTilt = 0.0, line = 0.0;
++    // The library's light, as far as the outline decides it. Clear glass has a
++    // rim lit as in a studio: brightest at the middle of its right side, less
++    // on the left and least below; inside it shades itself in soft bands, and
++    // its upper half reflects what is above it. A frosted slab is lit from
++    // straight above: a hairline along its top and bottom edges and a sheen on
++    // the shoulder under them, none down its sides. All of it fades where the
++    // gradient does, so nothing flips at a neck.
++    float shade = 0.0, band = 0.0, white = 0.0, glow = 0.0, line = 0.0;
 +    float lineWidth = 0.5 + 0.5 * max(liquidLight.w, 1.0);
-+    // Frost keeps the pooled light close to the rim, and a small shape keeps
-+    // it off its middle.
-+    float poolDepth = max(min(mix(0.75, LIQUID_POOL_REACH, 1.0 - frost) * bezel, 0.8 * field.cap), 0.001);
-+    // The block stays open until the seam (the fainter line where the shoulder
-+    // lands) has decayed: closing it at the bezel's inner edge would cut the
-+    // seam off there and draw a hard inner outline.
-+    float seamWidth = max(0.2 * bezel, 2.0 * lineWidth);
-+    if (u < 1.0 || edgeDepth < 4.0 * lineWidth || depth < 0.78 * bezel + 3.0 * seamWidth || (pool > 0.0 && depth < poolDepth)) {
++    float px = max(liquidLight.w, 1.0);
++    if (slab < 1.0 || u < 1.0 || edgeDepth < LIQUID_SHEEN_REACH * px) {
 +        vec2  outward = field.grad * inversesqrt(max(dot(field.grad, field.grad), 0.00000001));
-+        vec2  n = outward + 0.6 * field.place;
-+        vec2  soft = field.lens + 0.6 * field.place;
-+        float facing = dot(n * inversesqrt(max(dot(n, n), 0.00000001)), LIQUID_LIGHT);
-+        float around = dot(soft * inversesqrt(max(dot(soft, soft), 0.00000001)), LIQUID_LIGHT);
 +        float neck = smoothstep(0.0, 1.0, slope);
-+        // The shade and the pooled light reach deep into the glass, where two
-+        // overlapping shapes still meet along a ridge: they fade sooner.
-+        float ridge = smoothstep(0.4, 1.0, slope);
-+
-+        // The slab's own shadow: a soft darker band inside the lit rim.
-+        shade = clamp(liquidOptics.z, 0.0, 1.0) * 0.9 * e * smoothstep(-0.3, 0.9, around) * smoothstep(0.0, 0.3, u) * shoulder * shoulder * ridge;
-+
-+        // The light that crossed the slab pools inside the far rim: a bright
-+        // thread along the rim and a bloom that falls off into the face,
-+        // both strongest straight across from the light.
-+        float v = min(depth / poolDepth, 1.0);
-+        float thread = depth / (0.22 * bezel);
-+        float far = clamp(-around, 0.0, 1.0);
-+        band = pool * (smoothstep(0.0, 0.1, v) * (1.0 - v) * (1.0 - v) + 0.9 * exp(-thread * thread)) * far * far * (3.9 - 2.6 * far) * ridge;
-+
-+        // A crisp line just inside the outline: thin all the way round, bright
-+        // on the arc that faces the light with a hot spot at its middle, and a
-+        // fainter return on the opposite arc. On a frosted slab the line is
-+        // softer and wider, and dimmer at its peak: a lit edge, not a drawn
-+        // one.
-+        float softLine = lineWidth * (1.0 + LIQUID_SLAB_LINE * slab);
-+        float lineOffset = (edgeDepth - 0.7 * softLine) / softLine;
++        float lineOffset = (edgeDepth - 0.7 * lineWidth) / lineWidth;
 +        line = exp(-1.6 * lineOffset * lineOffset) * neck;
-+        float lit = smoothstep(0.35, 1.0, facing);
-+        white = liquidLight.x * line * (0.10 + lit + 0.5 * lit * lit * lit * lit + 0.3 * smoothstep(0.45, 1.0, -facing)) * (1.0 - LIQUID_SLAB_LINE_DIM * slab);
++        float upright = abs(outward.y * outward.y * outward.y);
++        glow = liquidLight.y * upright * max(1.0 - edgeDepth / (LIQUID_SHEEN_REACH * px), 0.0) * neck * slab;
++        white = 0.5 * upright;
++        if (slab < 1.0) {
++            float left = max(-field.lens.x, 0.0), right = max(field.lens.x, 0.0), up = max(-field.lens.y, 0.0), down = max(field.lens.y, 0.0);
++            float studio = right * right * exp(-4.0 * field.place.y * field.place.y) * 0.9 + down * down * 0.2 + left * left * 0.55;
++            // Everest: and a little all the way round, or the top has no edge.
++            white = mix(studio + 0.12, white, slab);
++            float ridge = smoothstep(0.4, 1.0, slope);
++            float middle = (u - 1.29) / 0.74;
++            float inner = 0.22 * (1.0 - smoothstep(0.07, 0.54, u)) * (up + 0.6 * left + 0.3 * right + 0.15 * down)
++                        + 0.2 * (1.0 - smoothstep(0.37, 2.1, u)) * left
++                        + 0.15 * exp(-middle * middle) * (0.9 * right + 0.5 * up + 0.4 * left + 0.3 * down);
++            float above = (1.0 - smoothstep(-0.05, 0.75, field.place.y)) * (1.0 - 0.12 * field.place.x);
++            shade = clamp(liquidOptics.z, 0.0, 1.0) * e * (inner * ridge + 0.18 * above) * (1.0 - slab);
++        }
++        white *= liquidLight.x * line;
 +
-+        // A soft glow across the shoulder, the slab's milky edge. On a
-+        // frosted slab it gathers on the lit side: a sheen, not a frame.
-+        glow = liquidLight.y * shoulder * shoulder * (0.75 + 0.25 * around) * neck * mix(1.0, LIQUID_SLAB_SHEEN + (1.0 - LIQUID_SLAB_SHEEN) * smoothstep(-0.2, 0.9, around), slab);
-+
-+        // A second, much fainter and softer line where the shoulder lands on
-+        // the face of a slab wide enough to have one. It leans red on one
-+        // flank and blue on the other, like the rim it belongs to. A frosted
-+        // slab has no such line: its shoulder lands under frost, and often
-+        // under a label.
-+        float seamOffset = (depth - 0.78 * bezel) / seamWidth;
-+        float seamLit = smoothstep(0.5, 1.0, around);
-+        seam = liquidLight.x * 0.07 * exp(-seamOffset * seamOffset) * neck * smoothstep(0.8, 1.0, small) * (seamLit * seamLit + 0.5 * smoothstep(0.55, 1.0, -around)) * (1.0 - slab);
-+        // Carried on as part of the glow plus its lean alone, so the glass
-+        // holds one value fewer across the lens.
-+        seamTilt = seam * clamp(seamOffset * spread * 2.0, -0.6, 0.6);
-+        glow += seam;
++        // Everest: the light that crossed the slab pools, in the backdrop's own
++        // colour, inside the far rim: a bright thread along it and a bloom that
++        // falls off into the face, both strongest straight across from the
++        // light. Frost keeps it close to the rim, and a small shape keeps it
++        // off its middle.
++        float poolDepth = max(min(mix(0.75, LIQUID_POOL_REACH, 1.0 - frost) * bezel, 0.8 * field.cap), 0.001);
++        if (pool > 0.0 && depth < poolDepth) {
++            vec2  soft = field.lens + 0.6 * field.place;
++            float far = max(-dot(soft * inversesqrt(max(dot(soft, soft), 0.00000001)), LIQUID_LIGHT), 0.0);
++            float v = depth / poolDepth;
++            float thread = depth / (0.22 * bezel);
++            band = pool * (smoothstep(0.0, 0.1, v) * (1.0 - v) * (1.0 - v) + 0.9 * exp(-thread * thread)) * far * far * (3.9 - 2.6 * far) * smoothstep(0.4, 1.0, slope);
++        }
 +
 +        // The prism's pooled light: a soft band a little inside the lower rim,
 +        // no deeper than the prism reaches, most where the rim turns up at
@@ -2709,7 +2657,7 @@ index b193f98..6e1e770 100644
 +        float prismDepth = max(min(bezel, liquidPrism.y), 1.0);
 +        float into = (edgeDepth - 0.3 * prismDepth) / max(0.32 * prismDepth, 1.0);
 +        float ends = smoothstep(0.2, 0.75, abs(outward.x)) * (1.0 - 0.8 * frost);
-+        prismRim = exp(-into * into) * smoothstep(0.0, 0.7, outward.y) * neck * (0.3 + 1.2 * ends) * (1.0 - 0.5 * frost) * (1.0 - field.prismCover);
++        prismRim = exp(-into * into) * smoothstep(0.0, 0.7, outward.y) * neck * (0.35 + 0.6 * ends) * (1.0 - 0.5 * frost) * (1.0 - field.prismCover);
 +    }
 +    // Pointer light: a soft pool under the cursor, a little more on the rim.
 +    if (liquidPointer.w > 0.0) {
@@ -2724,14 +2672,7 @@ index b193f98..6e1e770 100644
 +    // depth knob shades the lit rim. Only toward a dark tint: light glass
 +    // made denser turns to milk, not glass. Never less contrast for what is
 +    // written on it.
-+    float smoke = slab * clamp(liquidOptics.z, 0.0, 1.0) * e * smoothstep(-1.2, LIQUID_SMOKE_FAR, -dot(field.place, LIQUID_LIGHT))
-+                * (1.0 - smoothstep(0.1, 0.4, dot(acrylicTint.rgb, LIQUID_LUMA) / max(acrylicLuminanceScale, 0.001)));
-+    // Fewer values alive across the fetches below: the places the pooled
-+    // light and the prism's colour are read from are worked out now, so the
-+    // pixel's own place can go.
-+    vec2  texel = 1.0 / vec2(textureSize(liquidSource, 0));
-+    vec2  gatherUV = (frag + from) * texel;
-+    float prismAt = clamp(dot(liquidPrismRamp.xyz, vec3(frag, 1.0)), 0.0, 1.0);
++    float smoke = min(LIQUID_SMOKE * slab * clamp(liquidOptics.z, 0.0, 1.0) * e * smoothstep(-1.2, LIQUID_SMOKE_FAR, -dot(field.place, LIQUID_LIGHT)) * (1.0 - pale), 1.0);
 +    // Weights that are only read after the fetches travel two to a register,
 +    // as half floats (small and not negative, where a half keeps three
 +    // digits): the 16-wide build has no room to spare for them. The rounding
@@ -2741,6 +2682,48 @@ index b193f98..6e1e770 100644
 +    uint  shadePair = packHalf2x16(vec2(shade, smoke));
 +    uint  prismPair = packHalf2x16(vec2(prismBody, prismRim));
 +
++    // The lens, after the light: the two hold few values at once this way.
++    float edge = liquidEdge(u);
++    float reach = min(max(acrylicRefraction, 0.0) * thickness, liquidShiftMax) * small * e;
++    vec2  shift = -field.lens * (liquidBend(u, edge, slab) * reach);
++    // The rim parts the colours: red is bent further by this share of the bend,
++    // blue less. Frosted glass scatters its fringe away.
++    vec2  split = shift * (clamp(acrylicAberration, 0.0, 0.25) * (1.0 - slab));
++
++    float magnify = clamp(liquidOptics.y, 0.0, 0.25) * min(thickness, 2.0) * min(1.0 / small, 2.5) * e;
++    if (magnify > 0.0) {
++        // About the shape's centre, levelling off along a long shape so its
++        // far ends are not dragged across the screen.
++        float span = max(1.5 * field.cap, 0.5);
++        vec2  pull = field.offset * inversesqrt(vec2(1.0) + field.offset * field.offset / (span * span)) * magnify;
++        float pullMax = 0.5 * liquidShiftMax;
++        shift -= pull * inversesqrt(1.0 + dot(pull, pull) / max(pullMax * pullMax, 0.0001));
++    }
++
++    shift *= min(1.0, liquidShiftMax / max(length(shift) * 1.25, 0.0001));
++    // Where the pooled light is gathered from: up the light's way and inward.
++    vec2 from = shift + (LIQUID_LIGHT - field.lens) * (0.5 * bezel);
++    from *= min(1.0, liquidShiftMax / max(length(from), 0.0001));
++
++    // Behind the face the backdrop is as sharp as the clarity asks, and softer
++    // toward the rim, where the bend skips over it. The frost is all there by
++    // the time the frost disc starts to settle (LIQUID_FROST_SETTLE short of
++    // full effect): a fully frosted face takes no taps, so the frames of the
++    // settle cost no more than settled glass.
++    float blur = max(frost * min(e / (1.0 - LIQUID_FROST_SETTLE), 1.0), 0.45 * pow(edge, LIQUID_RIM_SOFT) * e);
++    // A frosted slab keeps a polished edge: across the outer shoulder the
++    // backdrop it bends stays as sharp as the soft level, then frosts. Light
++    // glass keeps it softer: on a pale veil, dark text squeezed into the edge
++    // reads as dirt rather than polish.
++    float polish = 0.5 + LIQUID_SLAB_POLISH_LIGHT * pale;
++    blur = mix(blur, min(blur, polish), slab * (1.0 - smoothstep(LIQUID_SLAB_POLISH * 0.3, LIQUID_SLAB_POLISH, u)));
++
++    // Fewer values alive across the fetches below: the places the pooled
++    // light and the prism's colour are read from are worked out now, so the
++    // pixel's own place can go.
++    vec2  texel = 1.0 / vec2(textureSize(liquidSource, 0));
++    vec2  gatherUV = (frag + from) * texel;
++    float prismAt = clamp(dot(liquidPrismRamp.xyz, vec3(frag, 1.0)), 0.0, 1.0);
 +    // Backdrop, the rim splitting its colours. A frosted slab has no fringe
 +    // (see spread), so only glass short of a slab splits, and its two extra
 +    // fetches read the plain blend: the frosted path there would cost the
@@ -2749,43 +2732,46 @@ index b193f98..6e1e770 100644
 +    vec3 back = blur > 0.5 ? liquidFrost(uv, blur, texel, clamp((e - 1.0) / LIQUID_FROST_SETTLE + 1.0, 0.0, 1.0)) : liquidBackdropClear(uv, blur);
 +    split *= texel;
 +    if (dot(split, split) > 0.09 * dot(texel, texel)) {
-+        back.r = liquidBackdrop(uv - split, blur).r;
-+        back.b = liquidBackdrop(uv + split, blur).b;
++        back.r = liquidBackdrop(uv + split, blur).r;
++        back.b = liquidBackdrop(uv - split, blur).b;
 +    }
 +
 +    float scale = max(acrylicLuminanceScale, 0.001);
 +    vec3  lin = toLinearRGB(back * mix(1.0, max(brightness, 1.0), e), acrylicTransferFunction);
 +    float lum = clamp(dot(lin, LIQUID_LUMA) / scale, 0.0, 1.0);
-+    lin = max(mix(vec3(dot(lin, LIQUID_LUMA)), lin, mix(1.0, liquidLight.z, e)), vec3(0.0));
 +
-+    // Tint by absorption. Then the face moves toward the tint wherever the
-+    // backdrop is far from it, pixel by pixel: dark glass caps what shines
-+    // through, light glass lifts what is dark, and what is written on the
-+    // glass keeps its contrast over any backdrop. The smoke takes it further.
++    // Tint by absorption. Then the library's tone, as far as `dim` asks, on
++    // values encoded with a plain square root: smoke that lets the backdrop's
++    // shapes and colours through but no light that would cost the words on it
++    // their contrast, whatever is behind. The smoke deepens away from the light.
 +    float transmission = exp(-acrylicTint.a * e);
 +    lin = lin * transmission + acrylicTint.rgb * (1.0 - transmission);
-+    float away = abs(dot(lin - acrylicTint.rgb, LIQUID_LUMA)) / scale;
-+    float dimmed = clamp(acrylicDim, 0.0, 1.0) * e * away / (away + LIQUID_DIM_KNEE);
++    float toned = clamp(acrylicDim, 0.0, 1.0) * e;
 +    vec2  shades = unpackHalf2x16(shadePair);
-+    dimmed += (1.0 - dimmed) * min(LIQUID_SMOKE * shades.y, 1.0);
-+    lin = mix(lin, acrylicTint.rgb, dimmed) * (1.0 - shades.x);
++    vec2  curve = mix(LIQUID_TONE_DARK, LIQUID_TONE_PALE, pale) * toned;
++    vec3  face = sqrt(max(lin / scale, vec3(0.0)));
++    float luma = dot(face, LIQUID_LUMA);
++    face = (luma * (1.0 - toned + curve.x - curve.y * luma) + (face - luma) * mix(1.0, liquidLight.z, e) * (1.0 - toned * mix(LIQUID_SMOKE_GREY * luma, LIQUID_MILK_GREY, pale))) * (1.0 - shades.y)
++         + sqrt(max(acrylicTint.rgb / scale, vec3(0.0))) * (mix(1.0, LIQUID_MILK, pale) * toned);
++    face = max(face, vec3(0.0));
++    // Everest: the curve is made for greys. A strong green or red would leave it
++    // lighter than any of them: held to the same light, it keeps its hue.
++    face *= sqrt(min(mix(1.0, (LIQUID_CEILING + pale) / max(dot(face * face, LIQUID_LUMA), 0.0001), toned), 1.0));
++    vec2  lights = unpackHalf2x16(litPair);
++    // The library's sheen fills what the face has left, its rim light adds.
++    face += (1.0 - min(face, vec3(1.0))) * (lights.y * e) + lights.x * e;
++    lin = face * face * (scale * (1.0 - shades.x));
 +    // What the pooled light and the prism take from the backdrop, folded in
 +    // now so only their weights stay alive to the end. The pooled light's
 +    // threshold stays on its raw band, so folding the weights in lights no
 +    // pixel the band left dark.
-+    band = band > 0.001 ? band * 2.0 * (1.0 - 0.85 * dimmed) * e * (1.0 - 0.45 * lum) : 0.0;
++    band = band > 0.001 ? band * 2.0 * (1.0 - 0.7 * toned) * e * (1.0 - 0.45 * lum) : 0.0;
 +    float prismStrength = clamp(liquidPrism.x, 0.0, 1.0) * e;
 +    vec2  prisms = unpackHalf2x16(prismPair);
 +    float prismRimLight = prisms.y * prismStrength * 1.1 * (1.0 - 0.4 * lum);
 +    float prismGlow = prisms.x * prismStrength * 0.7 * (1.0 - 0.5 * lum);
 +    float prismFill = prisms.x * prismStrength;
 +
-+    // The lights are worth less over a bright backdrop. The glow and the seam
-+    // are the backdrop's own light scattered, so a dark one gives little of
-+    // them.
-+    float gain = scale * e * (1.0 - 0.45 * lum);
-+    vec2  lights = unpackHalf2x16(litPair);
-+    lin += gain * (lights.x + mix(0.3, 1.5, lum) * (vec3(lights.y) + vec3(1.0, 0.0, -1.0) * seamTilt));
 +    if (band > 0.0) {
 +        // The pooled light has the backdrop's own colour, brightened; and
 +        // made more vivid where the backdrop has colour to give, so a white

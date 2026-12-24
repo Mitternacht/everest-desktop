@@ -11,7 +11,7 @@ local stacks = {
     commit = "efb50993780079460b0cbed1363e2166a2de1d9f",
   },
   ["0.57.2"] = {
-    packages = { ["0.57.2-1.1"] = "2", ["0.57.2-1.2"] = "3", ["0.57.2-1.3"] = "3", ["0.57.2-1.4"] = "4" },
+    packages = { ["0.57.2-1.1"] = "2", ["0.57.2-1.2"] = "3", ["0.57.2-1.3"] = "3", ["0.57.2-1.4"] = "4", ["0.57.2-1.5"] = "4" },
     hymission = "0.13.0",
     source = "8eec039db1b6f22a7ea569ec62e484daa5a44ae3",
     commit = "11cbc6c577b84ffb1edf4df3fc5b6128c3ae6947",
@@ -49,10 +49,10 @@ _G.everest_material_api = tonumber(material_api)
 
 -- Everest's glass finish (the narrow edge lit from one side and, from 1.4, the
 -- liquid glass path) is a shader the compositor reads from the checkout at
--- start. 1.4 builds the same file in; the copy here stays the override, so
--- shader work needs no rebuild. It matches these builds' uniforms, so only
--- they load it.
-local glass_edge_builds = { ["0.57.2-1.3"] = true, ["0.57.2-1.4"] = true }
+-- start. 1.4 and later build the same file in; the copy here stays the
+-- override, so shader work needs no rebuild. It matches these builds' uniforms,
+-- so only they load it.
+local glass_edge_builds = { ["0.57.2-1.3"] = true, ["0.57.2-1.4"] = true, ["0.57.2-1.5"] = true }
 local omarchy_path = os.getenv("OMARCHY_PATH")
 if glass_edge_builds[values.hyprland] and omarchy_path then
   hl.on("hyprland.start", function()
