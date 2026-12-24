@@ -43,7 +43,7 @@ Panel {
   readonly property real glassMergeRest: 0
   // What a module keeps of its own fill on the glass. ControlTile and
   // SliderCard hold theirs, with the tile's hover and pressed steps.
-  readonly property color glassFill: Util.alpha(Commons.Color.foreground, 0.04)
+  readonly property color glassFill: Style.glassWash(0.04)
 
   // The merge distance rides a clock of its own, slow and without a wobble,
   // so no seam opens while a piece still moves fast: the body lets go of its
@@ -325,7 +325,7 @@ Panel {
     focusTarget: panel.loadedContent
     contentWidth: panel.fittedContentWidth(Style.space(360))
     contentHeight: panel.fittedContentHeight(panel.loadedContentHeight)
-    cardBackground: Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), root.opticalMaterial ? Commons.Color.pickAlpha("glass.panel-alpha", 0.86) : 0.92)
+    cardBackground: root.opticalMaterial ? Style.glassPanel(0.86) : Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), 0.92)
     cardRadius: Style.space(26)
     materialRim: root.opticalMaterial
     borderSpec: root.opticalMaterial ? Border.none() : Border.flat(Util.alpha(Commons.Color.foreground, 0.09), 1)

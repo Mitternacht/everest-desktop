@@ -53,7 +53,7 @@ PanelWindow {
   readonly property bool glassCard: materialRequested && materialOwnerName !== "" && Style.glassDrawn
     && WlrLayershell.namespace !== "omarchy-keyboard-panel"
   property color cardBackground: glassCard
-    ? Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), Commons.Color.pickAlpha("glass.panel-alpha", Commons.Color.popups.background.a))
+    ? Style.glassPanel(Commons.Color.popups.background.a)
     : Style.surfaceFill(Commons.Color.popups.background, false)
   property real cardRadius: Style.cornerRadius
   property bool materialRim: false

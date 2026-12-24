@@ -350,7 +350,7 @@ PanelWindow {
   // a fill thinner than this lets a bright page's text compete with the rows.
   readonly property color menuFill: {
     var fill = Commons.Color.popups.background
-    return dockGlass.liquid ? Util.alpha(fill, Math.max(fill.a, 0.82)) : fill
+    return dockGlass.liquid ? Util.alpha(fill, Math.max(Style.glassThemed ? fill.a : 0, 0.82)) : fill
   }
 
   onWorkspaceIdChanged: if (dock) dock.readMode(workspaceId)

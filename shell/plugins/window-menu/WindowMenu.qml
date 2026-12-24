@@ -344,7 +344,7 @@ Item {
       width: content.width + Style.space(20)
       height: content.implicitHeight + Style.space(20)
       radius: Style.space(12)
-      readonly property color fill: Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), root.opticalMaterial ? Commons.Color.pickAlpha("glass.panel-alpha", 0.86) : 0.94)
+      readonly property color fill: root.opticalMaterial ? Style.glassPanel(0.86) : Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), 0.94)
       color: popup.liquid ? "transparent" : fill
       borderSpec: root.opticalMaterial ? Border.none()
         : Border.surfaceSpec("menu", "border", Commons.Color.menu.border, Math.max(1, Style.space(1)))

@@ -29,7 +29,7 @@ BorderSurface {
 
   implicitHeight: Style.space(82)
   radius: Style.space(18)
-  color: Util.alpha(Commons.Color.foreground, root.glass ? 0.04 : 0.07)
+  color: root.glass ? Style.glassWash(0.04) : Util.alpha(Commons.Color.foreground, 0.07)
   borderSpec: root.hasCursor ? Border.flat(Style.focusInk(Commons.Color.accent), 2) : Border.none()
 
   HoverHandler {

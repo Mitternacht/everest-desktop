@@ -151,7 +151,7 @@ Item {
     Rectangle {
       anchors.fill: parent
       radius: height / 2
-      color: Util.mix(Util.alpha(root.foreground, Util.luminance(root.foreground) > 0.5 ? 0.18 : 0.28), root._onColor, Math.max(0, Math.min(1, place.value)))
+      color: Util.mix(Util.alpha(root.foreground, Util.lightInk(root.foreground) ? 0.18 : 0.28), root._onColor, Math.max(0, Math.min(1, place.value)))
     }
   }
 

@@ -703,7 +703,7 @@ Item {
       anchors.top: card.bottom
       anchors.topMargin: Style.space(10)
       radius: glass.corner(root.cornerRadius, height / 2)
-      color: glass.liquid ? Util.alpha(root.foreground, cancelMouse.containsMouse ? 0.11 : 0.03) : cancelMouse.containsMouse ? Qt.tint(root.background, Style.hoverFillFor(root.foreground, root.accent)) : root.background
+      color: glass.liquid ? Style.glassWash(cancelMouse.containsMouse ? 0.11 : 0.03) : cancelMouse.containsMouse ? Qt.tint(root.background, Style.hoverFillFor(root.foreground, root.accent)) : root.background
       transform: Translate { y: -Style.space(4) * (1 - cancelPill.shown) }
 
       Behavior on color { ColorAnimation { duration: Style.duration(120); easing.type: Easing.InOutQuad } }

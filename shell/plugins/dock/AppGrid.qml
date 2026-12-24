@@ -250,7 +250,7 @@ Item {
       anchors.centerIn: parent
       radius: root.cardRadius
       color: root.glass
-        ? Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), Commons.Color.pickAlpha("glass.panel-alpha", Commons.Color.menu.background.a))
+        ? Style.glassPanel(Commons.Color.menu.background.a)
         : Style.plainFill(Commons.Color.menu.background)
       borderSpec: root.glass ? Border.none() : Border.surfaceSpec("menu", "border", Commons.Color.menu.border, root.borderWidth)
       padding: root.contentMargin

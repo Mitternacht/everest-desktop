@@ -26,7 +26,7 @@ Item {
 
   readonly property bool available: lens.available
   readonly property int inset: 3
-  readonly property bool lightInk: Util.luminance(foreground) > 0.5
+  readonly property bool lightInk: Util.lightInk(foreground)
 
   implicitWidth: row.naturalWidth + 2 * inset
   implicitHeight: Math.round(measure.implicitHeight + 2 * Style.spacing.controlPaddingY) + 2

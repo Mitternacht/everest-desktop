@@ -300,7 +300,7 @@ Panel {
     focusTarget: panel.loadedContent
     contentWidth: panel.fittedContentWidth(Style.space(372))
     contentHeight: panel.fittedContentHeight(panel.loadedContentHeight)
-    cardBackground: Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), root.opticalMaterial ? Commons.Color.pickAlpha("glass.panel-alpha", 0.86) : 0.92)
+    cardBackground: root.opticalMaterial ? Style.glassPanel(0.86) : Util.alpha(Commons.Color.pick("glass.tint", Commons.Color.background), 0.92)
     cardRadius: Style.space(26)
     materialRim: root.opticalMaterial
     borderSpec: root.opticalMaterial ? Border.none() : Border.flat(Util.alpha(Commons.Color.foreground, 0.09), 1)

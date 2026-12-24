@@ -37,7 +37,7 @@ Item {
   readonly property bool glass: Style.glassControls && available
   readonly property bool available: GraphicsInfo.shaderType === GraphicsInfo.RhiShader && !failed
   property bool failed: false
-  readonly property bool lightInk: Util.luminance(Commons.Color.foreground) > 0.5
+  readonly property bool lightInk: Util.lightInk(Commons.Color.foreground)
   readonly property real pixel: Style.hairline(Window.window ? Window.window.devicePixelRatio : 1)
   // Pixels, not a share: an icon and a wide button are the same glass.
   readonly property real swell: swells ? Math.min(2.5, height * 0.08) : 0
