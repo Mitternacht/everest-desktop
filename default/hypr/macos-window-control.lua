@@ -609,7 +609,6 @@ end
 function M.setup()
   bind_chords()
   bind_mode()
-  hl.layer_rule({ name = "everest-window-control-still", match = { namespace = "^everest-window-control$" }, no_anim = true })
 
   -- What the pointer and applications do while the mode is on shows too.
   for _, event in ipairs({ "window.open", "window.close", "window.active", "window.fullscreen", "window.move_to_workspace", "workspace.active", "workspace.removed" }) do
