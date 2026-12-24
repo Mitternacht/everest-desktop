@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="" data-context="shell" data-hue="cyan">
+  <title>Displays</title>
+  <g data-glass="0.3" data-lift="0.8"><path d="M438 690H586V744H650Q694 744 694 786T650 828H374Q330 828 330 786T374 744H438Z"/></g>
+  <g data-lift="1.5"><path fill-rule="evenodd" d="M290 212H734A100 100 0 0 1 834 312V588A100 100 0 0 1 734 688H290A100 100 0 0 1 190 588V312A100 100 0 0 1 290 212ZM306 284H718A44 44 0 0 1 762 328V572A44 44 0 0 1 718 616H306A44 44 0 0 1 262 572V328A44 44 0 0 1 306 284Z"/></g>
+  <g data-glass="0.72" data-lift="1.5"><rect x="262" y="284" width="500" height="332" rx="44"/></g>
+</svg>

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="text-x-script text-x-python text-html text-css application-javascript application-json application-x-shellscript application-x-executable-script everest-file-code" data-context="mimetypes" data-tile="none" data-hue="green">
+  <title>Code</title>
+  <g data-fill="paper" data-lift="0.4"><path d="M312 104H590L800 314V836Q800 920 716 920H308Q224 920 224 836V188Q224 104 308 104Z"/></g>
+  <g data-fill="bright" data-glass="0.25" data-lift="1.2"><path d="M590 104L800 314H668Q590 314 590 236Z"/></g>
+  <g data-fill="deep" data-lift="1"><path d="M428 500L310 616L428 732M596 500L714 616L596 732" fill="none" stroke-width="56" stroke-linecap="round" stroke-linejoin="round"/></g>
+</svg>

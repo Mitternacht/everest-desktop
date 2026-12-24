@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="disktree baobab org.gnome.baobab disk-usage" data-hue="green">
+  <title>disktree</title>
+  <g data-glass="0.3" data-lift="0.9"><rect x="222" y="222" width="300" height="580" rx="68"/></g>
+  <g data-glass="0.55" data-lift="1.1"><rect x="556" y="222" width="246" height="246" rx="68"/></g>
+  <g data-fill="yellow" data-lift="2"><rect x="556" y="502" width="246" height="300" rx="68"/></g>
+</svg>

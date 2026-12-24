@@ -114,6 +114,7 @@ Grid {
     visible: extras.showDownloads
     magIndex: extras.firstIndex + 1
     label: Commons.I18n.t("dock.downloads")
+    layeredIcon: "folder-downloads"
     icon: extras.dock ? extras.dock.themedIcon(["folder-download", "folder-downloads", "folder"]) : ""
 
     mouse.onClicked: {
@@ -128,8 +129,17 @@ Grid {
     visible: extras.showTrash
     magIndex: extras.firstIndex + (extras.showDownloads ? 2 : 1)
     label: Commons.I18n.t("dock.trash")
-    // The Dock's own art: an icon theme may draw its full and empty trash
-    // alike, and here the difference is the point.
+    // A layered Trash fills with paper, and lifts its lid for what is dragged
+    // over it. Under a plain icon set it is the Dock's own art: an icon theme
+    // may draw its full and empty trash alike, and here the difference is the
+    // point.
+    layeredIcon: "trash"
+    property real paper: extras.folders && extras.folders.trashFull ? 1 : 0
+    property real ajar: extras.dragOver ? 1 : 0
+    Behavior on paper { NumberAnimation { duration: Style.duration(250); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut } }
+    Behavior on ajar { NumberAnimation { duration: Style.duration(extras.dragOver ? 180 : 120); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut } }
+    levels: ({ paper: -paper })
+    parts: ({ lid: Qt.vector4d(0.045 * ajar, -0.01 * ajar, 0.26 * ajar, -0.04 * ajar), paper: Qt.vector4d(0, 0.10 * (1 - paper), 0, 0) })
     icon: Qt.resolvedUrl(extras.folders && extras.folders.trashFull ? "assets/trash-full.svg" : "assets/trash-empty.svg")
     raised: extras.dragOver
 
@@ -179,6 +189,10 @@ Grid {
     property int magIndex: 0
     property string label: ""
     property url icon
+    // The layered icon set's own icon for it, and how its live parts stand.
+    property string layeredIcon: ""
+    property var parts: ({})
+    property var levels: ({})
     property bool raised: false
     property alias mouse: area
     readonly property bool hovered: area.containsMouse && !extras.open
@@ -202,18 +216,23 @@ Grid {
       acceptedButtons: Qt.LeftButton | Qt.RightButton
     }
 
-    Image {
+    AppIcon {
       readonly property real side: extras.dockWindow ? extras.dockWindow.iconSize : 0
+      readonly property point under: mapFromItem(area, area.mouseX, area.mouseY)
       x: Math.round((slot.width - side) / 2)
       y: Math.round((slot.height - side) / 2)
       width: side
       height: side
       source: slot.icon
-      sourceSize: Qt.size(side * 2, side * 2)
-      fillMode: Image.PreserveAspectFit
-      asynchronous: true
-      smooth: true
-      mipmap: true
+      icon: slot.layeredIcon
+      parts: slot.parts
+      levels: slot.levels
+      hovered: slot.hovered || slot.raised
+      pressed: area.pressed
+      pointerX: slot.raised ? 0.5 : under.x / width
+      pointerY: slot.raised ? 0.5 : under.y / height
+      largest: extras.dockWindow && extras.dockWindow.magnifier.active ? extras.dockWindow.magnifiedScale : 1.15
+      scaled: scale !== 1
       transformOrigin: extras.dockWindow ? extras.dockWindow.popOrigin : Item.Bottom
       property real pop: slot.raised || (slot.hovered && !(extras.dockWindow && extras.dockWindow.magnifier.active)) ? 1.15 : 1
       scale: pop * slot.magScale

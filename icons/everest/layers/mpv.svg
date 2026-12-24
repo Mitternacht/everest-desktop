@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="mpv io.mpv.Mpv org.videolan.VLC-generic applications-multimedia multimedia-video-player" data-hue="magenta">
+  <title>Media Player</title>
+  <g data-glass="0.55" data-lift="0.7"><circle cx="512" cy="512" r="282"/></g>
+  <g data-lift="1.9"><path d="M432 378Q432 330 474 354L676 482Q716 512 676 542L474 670Q432 694 432 646Z"/></g>
+</svg>

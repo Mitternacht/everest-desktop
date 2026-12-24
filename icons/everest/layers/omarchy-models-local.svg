@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="omarchy-models-local" data-hue="night">
+  <title>Local Model</title>
+  <g data-fill="#7fd6a4"><g transform="translate(512 460) scale(1.5771) translate(-256.00 -256.00)"><path transform="translate(256 256) scale(1.2) translate(-256 -256) translate(123.4286 123.4286) scale(4.1429)" d="M24 4h4v8h-4zM36 4h4v8h-4zM24 52h4v8h-4zM36 52h4v8h-4zM4 24h8v4H4zM4 36h8v4H4zM52 24h8v4h-8zM52 36h8v4h-8zM18 12h28a6 6 0 0 1 6 6v28a6 6 0 0 1-6 6H18a6 6 0 0 1-6-6V18a6 6 0 0 1 6-6zM22 22v20h20V22z" fill-rule="evenodd"/></g></g>
+  <g data-glass=".35" data-lift="1.8" data-part="cursor"><rect x="432" y="742" width="160" height="42" rx="21"/></g>
+</svg>

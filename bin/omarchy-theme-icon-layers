@@ -1,0 +1,602 @@
+#!/usr/bin/python3 -I
+
+# omarchy:summary=Draw a layered icon set in the current theme's colors
+# omarchy:args=[--appearance <name>] [--skip <file>] <icons-dir> <layers-dir> <set-dir>...
+# omarchy:hidden=true
+
+"""Fit a layered icon set to a theme.
+
+A layered icon is one SVG of flat shapes: up to four groups, each a piece that
+lies over the last, on a tile or standing free. It says what each piece is (its
+role: the mark, a dark detail, a hue of the theme) and never what it looks like.
+Every color, for every appearance, is worked out here, and only here, from the
+theme's own palette (omarchy-theme-color --all on standard input).
+
+A set keeps its icons in layers/. One that only shows another's differently
+names it in set.toml:
+
+  base = "everest"
+  appearance = "clear"
+
+Later set directories lie over earlier ones, icon by icon. Out come:
+
+  ICONS/NAME.svg              a finished drawing under each of an app icon's
+                              names, its light painted in, for whatever reads
+                              icons from disk
+  LAYERS/CONTEXT/NAME.svg     the same for folders and file types
+  LAYERS/sheets/ICON.svg      the bare layers side by side, for the shell to
+                              light itself
+  LAYERS/layers.json          the colors and depths the shell draws them with
+
+See docs/icons.md for the source format.
+"""
+
+import argparse
+import json
+import math
+import os
+import re
+import sys
+import tomllib
+import xml.etree.ElementTree as ET
+import zlib
+from pathlib import Path
+from xml.sax.saxutils import escape
+
+SVG = "http://www.w3.org/2000/svg"
+XLINK = "http://www.w3.org/1999/xlink"
+ET.register_namespace("", SVG)
+ET.register_namespace("xlink", XLINK)
+CANVAS = 1024
+# The tile's shape, as in shell/Ui/shaders/icon/icon.glsl.
+TILE, CORNER, SQUARISH = 0.875, 0.490, 2.6
+APPEARANCES = ("default", "dark", "clear", "tinted")
+CONTEXTS = ("apps", "places", "mimetypes", "shell")
+
+# Where a hue sits when a theme does not name it, in OKLCH degrees.
+HUES = {"red": 25, "orange": 55, "yellow": 88, "green": 150, "cyan": 205, "blue": 252, "magenta": 310, "pink": 355}
+
+
+# Color, in OKLCH: lightness, chroma and hue there are close to what the eye
+# calls them, so one rule fits every hue.
+
+def to_linear(c):
+  return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def to_srgb(c):
+  c = min(max(c, 0.0), 1.0)
+  return 12.92 * c if c <= 0.0031308 else 1.055 * c ** (1 / 2.4) - 0.055
+
+
+def oklch(text):
+  r, g, b = (to_linear(int(text[i:i + 2], 16) / 255) for i in (1, 3, 5))
+  l = (0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b) ** (1 / 3)
+  m = (0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b) ** (1 / 3)
+  s = (0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b) ** (1 / 3)
+  a = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s
+  bb = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s
+  return (0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s, math.hypot(a, bb), math.degrees(math.atan2(bb, a)) % 360)
+
+
+def linear_rgb(color):
+  light, chroma, hue = color
+  a, b = chroma * math.cos(math.radians(hue)), chroma * math.sin(math.radians(hue))
+  l = (light + 0.3963377774 * a + 0.2158037573 * b) ** 3
+  m = (light - 0.1055613458 * a - 0.0638541728 * b) ** 3
+  s = (light - 0.0894841775 * a - 1.2914855480 * b) ** 3
+  return (4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+          -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+          -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s)
+
+
+def hexed(color):
+  """The color as #rrggbb, its chroma eased down until a screen can show it."""
+  light, chroma, hue = min(max(color[0], 0.0), 1.0), max(color[1], 0.0), color[2]
+  for _ in range(24):
+    rgb = linear_rgb((light, chroma, hue))
+    if all(-0.0005 <= c <= 1.0005 for c in rgb):
+      break
+    chroma *= 0.92
+  return "#" + "".join(f"{round(to_srgb(c) * 255):02x}" for c in rgb)
+
+
+def is_hex(text):
+  return bool(re.fullmatch(r"#[0-9A-Fa-f]{6}", text or ""))
+
+
+def clamp(value, low, high):
+  return min(max(value, low), high)
+
+
+class Paint:
+  """A fill running from its top color to its bottom one, with an opacity."""
+
+  def __init__(self, top, bottom=None, alpha=1.0):
+    self.top, self.bottom, self.alpha = top, bottom or top, alpha
+
+  def argb(self):
+    return [f"#{round(self.alpha * 255):02x}{hexed(color)[1:]}" for color in (self.top, self.bottom)]
+
+
+# How light each role is in an appearance of one color.
+WEIGHTS = {"mark": 1.0, "paper": 1.0, "ink": 0.0, "deep": 0.45, "body": 0.72, "bright": 1.0}
+
+
+class Palette:
+  """What each role looks like in one theme and one appearance."""
+
+  def __init__(self, colors, appearance):
+    self.light_theme = colors.get("mode") == "light"
+    self.appearance = appearance
+    if appearance == "auto":
+      self.appearance = "default" if self.light_theme else "dark"
+    accent = oklch(colors["accent"])
+    self.background, self.foreground = oklch(colors["background"]), oklch(colors["foreground"])
+    self.hues = {}
+    for name, angle in HUES.items():
+      value = colors.get(name)
+      if is_hex(value) and oklch(value)[1] >= 0.03:
+        self.hues[name] = oklch(value)
+      else:
+        self.hues[name] = (0.68, clamp(accent[1], 0.04, 0.16), angle)
+    if not is_hex(colors.get("pink")):
+      red, magenta = self.hues["red"], self.hues["magenta"]
+      self.hues["pink"] = ((red[0] + magenta[0]) / 2, (red[1] + magenta[1]) / 2, HUES["pink"])
+    # A grey accent stays grey: that is the theme's choice.
+    self.hues["accent"] = accent
+    cool = self.background if self.background[1] > 0.004 else accent
+    self.hues["graphite"] = (0.58, min(cool[1], 0.022), cool[2])
+    self.hues["night"] = (0.30, min(cool[1], 0.022), cool[2])
+    self.lightest = 1.0
+    # How strong the theme's colors are, against a full palette's. Brands keep
+    # their hue and give way this far, so one does not shout in a quiet theme.
+    strengths = sorted(self.hues[name][1] for name in ("red", "yellow", "green", "blue", "magenta"))
+    self.vivid = clamp(0.62 + strengths[2] / 0.30, 0.84, 1.0)
+
+  def hue(self, name):
+    if is_hex(name):
+      light, chroma, angle = oklch(name)
+      return (light, chroma * self.vivid, angle)
+    if name == "paper":
+      return (0.97, 0.004, 255)
+    return self.hues[name]
+
+  def tile(self, name):
+    light, chroma, angle = self.hue(name)
+    grey = chroma < 0.03
+    if self.appearance == "default":
+      # Deep enough for a white mark, whatever the theme's own color is.
+      if name == "paper" or (is_hex(name) and light > 0.93 and grey):
+        return Paint((0.995, 0.0, 0), (0.915, 0.006, 255))
+      if not grey and not is_hex(name):
+        # A light theme's hues are darkened to be read as text. A tile is a
+        # patch of color, and goes some of the way back.
+        light, chroma = light + 0.05, chroma + 0.4 * max(0.15 - chroma, 0.0)
+      # Yellow is only yellow while it is light.
+      warm = clamp(1 - abs(angle - 88) / 45, 0.0, 1.0)
+      middle = clamp(light, 0.26 if grey else 0.56 + 0.20 * warm, 0.68 + 0.14 * warm)
+      return Paint((middle + 0.075, chroma * 0.94, angle), (middle - 0.085, chroma * 1.08, angle))
+    if self.appearance == "dark":
+      # Smoked glass, some of what is behind it showing, with a breath of the
+      # hue: the mark has the color. Dark yellow and orange are mud to the eye,
+      # so the warm hues hold back more.
+      strength = 0.010 if grey else clamp(chroma * 0.20, 0.014, 0.028) * (0.60 if angle < 125 else 1.0)
+      return Paint((0.345, strength, angle), (0.190, strength * 0.80, angle), 0.82)
+    if self.appearance == "tinted":
+      accent = self.hues["accent"]
+      if self.light_theme:
+        middle = clamp(accent[0], 0.56, 0.70)
+        return Paint((middle + 0.10, accent[1] * 0.75, accent[2]), (middle - 0.03, accent[1] * 0.95, accent[2]))
+      strength = min(accent[1] * 0.22, 0.026)
+      return Paint((0.335, strength, accent[2]), (0.185, strength, accent[2]), 0.82)
+    if self.light_theme:
+      return Paint((1.0, 0.0, 0), (0.97, 0.004, 250), 0.46)
+    # A little smoke in it, or a white mark is lost over a white page.
+    return Paint((0.62, 0.008, 260), (0.40, 0.010, 260), 0.44)
+
+  def shadow(self, name):
+    light, chroma, angle = self.hue(name)
+    if self.appearance == "default":
+      return hexed((clamp(light - 0.34, 0.16, 0.34), chroma * 0.75, angle))
+    if self.appearance == "tinted" and self.light_theme:
+      accent = self.hues["accent"]
+      return hexed((clamp(accent[0] - 0.36, 0.16, 0.32), accent[1] * 0.7, accent[2]))
+    if self.appearance == "clear" and self.light_theme:
+      return hexed((0.42, 0.02, 255))
+    return hexed((0.10, min(chroma * 0.25, 0.03), angle))
+
+  def weigh(self, role):
+    """How light a layer is in an appearance of one color, from 0 to 1."""
+    if role in WEIGHTS:
+      return WEIGHTS[role]
+    return clamp(0.25 + self.hue(role)[0] * 0.75, 0.0, 1.0)
+
+  def fit(self, icon):
+    """In one color the lightest part of every icon is full light, however dark
+    its brand is: ChatGPT's black is as plain to see as Slack's yellow."""
+    weights = [oklch(color)[0] for layer in icon.layers if layer.picture for color in layer.colors()]
+    weights += [self.weigh(layer.role) for layer in icon.layers if not layer.picture and layer.weight is None]
+    self.lightest = max(weights + [0.1])
+    return self
+
+  def mono(self, weight):
+    """A mark with no color of its own: `weight` 1 is the mark, 0 its dark details."""
+    weight = min(weight / self.lightest, 1.0)
+    if self.appearance == "tinted":
+      accent = self.hues["accent"]
+      if self.light_theme:
+        return Paint((0.42 + 0.58 * weight, accent[1] * (0.75 - 0.72 * weight), accent[2]))
+      strength = min(accent[1], 0.15)
+      return Paint((0.40 + 0.52 * weight, strength * 0.70, accent[2]), (0.34 + 0.44 * weight, strength, accent[2]))
+    if self.light_theme:
+      return Paint((0.86 - 0.60 * weight, 0.014, 258), (0.82 - 0.50 * weight, 0.016, 258), 0.94)
+    return Paint((0.42 + 0.58 * weight, 0.004, 258), (0.36 + 0.54 * weight, 0.008, 258))
+
+  def fill(self, role, hue, weight=None):
+    """The paint of one layer of an icon whose own hue is `hue`; `weight` is how
+    light it is in an appearance of one color, where its role does not say."""
+    if weight is not None and self.appearance not in ("default", "dark"):
+      return self.mono(weight * self.lightest)
+    plain = self.appearance in ("default", "dark")
+    dark = self.appearance == "dark"
+    light, chroma, angle = self.hue(hue)
+    if role == "mark":
+      if not plain:
+        return self.mono(self.weigh(role))
+      if dark:
+        # The hue itself, as if lit from within.
+        glow = 0.0 if chroma < 0.03 else clamp(chroma, 0.10, 0.20)
+        if not glow:
+          return Paint((0.955, 0.0, angle), (0.83, 0.0, angle))
+        # A light blue has hardly any color left in it, so blue is lit less.
+        deep = 0.08 * clamp(1 - abs(angle - 265) / 45, 0.0, 1.0)
+        return Paint((0.820 - deep, glow * 0.80, angle), (0.690 - deep, glow * 1.04, angle))
+      return Paint((1.0, 0.0, 0), (0.955, min(chroma * 0.16, 0.022), angle))
+    if role == "ink":
+      if self.appearance == "clear" and self.light_theme:
+        # Lies on the mark, which is dark here, or on paper, which is not.
+        return Paint((0.62, 0.02, 258), (0.56, 0.02, 258))
+      if not plain:
+        return self.mono(self.weigh(role))
+      if dark:
+        return Paint((0.33, clamp(chroma * 0.6, 0.0, 0.075), angle), (0.27, clamp(chroma * 0.55, 0.0, 0.07), angle))
+      return Paint((clamp(light - 0.10, 0.40, 0.60), chroma, angle), (clamp(light - 0.18, 0.34, 0.54), chroma, angle))
+    if role == "paper":
+      if self.appearance == "clear" and self.light_theme:
+        return Paint((1.0, 0.0, 0), (0.95, 0.006, 255), 0.96)
+      if not plain:
+        return self.mono(self.weigh(role))
+      return Paint((0.955 if dark else 1.0, 0.004, 255), (0.865 if dark else 0.93, 0.010, 255))
+    if role in ("body", "deep", "bright"):
+      # An icon with no tile, made of its own hue.
+      step = {"deep": -0.13, "body": 0.0, "bright": 0.10}[role]
+      if not plain:
+        return self.mono(self.weigh(role))
+      middle = clamp(light, 0.60, 0.76) - (0.05 if dark else 0.0) + step
+      return Paint((middle + 0.05, chroma * 0.92, angle), (middle - 0.06, chroma * 1.05, angle))
+    # A second hue, for a small bright detail, or a brand's own color.
+    second = self.hue(role)
+    if not plain:
+      return self.mono(self.weigh(role))
+    if is_hex(role):
+      if dark and second[0] < 0.45 and second[1] < 0.03:
+        # A black mark, on a tile that is dark now: lit in the tile's color,
+        # as Spotify's green, or white where that had none.
+        return self.fill("mark", hue) if hue != "paper" else Paint((0.965, 0.0, 0), (0.88, 0.0, 0))
+      lifted = second if not dark or second[0] > 0.60 or second[1] < 0.03 else (0.62, second[1], second[2])
+      return Paint((min(lifted[0] + 0.03, 1.0), lifted[1], lifted[2]), (lifted[0] - 0.03, lifted[1], lifted[2]))
+    # A light theme's hues are darkened to be read as text; a detail is a patch
+    # of color, bright on its tile, and yellow is only yellow while it is light.
+    warm = clamp(1 - abs(second[2] - 88) / 45, 0.0, 1.0)
+    middle = clamp(second[0], 0.68 + 0.14 * warm, 0.84)
+    strong = second[1] + (0.75 * max(0.16 - second[1], 0.0) if second[1] >= 0.03 else 0.0)
+    return Paint((middle + 0.04, strong, second[2]), (middle - 0.05, strong * 1.05, second[2]))
+
+  def recolor(self, text):
+    """One color of a picture layer: as it is, or by its lightness in an appearance of one color."""
+    if self.appearance in ("default", "dark"):
+      return hexed(self.hue(text))
+    return hexed(self.mono(oklch(text)[0]).top)
+
+
+# Drawing
+
+def number(value):
+  return f"{value:.2f}".rstrip("0").rstrip(".")
+
+
+def tile_path(half):
+  """The tile's outline, `half` from the middle, its corners as smooth curves."""
+  scale = half / TILE
+  straight, corner, steps = (TILE - CORNER) * scale, CORNER * scale, 8
+  quarter = []
+  for step in range(steps + 1):
+    angle = math.pi / 2 * step / steps
+    c, s = max(math.cos(angle), 0.0), max(math.sin(angle), 0.0)
+    reach = corner / (c ** SQUARISH + s ** SQUARISH) ** (1 / SQUARISH)
+    quarter.append((straight + reach * c, straight + reach * s))
+  path = ""
+  for turn in range(4):
+    points = quarter
+    for _ in range(turn):
+      points = [(-y, x) for x, y in points]
+    # A corner starts and ends running along its sides.
+    along = [(-math.sin(math.pi / 2 * turn), math.cos(math.pi / 2 * turn)), (-math.cos(math.pi / 2 * turn), -math.sin(math.pi / 2 * turn))]
+    path += ("L" if path else "M") + f"{number(512 + points[0][0])} {number(512 + points[0][1])}"
+    for i in range(steps):
+      here, there = points[i], points[i + 1]
+      long = math.dist(here, there)
+      leave = tuple(v * long for v in along[0]) if i == 0 else tuple((points[i + 1][k] - points[i - 1][k]) / 2 for k in (0, 1))
+      reach = tuple(v * long for v in along[1]) if i == steps - 1 else tuple((points[i + 2][k] - points[i][k]) / 2 for k in (0, 1))
+      path += "C" + " ".join(number(512 + v) for v in (
+        here[0] + leave[0] / 3, here[1] + leave[1] / 3, there[0] - reach[0] / 3, there[1] - reach[1] / 3, there[0], there[1]))
+  return path + "Z"
+
+
+TILE_PATH = tile_path(CANVAS / 2 * TILE)
+RIM_PATH = tile_path(CANVAS / 2 * TILE - 5)
+
+
+def finite(text):
+  value = float(text)
+  if not math.isfinite(value):
+    raise ValueError(f"{text} is not a number to draw with")
+  return value
+
+
+class Layer:
+  def __init__(self, element, order):
+    self.role = element.get("data-fill", "mark")
+    self.glass = clamp(finite(element.get("data-glass", 0)), 0.0, 1.0)
+    self.lift = clamp(finite(element.get("data-lift", order + 1)), 0.0, 4.0)
+    # Printed on what is below: no thickness, so no shadow and no edge.
+    self.printed = "data-print" in element.attrib
+    self.part = element.get("data-part", "")
+    self.weight = clamp(finite(element.get("data-weight")), 0.0, 1.0) if element.get("data-weight") else None
+    # Only there while the icon is full, as the Trash's paper.
+    self.full = "data-full" in element.attrib
+    self.picture = element.get("data-fill") == "own"
+    self.element = element
+
+  def colors(self):
+    return [node.get(name) for node in self.element.iter() for name in ("fill", "stroke", "stop-color") if is_hex(node.get(name))]
+
+  def markup(self, recolor):
+    """The layer's shapes: white for a mask, in its own (fitted) colors for a picture."""
+    copy = ET.fromstring(ET.tostring(self.element))
+    for name in [name for name in copy.attrib if name.startswith("data-") or name == "id"]:
+      del copy.attrib[name]
+    for node in copy.iter():
+      if self.picture:
+        for name in ("fill", "stroke", "stop-color"):
+          if is_hex(node.get(name)):
+            node.set(name, recolor(node.get(name)))
+      elif node.tag != f"{{{SVG}}}g":
+        # A line wears the layer's paint as a shape does, from the group.
+        if node.get("stroke-width"):
+          node.attrib.pop("stroke", None)
+          node.set("fill", node.get("fill", "none"))
+        else:
+          node.set("stroke", "none")
+    text = ET.tostring(copy, encoding="unicode")
+    return text.replace(f' xmlns="{SVG}"', "").replace(f' xmlns:xlink="{XLINK}"', "")
+
+
+class Icon:
+  def __init__(self, path):
+    root = ET.parse(path).getroot()
+    self.name = path.stem
+    self.context = root.get("data-context", "apps")
+    # What only the shell draws goes by its own name and has no picture on disk.
+    self.names = [] if self.context == "shell" else root.get("data-names", "").split() or [self.name]
+    # The names its picture has without the layers marked data-full.
+    self.empty_names = [] if self.context == "shell" else root.get("data-empty-names", "").split()
+    # What the shell keeps up to date in it: a clock's hands, a calendar's day.
+    self.live = root.get("data-live", "")
+    if self.context not in CONTEXTS or not all(re.fullmatch(r"[\w.+-]{1,200}", name, re.ASCII) for name in [self.name, *self.names, *self.empty_names]):
+      raise ValueError("an icon's names are file names, in " + ", ".join(CONTEXTS))
+    self.hue = root.get("data-hue", "accent")
+    self.free = root.get("data-tile") == "none"
+    # Its layers run on past the tile's edge, where the tile cuts them off.
+    self.bleeds = "data-bleed" in root.attrib and not self.free
+    title = root.find(f"{{{SVG}}}title")
+    self.title = escape((title.text or "") if title is not None else self.name)
+    self.defs = [ET.tostring(node, encoding="unicode").replace(f' xmlns="{SVG}"', "") for node in root.findall(f"{{{SVG}}}defs")]
+    self.layers = [Layer(node, i) for i, node in enumerate(root.findall(f"{{{SVG}}}g"))]
+    if not 1 <= len(self.layers) <= 4:
+      raise ValueError(f"an icon has one to four layers, not {len(self.layers)}")
+
+
+def sheet(icon, palette):
+  """The bare layers side by side, each clipped to its own square."""
+  width = CANVAS * len(icon.layers)
+  out = [f'<svg xmlns="{SVG}" xmlns:xlink="{XLINK}" width="{width}" height="{CANVAS}" viewBox="0 0 {width} {CANVAS}">', *icon.defs]
+  for i, layer in enumerate(icon.layers):
+    paint = "" if layer.picture else ' fill="#ffffff" stroke="#ffffff"'
+    out.append(f'<g transform="translate({i * CANVAS} 0)"{paint}>{layer.markup(palette.recolor)}</g>')
+  return "".join(out) + "</svg>\n"
+
+
+def finished(icon, palette, empty=False):
+  """The icon with its light painted in, as the shell's shader would at rest."""
+  tile, shadow = palette.tile(icon.hue), palette.shadow(icon.hue)
+  defs, body = list(icon.defs), []
+
+  def gradient(name, paint):
+    top, bottom = hexed(paint.top), hexed(paint.bottom)
+    if top == bottom:
+      return top
+    defs.append(f'<linearGradient id="{name}" gradientUnits="userSpaceOnUse" x1="0" y1="110" x2="0" y2="914">'
+                f'<stop stop-color="{top}"/><stop offset="1" stop-color="{bottom}"/></linearGradient>')
+    return f"url(#{name})"
+
+  def blur(name, amount):
+    defs.append(f'<filter id="{name}" x="-256" y="-256" width="1536" height="1536" filterUnits="userSpaceOnUse">'
+                f'<feGaussianBlur stdDeviation="{number(amount)}"/></filter>')
+    return f"url(#{name})"
+
+  if not icon.free:
+    defs.append(f'<linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff" stop-opacity="{0.62 if not palette.light_theme or palette.appearance != "clear" else 0.95}"/>'
+                '<stop offset=".22" stop-color="#fff" stop-opacity=".12"/><stop offset=".8" stop-color="#fff" stop-opacity=".07"/>'
+                '<stop offset="1" stop-color="#fff" stop-opacity=".24"/></linearGradient>')
+    solid = tile.alpha
+    body.append(f'<path d="{TILE_PATH}" transform="translate(0 16)" fill="#000" opacity="{number(0.34 * max(solid, 0.4))}" filter="{blur("floor", 18)}"/>')
+    body.append(f'<path d="{TILE_PATH}" fill="{gradient("tile", tile)}"' + (f' fill-opacity="{number(solid)}"' if solid < 1 else "") + "/>")
+
+  if icon.bleeds:
+    defs.append(f'<mask id="edge" maskUnits="userSpaceOnUse" x="0" y="0" width="{CANVAS}" height="{CANVAS}"><path d="{TILE_PATH}" fill="#fff"/></mask>')
+    body.append('<g mask="url(#edge)">')
+
+  under = []
+  for i, layer in enumerate(layer for layer in icon.layers if not (empty and layer.full)):
+    art = layer.markup(palette.recolor)
+    defs.append(f'<g id="l{i}">{art}</g>')
+    fill = palette.fill("mark" if layer.picture else layer.role, icon.hue, layer.weight)
+    paint = "" if layer.picture else ' fill="{0}" stroke="{0}"'.format(gradient(f"f{i}", fill))
+    if not layer.printed:
+      drop = 6 + 9 * layer.lift
+      body.append(f'<use href="#l{i}" fill="{shadow}" stroke="{shadow}" transform="translate(0 {number(drop)})" opacity="{number(0.50 - 0.05 * layer.lift)}" filter="{blur(f"s{i}", 10 + 8 * layer.lift)}"/>')
+      if icon.free:
+        # With no tile, the shape itself is kept apart from a white page.
+        body.append(f'<use href="#l{i}" fill="#000" stroke="#000" opacity=".3" filter="{blur("line", 5)}"/>')
+    alpha = fill.alpha
+    if layer.glass > 0:
+      if under:
+        # Frosted glass: what is below shows through it, softened.
+        defs.append(f'<mask id="m{i}" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><use href="#l{i}" fill="#fff" stroke="#fff"/></mask>')
+        ground = f'<path d="{TILE_PATH}" fill="{gradient("tile", tile)}" fill-opacity="{number(tile.alpha)}"/>' if not icon.free and tile.alpha > 0.6 else ""
+        body.append(f'<g mask="url(#m{i})">{ground}<g filter="{blur(f"b{i}", 20)}">' + "".join(under) + "</g></g>")
+      alpha *= 1 - 0.86 * layer.glass
+    if not layer.picture and not layer.printed:
+      # The lit upper edge: the layer once in light, then itself a hair lower.
+      body.append(f'<use href="#l{i}" fill="#fff" stroke="#fff" opacity="{number(0.30 + 0.35 * layer.glass)}"/>' if layer.glass < 0.01 else
+                  f'<use href="#l{i}" fill="#fff" stroke="#fff" opacity="{number(0.10 + 0.10 * layer.glass)}"/>')
+    body.append(f'<use href="#l{i}"{paint}' + (f' opacity="{number(alpha)}"' if alpha < 1 else "") + (' transform="translate(0 6)"' if layer.glass < 0.01 and not layer.picture and not layer.printed else "") + "/>")
+    under.append(f'<use href="#l{i}"{paint} opacity="{number(1 - 0.8 * layer.glass)}"/>')
+
+  if icon.bleeds:
+    body.append("</g>")
+  if not icon.free:
+    body.append(f'<path d="{RIM_PATH}" fill="none" stroke="url(#rim)" stroke-width="10"/>')
+
+  seen = {}
+  defs = [seen.setdefault(entry, entry) for entry in defs if entry not in seen]
+  return (f'<svg xmlns="{SVG}" xmlns:xlink="{XLINK}" width="512" height="512" viewBox="0 0 {CANVAS} {CANVAS}">'
+          f"<title>{icon.title}</title><defs>{''.join(defs)}</defs>{''.join(body)}</svg>\n")
+
+
+def entry(icon, palette):
+  """What the shell needs to light the icon itself."""
+  tile = palette.tile(icon.hue).argb()
+  layers = []
+  for layer in icon.layers:
+    paint = Paint((1.0, 0.0, 0)) if layer.picture else palette.fill(layer.role, icon.hue, layer.weight)
+    layers.append({"fill": paint.argb(), "glass": layer.glass, "lift": layer.lift, "throws": 0 if layer.printed else 1, "part": layer.part})
+  return {"tile": not icon.free, "live": icon.live, "top": tile[0], "bottom": tile[1], "shadow": palette.shadow(icon.hue), "layers": layers}
+
+
+def write(path, text):
+  """Whole or not at all, and only what changed: a sheet whose shapes did not keeps its place in the shell's cache."""
+  if path.is_file() and path.read_text() == text:
+    return
+  part = path.with_name(f".{path.name}.part")
+  part.write_text(text)
+  part.replace(path)
+
+
+def settings(directory):
+  path = directory / "set.toml"
+  if not path.is_file() or cloned_link(path, directory):
+    return {}
+  try:
+    return tomllib.loads(path.read_text())
+  except (tomllib.TOMLDecodeError, UnicodeDecodeError) as error:
+    print(f"omarchy-theme-icon-layers: {path}: {error}", file=sys.stderr)
+    return {}
+
+
+def cloned_link(path, directory):
+  """A set cloned from a git repo holds whatever its author pushed, so its links are left out."""
+  return (directory / ".git").exists() and (path.is_symlink() or path.parent.is_symlink())
+
+
+def gather(sets):
+  """The icons of a set, those of the set it is based on under its own, and its appearance."""
+  chosen, base = "auto", None
+  for directory in sets:
+    said = settings(directory)
+    if said.get("appearance") in ("auto", *APPEARANCES):
+      chosen = said["appearance"]
+    if re.fullmatch(r"[a-z0-9_][a-z0-9._+-]*", str(said.get("base", ""))):
+      base = said["base"]
+  roots = [Path(os.environ.get("OMARCHY_PATH", "/usr/share/omarchy")) / "icons", Path.home() / ".config/omarchy/icons"]
+  files = {}
+  for directory in [root / base for root in roots if base] + sets:
+    for path in sorted((directory / "layers").glob("*.svg")):
+      if not cloned_link(path, directory):
+        files[path.name] = path
+  return files, chosen
+
+
+def main():
+  parser = argparse.ArgumentParser(prog="omarchy-theme-icon-layers", description="Draw a layered icon set in a theme's colors.")
+  parser.add_argument("--appearance", choices=("auto", *APPEARANCES), help="instead of the set's own")
+  parser.add_argument("--skip", type=Path, help="a file of icon names that something else draws")
+  parser.add_argument("icons", type=Path, help="where the app icons go")
+  parser.add_argument("layers", type=Path, help="where the rest goes")
+  parser.add_argument("sets", type=Path, nargs="+", help="set directories, later ones over earlier")
+  args = parser.parse_args()
+
+  colors = dict(line.rstrip("\n").split("\t", 1) for line in sys.stdin if "\t" in line)
+  if not all(is_hex(colors.get(name)) for name in ("accent", "background", "foreground")):
+    raise SystemExit("omarchy-theme-icon-layers: the theme's accent, background or foreground is not a color")
+  files, chosen = gather(args.sets)
+  palette = Palette(colors, args.appearance or chosen)
+  skip = set(args.skip.read_text().split("\n")) if args.skip else set()
+
+  places = {"apps": args.icons, "places": args.layers / "places", "mimetypes": args.layers / "mimetypes"}
+  for place in (*places.values(), args.layers / "sheets"):
+    place.mkdir(parents=True, exist_ok=True)
+  icons, names, drawn = {}, {}, set()
+  for path in files.values():
+    try:
+      icon = Icon(path)
+      palette.fit(icon)
+      drawing, bare, lit = finished(icon, palette), sheet(icon, palette), entry(icon, palette)
+    except (ET.ParseError, ValueError, LookupError, OSError, RecursionError) as error:
+      print(f"omarchy-theme-icon-layers: {path.name}: {error}", file=sys.stderr)
+      continue
+    # Its place in the shell's cache: the same shapes keep it over a theme switch.
+    lit["sheet"] = f"{zlib.crc32(bare.encode()):08x}"
+    icons[icon.name] = lit
+    target = args.layers / "sheets" / f"{icon.name}.svg"
+    write(target, bare)
+    drawn.add(target)
+    for name in icon.names + icon.empty_names:
+      if icon.context == "apps" and name in skip:
+        continue
+      target = places[icon.context] / f"{name}.svg"
+      write(target, drawing if name in icon.names else finished(icon, palette, empty=True))
+      drawn.add(target)
+      names[name] = icon.name
+  for place in (args.layers / "places", args.layers / "mimetypes", args.layers / "sheets"):
+    for path in (*place.glob("*.svg"), *place.glob(".*.part")):
+      if path not in drawn:
+        path.unlink()
+
+  # Tiles for an app the set has no icon for, so its own can lie on one: the
+  # plain one, and another for a picture that would drown in it.
+  one_color = palette.appearance in ("clear", "tinted")
+  plain, other = {"default": ("paper", "night")}.get(palette.appearance, ("graphite", "graphite"))
+  plain, other = palette.tile(plain).argb(), palette.tile(other).argb()
+  if palette.appearance == "dark":
+    other = Paint((0.93, 0.004, 255), (0.83, 0.008, 255)).argb()
+  result = {"appearance": palette.appearance, "light": palette.light_theme, "names": names, "icons": icons,
+            "plain": {"top": plain[0], "bottom": plain[1], "otherTop": other[0], "otherBottom": other[1], "shadow": palette.shadow("graphite"),
+                      "mono": one_color, "mark": palette.mono(1.0).argb()[0], "ink": palette.mono(0.0).argb()[0]}}
+  write(args.layers / "layers.json", json.dumps(result, separators=(",", ":")) + "\n")
+
+
+if __name__ == "__main__":
+  main()

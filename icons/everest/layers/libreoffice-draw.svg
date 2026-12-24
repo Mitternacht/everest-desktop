@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="libreoffice-draw" data-hue="#c99700">
+  <title>LibreOffice Draw</title>
+  <g data-glass="0.18" data-lift="1"><g transform="translate(512 512) scale(1.2312) translate(-256.00 -256.00)"><rect transform="translate(256 256) scale(1.2) translate(-256 -256)" x="100" y="76" width="312" height="360" rx="20"/></g></g>
+  <g data-fill="ink" data-lift="1" data-print=""><g transform="translate(512 512) scale(1.2312) translate(-256.00 -256.00)"><circle transform="translate(256 256) scale(1.2) translate(-256 -256)" cx="212" cy="198" r="76"/></g></g>
+  <g data-fill="orange" data-lift="1.8"><g transform="translate(512 512) scale(1.2312) translate(-256.00 -256.00)"><path transform="translate(256 256) scale(1.2) translate(-256 -256)" d="M236 226L330 378H142Z"/></g></g>
+</svg>

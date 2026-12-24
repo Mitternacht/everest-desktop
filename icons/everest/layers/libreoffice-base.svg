@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="libreoffice-base" data-hue="#7c4d96">
+  <title>LibreOffice Base</title>
+  <g data-glass="0.18" data-lift="1"><g transform="translate(512 512) scale(1.2312) translate(-256.00 -256.00)"><rect transform="translate(256 256) scale(1.2) translate(-256 -256)" x="100" y="76" width="312" height="360" rx="20"/></g></g>
+  <g data-fill="ink" data-lift="1" data-print=""><g transform="translate(512 512) scale(1.2312) translate(-256.00 -256.00)"><path transform="translate(256 256) scale(1.2) translate(-256 -256)" d="M150 162A106 38 0 0 1 362 162V346A106 38 0 0 1 150 346Z"/></g></g>
+  <g data-fill="pink" data-lift="1.6"><g transform="translate(512 512) scale(1.2312) translate(-256.00 -256.00)"><ellipse transform="translate(256 256) scale(1.2) translate(-256 -256)" rx="106" ry="38" cx="256" cy="162"/></g></g>
+</svg>

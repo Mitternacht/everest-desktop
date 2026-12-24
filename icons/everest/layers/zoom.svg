@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="zoom us.zoom.Zoom" data-hue="#0b5cff">
+  <title>Zoom</title>
+  <g data-lift="1"><g transform="translate(512 512) scale(2.6170) translate(-277.00 -256.00)"><path transform="translate(256 256) scale(1.2) translate(-256 -256) translate(88 88) scale(14)" d="M7 7.8h6.200a2 2 0 0 1 2 2v6.400h-6.200a2 2 0 0 1-2-2z"/></g></g>
+  <g data-glass="0.3" data-lift="1.6"><g transform="translate(512 512) scale(2.6170) translate(-277.00 -256.00)"><path transform="translate(256 256) scale(1.2) translate(-256 -256) translate(88 88) scale(14)" d="M16.200 11.200l3.300-2.500v6.600l-3.300-2.500z"/></g></g>
+</svg>

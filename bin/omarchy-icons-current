@@ -2,12 +2,19 @@
 
 # omarchy:summary=Show current icon set
 
-# Papercraft, the default set, is in use until another is picked. --id prints the name the
-# set's directory has, for the commands that read it.
+# Papercraft, the default set, is in use until another is picked; under the
+# Everest profile it is Everest's own. --id prints the name the set's directory
+# has, for the commands that read it.
 ICONS_NAME_PATH="$HOME/.local/state/omarchy/current/icons.name"
 
 name=$(cat "$ICONS_NAME_PATH" 2>/dev/null)
-[[ -n $name ]] || name="papercraft"
+if [[ -z $name ]]; then
+  name="papercraft"
+  profile="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/everest-toolkit"
+  if [[ -f $profile && $(<"$profile") == "enabled" ]]; then
+    name="everest"
+  fi
+fi
 
 if [[ ${1:-} == "--id" ]]; then
   printf '%s\n' "$name"

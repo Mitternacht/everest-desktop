@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="" data-context="shell" data-live="battery" data-hue="green">
+  <title>Battery</title>
+  <g data-glass="0.25" data-lift="0.9"><path fill-rule="evenodd" d="M276 344H678A104 104 0 0 1 782 448V576A104 104 0 0 1 678 680H276A104 104 0 0 1 172 576V448A104 104 0 0 1 276 344ZM284 404H670A52 52 0 0 1 722 456V568A52 52 0 0 1 670 620H284A52 52 0 0 1 232 568V456A52 52 0 0 1 284 404Z"/><path d="M810 442Q862 462 862 512T810 582Z"/></g>
+  <g data-lift="1.5" data-part="charge"><rect x="264" y="436" width="426" height="152" rx="34"/></g>
+</svg>

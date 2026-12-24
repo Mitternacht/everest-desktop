@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="localsend org.localsend.localsend_app" data-hue="#0b8f80">
+  <title>LocalSend</title>
+  <g data-glass="0.3" data-lift="0.9"><path d="M770.8 553.0A262 262 0 0 1 724.0 666.0M666.0 724.0A262 262 0 0 1 553.0 770.8M471.0 770.8A262 262 0 0 1 358.0 724.0M300.0 666.0A262 262 0 0 1 253.2 553.0M253.2 471.0A262 262 0 0 1 300.0 358.0M358.0 300.0A262 262 0 0 1 471.0 253.2M553.0 253.2A262 262 0 0 1 666.0 300.0M724.0 358.0A262 262 0 0 1 770.8 471.0" fill="none" stroke-width="46" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <g data-lift="1.8"><circle cx="512" cy="512" r="156"/></g>
+</svg>

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="btop utilities-system-monitor org.gnome.SystemMonitor" data-hue="green">
+  <title>Activity Monitor</title>
+  <g data-glass="0.72" data-lift="0.6"><rect x="204" y="260" width="616" height="504" rx="104"/></g>
+  <g data-lift="1.6"><path d="M262 540H366L436 384L536 652L604 494L640 540H700" fill="none" stroke-width="58" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <g data-fill="yellow" data-lift="2.4"><circle cx="730" cy="540" r="56"/></g>
+</svg>

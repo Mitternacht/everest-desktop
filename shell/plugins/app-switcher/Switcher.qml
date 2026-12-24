@@ -281,15 +281,14 @@ Item {
             radius: Style.space(10)
             color: cell.selected ? Commons.Color.menu.selectedBackground : "transparent"
           }
-          Image {
+          AppIcon {
             anchors.centerIn: parent
             width: Style.space(64)
             height: width
-            sourceSize: Qt.size(width * 2, height * 2)
             source: root.iconFor(cell.group)
-            fillMode: Image.PreserveAspectFit
-            smooth: true
-            mipmap: true
+            asynchronous: false
+            // The one Tab has reached stands up out of the row.
+            hovered: cell.selected
           }
           MouseArea {
             anchors.fill: parent

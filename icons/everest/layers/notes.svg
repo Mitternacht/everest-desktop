@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="omawrite org.gnome.TextEditor org.gnome.gedit gedit accessories-text-editor text-editor everest-notes" data-hue="yellow">
+  <title>Notes</title>
+  <g data-glass=".5" data-lift=".6"><rect x="284" y="226" width="430" height="548" rx="70" transform="rotate(-9 512 512)"/></g>
+  <g data-fill="paper" data-lift="1.3"><rect x="296" y="236" width="432" height="552" rx="70"/></g>
+  <g data-fill="ink" data-print="" data-lift="1.3"><path d="M390 392H634M390 512H634M390 632H520" fill="none" stroke-width="54" stroke-linecap="round"/></g>
+</svg>

@@ -1,0 +1,425 @@
+# What dev/icons/import-mark makes Everest's brand icons of. The outlines are
+# each brand's own, from the Papercraft set; here is only which piece lies
+# where and in which of the brand's colors.
+
+# One mark in white on the brand's color: title, color, other icon names.
+[plain]
+brave-origin = ["Brave Origin", "#c23b1a"]
+claude-desktop = ["Claude", "#d97757", "com.anthropic.Claude"]
+"com.nvidia.geforcenow" = ["NVIDIA GeForce NOW", "#6aa800"]
+dingtalk = ["DingTalk", "#1677ff"]
+firefox = ["Firefox", "#ff6a2a", "org.mozilla.firefox"]
+"net.lutris.Lutris" = ["Lutris", "#f28c00", "lutris"]
+sublime-text = ["Sublime Text", "#f08c00", "sublime_text"]
+zed = ["Zed", "#0f4bd0", "dev.zed.Zed"]
+
+# The same, with a pane of glass behind it that shows where the mark is cut out.
+[backed]
+"ai.opencode" = ["OpenCode", "#1b1b1d"]
+battle-net = ["Battle.net", "#0b7be6"]
+bilibili = ["Bilibili", "#00a1d6"]
+bitwarden = ["Bitwarden", "#175ddc"]
+brave-desktop = ["Brave", "#fb542b", "brave-browser"]
+"com.libretro.RetroArch" = ["RetroArch", "#242426", "retroarch"]
+emacs = ["Emacs", "#7f5ab6"]
+grok-bot = ["Grok Bot", "#18181a"]
+heroic = ["Heroic Games Launcher", "#3d4a78", "com.heroicgameslauncher.hgl"]
+hey = ["HEY", "#6a3df0"]
+lmstudio-bin = ["LM Studio", "#5b4be0", "lm-studio"]
+microsoft-excel = ["Microsoft Excel", "#107c41"]
+microsoft-onedrive = ["Microsoft OneDrive", "#0a78d4"]
+microsoft-outlook = ["Microsoft Outlook", "#0f6cbd"]
+microsoft-powerpoint = ["Microsoft PowerPoint", "#c43e1c"]
+microsoft-teams = ["Microsoft Teams", "#5059c9"]
+microsoft-word = ["Microsoft Word", "#185abd"]
+omarchy-discord = ["Discord", "#5865f2", "discord", "com.discordapp.Discord"]
+openclaw = ["OpenClaw", "#d93a40"]
+"org.ladybird.Ladybird" = ["Ladybird", "#7a55d8"]
+perplexity = ["Perplexity", "#20808d"]
+vscode = ["Visual Studio Code", "#0a7fd4", "visual-studio-code", "code", "com.visualstudio.code"]
+whatsapp = ["WhatsApp", "#1fc75c"]
+x = ["X", "#111113"]
+
+# What runs in a terminal: the mark in its own color on a dark window, over a cursor.
+[terminal]
+omarchy-agent-agy = ["Antigravity", "#5c9dff"]
+omarchy-agent-amp = ["Amp", "#f8685b"]
+omarchy-agent-claude = ["Claude Code", "#e08a6c"]
+omarchy-agent-codex = ["Codex", "#f2f2f4"]
+omarchy-agent-commandcode = ["Command Code", "#e6e6ea"]
+omarchy-agent-copilot = ["GitHub Copilot", "#b18cff"]
+omarchy-agent-crush = ["Crush", "#ff6fc4"]
+omarchy-agent-cursor-agent = ["Cursor CLI", "#ececef"]
+omarchy-agent-devin = ["Devin CLI", "#4f9dff"]
+omarchy-agent-dsh = ["DeepSeek Harness", "#6d86ff"]
+omarchy-agent-freebuff = ["Freebuff", "#7be07b"]
+omarchy-agent-grok = ["Grok Build", "#ececef"]
+omarchy-agent-kilo = ["Kilo", "#f6e35a"]
+omarchy-agent-kimi = ["Kimi", "#5aa8ff"]
+omarchy-agent-kiro-cli = ["Kiro CLI", "#a884ff"]
+omarchy-agent-mcode = ["MiniMax Code", "#ff6a7a"]
+omarchy-agent-muse = ["Muse Code", "#4b95ff"]
+omarchy-agent-omp = ["Oh My Pi", "#ff9a5a"]
+omarchy-agent-opencode = ["OpenCode", "#ececef"]
+omarchy-agent-ori = ["Ori", "#6fd3c1"]
+omarchy-agent-pi = ["Pi", "#ececef"]
+omarchy-agent-qwen = ["Qwen Code", "#8f8bff"]
+omarchy-models-deepseek = ["DeepSeek", "#6d86ff"]
+omarchy-models-local = ["Local Model", "#7fd6a4"]
+omarchy-models-nvidia = ["NVIDIA", "#8fd01c"]
+omarchy-models-qwen = ["Qwen", "#8f8bff"]
+omarchy-models-tencent = ["Tencent", "#4b95ff"]
+omarchy-models-thinkingmachines = ["Thinking Machines", "#ececef"]
+omarchy-models-zai = ["Z.ai", "#6fa0ff"]
+
+# Marks of more than one piece or color. A mark that is a single path is taken
+# apart by its subpaths (`pieces`, numbered as --list shows them).
+[icon.amp-desktop]
+title = "Amp Desktop"
+hue = "#f34e3f"
+size = 640
+layers = [{ take = "main", pieces = [1, 2, 3, 4, 5, 6, 7], lift = 1.4 }]
+
+[icon."co.anysphere.cursor"]
+title = "Grok Build"
+names = ["cursor"]
+hue = "#141416"
+layers = [{ take = "main", pieces = [1], glass = 0.35, lift = 1 }, { take = "main", pieces = [0], lift = 1.6 }]
+
+[icon.docker]
+title = "Docker"
+hue = "#1d63ed"
+layers = [{ take = "main", pieces = [9], lift = 1 }, { take = "main", pieces = [0, 1, 2, 3, 4, 5, 6, 7, 8], glass = 0.3, lift = 1.8 }]
+
+[icon.dropbox]
+title = "Dropbox"
+hue = "#0061fe"
+layers = [{ take = "main", pieces = [4], glass = 0.55, lift = 0.8 }, { take = "main", pieces = [2, 3], glass = 0.3, lift = 1.2 }, { take = "main", pieces = [0, 1], lift = 1.7 }]
+
+[icon.gvim]
+title = "Vim"
+names = ["vim"]
+hue = "#198f3c"
+size = 660
+layers = [{ take = "main", pieces = [0], glass = 0.6, lift = 0.8 }, { take = "main", pieces = [1, 2, 3, 4], lift = 1.6 }]
+
+[icon.helix]
+title = "Helix"
+hue = "#5b3d9e"
+layers = [{ take = "main", pieces = [0, 1, 2, 3], glass = 0.5, lift = 0.9 }, { take = "main", pieces = [4, 5], lift = 1.7 }]
+
+[icon.hermes-desktop]
+title = "Hermes"
+hue = "#d99a1e"
+size = 620
+layers = [{ draw = "<rect x='72' y='76' width='368' height='360' rx='74'/>", fill = "ink", lift = 0.8 }, { take = "main", fill = "paper", lift = 1.2 }]
+
+[icon.microsoft-edge]
+title = "Microsoft Edge"
+hue = "#0c7fc4"
+layers = [{ take = "main", pieces = [1], glass = 0.45, lift = 0.9 }, { take = "main", pieces = [2], glass = 0.15, lift = 1.3 }, { take = "main", pieces = [0], lift = 1.7 }]
+
+[icon.signal-desktop]
+title = "Signal"
+names = ["org.signal.Signal"]
+hue = "#3b45fd"
+layers = [{ take = "main", pieces = [0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16], glass = 0.35, lift = 0.9 }, { take = "main", pieces = [3], lift = 1.7 }]
+
+[icon.steam]
+title = "Steam"
+hue = "#1b3a5c"
+layers = [{ take = "main", pieces = [0], lift = 1 }, { take = "main", pieces = [1, 2, 3], lift = 1.6 }]
+
+[icon.t3code]
+title = "T3 Code"
+hue = "#1c1c1f"
+layers = [{ take = "main", pieces = [1], lift = 1 }, { take = "main", pieces = [2], glass = 0.25, lift = 1.6 }]
+
+[icon.wechat]
+title = "WeChat"
+hue = "#07c160"
+layers = [{ take = "main", pieces = [0, 1, 2], glass = 0.3, lift = 0.9 }, { take = "main", pieces = [3, 4, 5], lift = 1.7 }]
+
+[icon.windows]
+title = "Windows"
+hue = "#0a78d4"
+layers = [{ take = "main", glass = 0.15, lift = 1.3 }]
+
+[icon.xbox-cloud-gaming]
+title = "Xbox Cloud Gaming"
+hue = "#107c10"
+layers = [{ take = "main", pieces = [1, 2, 3], glass = 0.3, lift = 0.9 }, { take = "main", pieces = [0], lift = 1.6 }]
+
+[icon.zen-browser]
+title = "Zen Browser"
+names = ["zen"]
+hue = "#2b2a28"
+layers = [{ take = "main", pieces = [0, 1], glass = 0.55, lift = 0.8 }, { take = "main", pieces = [2, 3], glass = 0.25, lift = 1.3 }, { take = "main", pieces = [4, 5], lift = 1.8 }]
+
+[icon.1password]
+title = "1Password"
+names = ["com.onepassword.OnePassword"]
+hue = "#1168e3"
+layers = [{ take = "main", pieces = [0], fill = "bright", glass = 0.78, lift = 0.7 }, { take = "main", lift = 1.6 }]
+
+[icon.amap]
+title = "Amap"
+hue = "#0a90ff"
+size = 520
+layers = [{ draw = "<path d='M18.2 5.8L5.6 11.2l5.3 1.9 1.900 5.300z'/>" }]
+
+[icon.antigravity]
+title = "Antigravity"
+hue = "paper"
+layers = [{ take = "main", fill = "#4285f4" }]
+
+[icon.Alacritty]
+title = "Alacritty"
+names = ["com.alacritty.Alacritty"]
+hue = "night"
+layers = [{ take = "main", fill = "#f59a2a" }]
+
+[icon.basecamp]
+title = "Basecamp"
+bleeds = true
+hue = "#7fb4e6"
+size = 930
+move = [0, 176]
+layers = [{ take = "main_end", fill = "#4f9d4a" }]
+
+[icon.chatgpt]
+title = "ChatGPT"
+hue = "paper"
+layers = [{ take = "main", fill = "#0f0f10" }]
+
+[icon.chromium]
+title = "Chromium"
+names = ["org.chromium.Chromium"]
+hue = "paper"
+size = 590
+layers = [
+  { take = [0, 1, 3], colors = ["#1a73e8", "#669df6", "#a4c8fb"], lift = 1 },
+  { take = [4], fill = "paper", lift = 1, print = true },
+  { take = [5], fill = "#1a73e8", lift = 1.6 },
+]
+
+[icon.google-chrome]
+title = "Google Chrome"
+names = ["com.google.Chrome"]
+hue = "paper"
+size = 590
+layers = [
+  { take = [0], fill = "#ea4335", lift = 1 },
+  { take = [1], fill = "#34a853", lift = 1 },
+  { take = [2], fill = "#fbbc05", lift = 1 },
+  { take = [3], fill = "#4285f4", lift = 1.8 },
+]
+
+[icon."com.mitchellh.ghostty"]
+title = "Ghostty"
+hue = "#3551f3"
+layers = [{ take = "main", pieces = [0], fill = "bright", glass = 0.78, lift = 0.7 }, { take = "main", lift = 1.6 }]
+
+[icon.kitty]
+title = "Kitty"
+hue = "night"
+layers = [{ take = "main", pieces = [0, 1, 2, 3, 4], fill = "#d8b48a", lift = 1 }, { take = "main", pieces = [5, 6, 7], fill = "#f0dcc0", lift = 1.6 }]
+
+[icon."com.notion.app.desktop.notion"]
+title = "Notion"
+names = ["notion", "notion-app"]
+hue = "paper"
+layers = [{ take = "main", fill = "#0f0f10" }]
+
+[icon."com.obsproject.Studio"]
+title = "OBS Studio"
+names = ["obs"]
+hue = "#2f2d33"
+layers = [{ take = "main", glass = 0.72, lift = 0.7 }, { take = "paper", lift = 1.6 }]
+
+[icon.google-contacts]
+title = "Google Contacts"
+hue = "#1a73e8"
+layers = [{ take = [2], lift = 1 }, { take = [1], lift = 1.8 }]
+
+[icon.google-messages]
+title = "Google Messages"
+hue = "#2a7cf0"
+layers = [{ take = "main" }, { take = "paper", fill = "ink", print = true }]
+
+[icon.google-photos]
+title = "Google Photos"
+hue = "paper"
+size = 600
+layers = [
+  { take = [1], fill = "#ea4335", lift = 1 },
+  { take = [4], fill = "#4285f4", lift = 1.3 },
+  { take = [2], fill = "#34a853", lift = 1.6 },
+  { take = [3], fill = "#fbbc05", lift = 1.9 },
+]
+
+[icon.kdenlive]
+title = "Kdenlive"
+names = ["org.kde.kdenlive"]
+hue = "#4a78b8"
+layers = [{ take = "main" }, { take = "mark", fill = "yellow", lift = 2 }]
+
+[icon.minecraft-launcher]
+title = "Minecraft"
+hue = "#7db8e8"
+layers = [
+  { take = [0], fill = "#8a5f3f", lift = 1 },
+  { take = [1], fill = "#6d4830", lift = 1 },
+  { take = [3, 4], fill = "#4f9a3a", lift = 1, print = true },
+  { take = [2], fill = "#7cc85a", lift = 1.4, print = true },
+]
+
+[icon.moonlight]
+title = "Moonlight"
+names = ["com.moonlight_stream.Moonlight"]
+hue = "#46567a"
+layers = [{ take = [0], glass = 0.5, lift = 0.8 }, { take = [2], lift = 1.6 }]
+
+[icon.netflix]
+title = "Netflix"
+hue = "#151113"
+size = 560
+layers = [
+  { take = [1, 2], fill = "#b1060f", lift = 1 },
+  { draw = "<path d='M145 54H224L367 457H288Z'/>", fill = "#e50914", lift = 1.8 },
+]
+
+[icon.nvim]
+title = "Neovim"
+names = ["neovim"]
+hue = "paper"
+layers = [
+  { take = [0], fill = "#2a86c8", lift = 1 },
+  { take = [1], fill = "#5da83c", lift = 1 },
+  { take = [2], fill = "#74b856", lift = 1.8 },
+]
+
+[icon.obsidian]
+title = "Obsidian"
+names = ["md.obsidian.Obsidian"]
+hue = "#6d35e0"
+size = 620
+layers = [
+  { take = [0], glass = 0.35, lift = 1 },
+  { take = [1], glass = 0.45, lift = 1.6 },
+  { take = [2], glass = 0.25, lift = 1.8 },
+  { take = [3], lift = 2 },
+]
+
+[icon.omarchy]
+title = "Omarchy"
+hue = "green"
+layers = [{ take = "main" }]
+
+[icon.rawmakase]
+title = "RAWmakase"
+hue = "#3b4a44"
+size = 620
+layers = [
+  { draw = "<circle cx='256' cy='256' r='190'/>", fill = "#17211d", lift = 0.8 },
+  { take = [1], fill = "paper", lift = 1.4 },
+  { take = [2], fill = "#ff8a4a", lift = 2 },
+]
+
+[icon.slack]
+title = "Slack"
+names = ["com.slack.Slack"]
+hue = "paper"
+layers = [
+  { take = [4, 5], fill = "#36c5f0", lift = 1 },
+  { take = [2, 3], fill = "#2eb67d", lift = 1 },
+  { take = [6, 7], fill = "#ecb22e", lift = 1 },
+  { take = [0, 1], fill = "#e01e5a", lift = 1 },
+]
+
+[icon.spotify-client]
+title = "Spotify"
+names = ["omarchy-spotify", "spotify", "com.spotify.Client"]
+hue = "#1ed760"
+size = 600
+layers = [{ take = [1, 2, 3], fill = "#121412" }]
+
+[icon.superwhisper]
+title = "Superwhisper"
+hue = "#2a2a2e"
+layers = [{ take = "main", glass = 0.35, lift = 1 }, { take = "mark", lift = 1.8 }]
+
+[icon.tailscale]
+title = "Tailscale"
+hue = "#2b2b2f"
+layers = [{ take = "edge", glass = 0.72, lift = 0.8 }, { take = "main", lift = 1.6 }]
+
+[icon.weibo]
+title = "Weibo"
+hue = "#e6162d"
+layers = [{ take = "main", pieces = [0, 1, 2, 3, 4], lift = 1 }, { take = "main", pieces = [5, 6], fill = "yellow", lift = 1.6 }]
+
+[icon.youtube]
+title = "YouTube"
+hue = "paper"
+size = 620
+layers = [{ draw = "<rect x='54' y='114' width='403' height='284' rx='96'/>", fill = "#ff0033", lift = 1 }, { take = [1], fill = "#ffffff", lift = 1.6 }]
+
+[icon.zoom]
+title = "Zoom"
+names = ["us.zoom.Zoom"]
+hue = "#0b5cff"
+layers = [{ take = [1], lift = 1 }, { take = [2], glass = 0.3, lift = 1.6 }]
+
+[icon.herdr]
+title = "Herdr"
+hue = "night"
+bleeds = true
+size = 808
+move = [54, 88]
+layers = [{ take = "main", lift = 1.2 }, { take = "mark", fill = "orange", lift = 2 }]
+
+[icon.herdr-app]
+title = "Herdr"
+hue = "#b4552d"
+bleeds = true
+size = 880
+move = [18, 55]
+layers = [{ take = "main", lift = 1.2 }, { take = "mark", fill = "yellow", lift = 2 }]
+
+# LibreOffice: a page in the application's color, with what it makes on it.
+[icon.libreoffice-startcenter]
+title = "LibreOffice"
+names = ["libreoffice-main", "libreoffice"]
+hue = "#18a303"
+layers = [{ take = [0], glass = 0.18, lift = 1 }, { take = [2, 3, 4, 5], fill = "ink", print = true, lift = 1 }]
+
+[icon.libreoffice-writer]
+title = "LibreOffice Writer"
+hue = "#0a7cc4"
+layers = [{ take = [0], glass = 0.18, lift = 1 }, { take = [1, 2, 3, 4, 5, 6, 7, 8, 9], fill = "ink", print = true, lift = 1 }]
+
+[icon.libreoffice-calc]
+title = "LibreOffice Calc"
+hue = "#2f9e2a"
+layers = [{ take = [0], glass = 0.18, lift = 1 }, { take = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], fill = "ink", print = true, lift = 1 }, { take = [13], fill = "yellow", lift = 1.8 }]
+
+[icon.libreoffice-impress]
+title = "LibreOffice Impress"
+hue = "#d9511f"
+layers = [{ take = [1], glass = 0.18, lift = 1 }, { take = [2, 3, 4, 5, 6, 7, 8], fill = "ink", print = true, lift = 1 }, { take = [9], fill = "yellow", lift = 1.8 }]
+
+[icon.libreoffice-draw]
+title = "LibreOffice Draw"
+hue = "#c99700"
+layers = [{ take = [0], glass = 0.18, lift = 1 }, { take = [2], fill = "ink", print = true, lift = 1 }, { take = [3], fill = "orange", lift = 1.8 }]
+
+[icon.libreoffice-base]
+title = "LibreOffice Base"
+hue = "#7c4d96"
+layers = [{ take = [0], glass = 0.18, lift = 1 }, { take = [1], fill = "ink", print = true, lift = 1 }, { take = [4], fill = "pink", lift = 1.6 }]
+
+[icon.libreoffice-math]
+title = "LibreOffice Math"
+hue = "#b02f55"
+layers = [{ take = [0], glass = 0.18, lift = 1 }, { take = [1, 2, 3], fill = "ink", print = true, lift = 1 }]

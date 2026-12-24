@@ -104,7 +104,7 @@ A new Hyprland release, `0.57.2-1.4`, built with `dev/macos/build-native` and ch
 - **Notifications and Notification Center**: glass banners and cards with app icons, Apple's type, glass widgets with title-case labels.
 - **Dock**: thin clear shelf, hairline separator, running dots; **app switcher**, **window menu**, **menus, popovers and tooltips** in the same material.
 - **Icon squircle**: one QML component that masks any app icon to the squircle, adds the shared light and inner edge, and puts non-square icons on a backplate; used by the Dock, Apps grid, switcher, Spotlight and notifications.
-- **Everest icons redrawn** (`dev/macos/design/render-summit-icons.py`, the `everest-icons` package) as layered squircles in default, dark, clear and tinted appearances. Opus reviews the artwork against the Apple references before it ships.
+- **Everest icons redrawn** (`icons/everest/layers`, drawn by `omarchy-theme-icon-layers`; the `everest-icons` package takes its art from there) as layered squircles in default, dark, clear and tinted appearances. Opus reviews the artwork against the Apple references before it ships.
 
 ### Phase 4 · Window chrome (Opus for the native plugins, Sonnet for rules and theme)
 

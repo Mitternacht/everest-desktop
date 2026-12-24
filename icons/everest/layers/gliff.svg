@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="gliff" data-hue="cyan">
+  <title>Gliff</title>
+  <g data-glass="0.4" data-lift="0.6"><path d="M438 660H586V726H664Q704 726 704 766T664 806H360Q320 806 320 766T360 726H438Z"/></g>
+  <g data-glass="0.5" data-lift="1"><rect x="198" y="238" width="628" height="440" rx="92"/></g>
+  <g data-lift="2.2"><path d="M426 336Q426 304 454 320L664 462Q690 482 658 490L574 506L622 602Q632 624 610 634L576 650Q554 660 544 638L498 544L446 604Q424 628 424 596Z"/></g>
+</svg>

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="nvim neovim" data-hue="paper">
+  <title>Neovim</title>
+  <g data-fill="#2a86c8" data-lift="1"><g transform="translate(512 512) scale(1.1788) translate(-256.00 -256.25)"><path transform="translate(256 256) scale(1.2) translate(-256 -256) translate(256 256) scale(.52) translate(-300 -363)" d="M0 155.5704L155 -1V727L0 572.237919Z"/></g></g>
+  <g data-fill="#5da83c" data-lift="1"><g transform="translate(512 512) scale(1.1788) translate(-256.00 -256.25)"><path transform="translate(256 256) scale(1.2) translate(-256 -256) translate(256 256) scale(.52) translate(-300 -363)" d="M598.939597 156.982405L442 -1L445.181208 727L600 572.219941Z"/></g></g>
+  <g data-fill="#74b856" data-lift="1.8"><g transform="translate(512 512) scale(1.1788) translate(-256.00 -256.25)"><path transform="translate(256 256) scale(1.2) translate(-256 -256) translate(256 256) scale(.52) translate(-300 -363)" d="M154.986294 0L558 615.189696L445.224605 728L42 114.172017Z"/></g></g>
+</svg>

@@ -1101,10 +1101,12 @@ PanelWindow {
       if (window.dock) window.dock.openApps()
     }
 
-    // A grid of app squares reads as "all apps" in any icon theme. Drawn
-    // rather than taken from a font, so its edges stay crisp on the
-    // transparent dock and it fills its slot like the app icons beside it.
+    // A grid of app squares reads as "all apps" in any icon theme. A layered
+    // icon set has its own; under any other it is drawn rather than taken from
+    // a font, so its edges stay crisp on the transparent dock and it fills its
+    // slot like the app icons beside it.
     Item {
+      id: appsFace
       x: window.vertical ? window.leftInset + window.iconInset : Math.round((appsSlot.width - width) / 2)
       y: window.vertical ? Math.round((appsSlot.height - height) / 2) : window.topInset + window.iconInset
       width: window.iconSize
@@ -1117,7 +1119,22 @@ PanelWindow {
 
       Behavior on pop { NumberAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic } }
 
+      AppIcon {
+        id: appsIcon
+        readonly property point under: mapFromItem(appsSlot.mouse, appsSlot.mouse.mouseX, appsSlot.mouse.mouseY)
+        visible: layered
+        anchors.fill: parent
+        icon: "apps"
+        hovered: appsSlot.hovered
+        pressed: appsSlot.mouse.pressed
+        pointerX: under.x / width
+        pointerY: under.y / height
+        largest: dockMagnifier.active ? window.magnifiedScale : 1.15
+        scaled: appsFace.scale !== 1
+      }
+
       Grid {
+        visible: !appsIcon.layered
         // Snapped to device pixels, so a scaled display can use its half steps.
         readonly property real square: Math.round(window.iconSize * 0.185 * Screen.devicePixelRatio) / Screen.devicePixelRatio
         // A theme change fades it with the bar's palette.
@@ -1248,14 +1265,31 @@ PanelWindow {
       else window.dock.activate(appSlot.modelData)
     }
 
-    // Apps are drawn in full, running or not, and one that is starting pulses.
+    // Apps are drawn in full, running or not, and one that is starting pulses,
+    // or, drawn in layers, parts and closes them.
     AppIcon {
+      id: appFace
+      // Where the pointer is on the icon as it is drawn now, grown or not.
+      readonly property point under: mapFromItem(appSlot.mouse, appSlot.mouse.mouseX, appSlot.mouse.mouseY)
+      readonly property int badge: window.dock ? window.dock.badgeCount(appSlot.key) : 0
+      property int shownBadge: 0
       x: window.vertical ? window.leftInset + window.iconInset : Math.round((appSlot.width - width) / 2)
       y: window.vertical ? Math.round((appSlot.height - height) / 2) : window.topInset + window.iconInset
       width: window.iconSize
       height: window.iconSize
       source: window.dock && appSlot.modelData ? window.dock.iconFor(appSlot.modelData) : ""
-      opacity: appSlot.launching ? appSlot.pulse : 1
+      hovered: appSlot.hovered || appSlot.lifted
+      pressed: appSlot.mouse.pressed && !appSlot.lifted
+      pointerX: under.x / width
+      pointerY: under.y / height
+      largest: dockMagnifier.active ? window.magnifiedScale : 1.15
+      scaled: scale !== 1
+      launching: appSlot.launching
+      onBadgeChanged: {
+        if (badge > shownBadge) notice()
+        shownBadge = badge
+      }
+      opacity: appSlot.launching && !IconLayers.active ? appSlot.pulse : 1
       transform: Translate {
         x: window.vertical ? 0 : appSlot.displayedShift
         y: window.vertical ? appSlot.displayedShift : 0
@@ -1267,7 +1301,7 @@ PanelWindow {
       Behavior on pop { NumberAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic } }
 
       DockBadge {
-        count: window.dock ? window.dock.badgeCount(appSlot.key) : 0
+        count: appFace.badge
         iconSize: window.iconSize
       }
     }
@@ -1298,61 +1332,6 @@ PanelWindow {
 
       NumberAnimation { target: appSlot; property: "pulse"; from: 1; to: window.pulseOpacity; duration: Style.duration(500); easing.type: Easing.InOutSine }
       NumberAnimation { target: appSlot; property: "pulse"; to: 1; duration: Style.duration(500); easing.type: Easing.InOutSine }
-    }
-  }
-
-  // A theme switch redraws Omarchy's app icons. The icon on screen stays until
-  // its successor has loaded, rather than blanking while it loads, and the new
-  // one fades in over it like the bar's palette.
-  component AppIcon: Item {
-    id: appIcon
-
-    property url source
-
-    function reveal() {
-      if (current.status !== Image.Loading && previous.source.toString() !== "") fadeIn.restart()
-    }
-
-    onSourceChanged: {
-      fadeIn.stop()
-      // Set while the current image still holds it, so it comes from the
-      // cache. One still loading leaves the icon on screen where it is.
-      if (current.status === Image.Ready) previous.source = current.source
-      current.opacity = previous.source.toString() !== "" ? 0 : 1
-      current.source = appIcon.source
-      appIcon.reveal()
-    }
-    Component.onCompleted: current.source = appIcon.source
-
-    Image {
-      id: previous
-      anchors.fill: parent
-      sourceSize: current.sourceSize
-      fillMode: Image.PreserveAspectFit
-      asynchronous: true
-      smooth: true
-      mipmap: true
-    }
-
-    Image {
-      id: current
-      anchors.fill: parent
-      sourceSize: Qt.size(window.iconSize * 2, window.iconSize * 2)
-      fillMode: Image.PreserveAspectFit
-      asynchronous: true
-      smooth: true
-      mipmap: true
-      onStatusChanged: appIcon.reveal()
-    }
-
-    NumberAnimation {
-      id: fadeIn
-      target: current
-      property: "opacity"
-      to: 1
-      duration: Style.duration(250)
-      easing.type: Easing.OutCubic
-      onFinished: previous.source = ""
     }
   }
 

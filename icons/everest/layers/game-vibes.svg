@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-names="omarchy-game-vibes applications-games" data-hue="magenta">
+  <title>Game Vibes</title>
+  <g data-glass="0.5" data-lift="0.8"><path d="M296 214H728Q796 214 796 282V706Q796 742 760 742H724V772Q724 806 690 806H334Q300 806 300 772V742H264Q228 742 228 706V282Q228 214 296 214Z"/></g>
+  <g data-lift="1.5"><rect x="292" y="290" width="440" height="372" rx="52"/></g>
+  <g data-fill="ink" data-lift="1.6" data-print=""><path fill-rule="evenodd" d="M432 356h40v40h80v-40h40v40h40v40h40v40h40v120h-40v-80h-40v80h-80v40h-80v-40h-80v-80h-40v80h-40v-120h40v-40h40v-40h40zM432 476v40h40v-40zM552 476v40h40v-40z" transform="translate(512 476) scale(.98) translate(-512 -496)"/></g>
+</svg>

@@ -14,6 +14,7 @@ The icons in the app launcher and dock are drawn in the colors of your theme, so
 
 - _Papercraft_ is the default: everything that comes installed, drawn in one style. Apps known by their logo, like Chrome, HEY, or YouTube, keep its shape and take on the theme's colors.
 - _Arcade_ draws the same apps as 8-bit pixel art, like an old game console would.
+- _Everest_ builds every icon from layers of glass and light: they gain depth under the pointer, the calendar shows today's date, and the folders match. It is light in a light theme and smoked in a dark one. _Everest Color_, _Everest Dark_, _Everest Clear_ and _Everest Tinted_ are the same icons kept to one look.
 - _Original_ shows every app with the icon its maker gave it.
 
 #### Installing and making icon sets
