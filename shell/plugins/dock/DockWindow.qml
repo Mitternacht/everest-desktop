@@ -982,8 +982,8 @@ PanelWindow {
       }
       visible: window.glass && slot.hovered && !window.menuOpen && window.contentShown && slot.label.length > 0
       text: slot.label
-      x: window.popupX(slot, appTooltip) - slot.mapToItem(window.contentItem, 0, 0).x
-      y: window.popupY(slot, appTooltip) - slot.mapToItem(window.contentItem, 0, 0).y
+      x: window.popupX(slot, appTooltip) - labelPour.overAt.x
+      y: window.popupY(slot, appTooltip) - labelPour.overAt.y
     }
 
     // The label and its fill wait for the glass to be under them. On the two
@@ -999,9 +999,11 @@ PanelWindow {
       group: dockGlass
       surface: window.contentItem
       shown: appTooltip.visible
-      landing: Qt.rect(window.popupX(slot, appTooltip), window.popupY(slot, appTooltip), appTooltip.width, appTooltip.height)
-      source: shown ? window.beadAt(slot) : Qt.rect(0, 0, 0, 0)
+      over: slot
+      landing: Qt.rect(overAt.x + appTooltip.x, overAt.y + appTooltip.y, appTooltip.width, appTooltip.height)
+      source: shown && overAt ? window.beadAt(slot) : Qt.rect(0, 0, 0, 0)
       order: 3
+      swell: Style.space(4)
       spring.pull: 9
       spring.damping: 0.45
     }

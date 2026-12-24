@@ -255,8 +255,8 @@ Grid {
       }
       visible: !!extras.dockWindow && extras.dockWindow.glass && slot.hovered && !extras.dockWindow.menuOpen && extras.dockWindow.contentShown
       text: slot.label
-      x: extras.dockWindow ? extras.dockWindow.popupX(slot, tip) - slot.mapToItem(extras.dockWindow.contentItem, 0, 0).x : 0
-      y: extras.dockWindow ? extras.dockWindow.popupY(slot, tip) - slot.mapToItem(extras.dockWindow.contentItem, 0, 0).y : 0
+      x: extras.dockWindow ? extras.dockWindow.popupX(slot, tip) - tipPour.overAt.x : 0
+      y: extras.dockWindow ? extras.dockWindow.popupY(slot, tip) - tipPour.overAt.y : 0
     }
 
     Binding { target: tip.contentItem; property: "opacity"; value: tipPour.reveal }
@@ -269,9 +269,11 @@ Grid {
       group: extras.dockWindow ? extras.dockWindow.glassGroup : null
       surface: extras.dockWindow ? extras.dockWindow.contentItem : null
       shown: tip.visible
-      landing: extras.dockWindow ? Qt.rect(extras.dockWindow.popupX(slot, tip), extras.dockWindow.popupY(slot, tip), tip.width, tip.height) : Qt.rect(0, 0, 0, 0)
-      source: shown ? extras.dockWindow.beadAt(slot) : Qt.rect(0, 0, 0, 0)
+      over: slot
+      landing: Qt.rect(overAt.x + tip.x, overAt.y + tip.y, tip.width, tip.height)
+      source: shown && overAt ? extras.dockWindow.beadAt(slot) : Qt.rect(0, 0, 0, 0)
       order: 3
+      swell: Style.space(4)
       spring.pull: 9
       spring.damping: 0.45
     }
