@@ -57,8 +57,9 @@ for _, key in ipairs({ "W", "N", "T", "S", "O", "P", "F", "Z", "R", "L", "comma"
   assert(#events == 2 and events[2].spec.state == "up", "the synthetic key was left held")
 end
 -- Moving windows leaves Super+Shift+digit without taking the screenshot chords.
-assert(bindings["SUPER + SHIFT + code:12"] == "omarchy-capture-screenshot fullscreen", "Command+Shift+3 lost its screenshot")
-assert(bindings["SUPER + SHIFT + code:13"] == "omarchy-capture-screenshot smart", "Command+Shift+4 lost its screenshot")
+-- They still take one while the shell and its picker are not running.
+assert(bindings["SUPER + SHIFT + code:12"] == "omarchy-shell everest.screenshot take screen file || omarchy-capture-screenshot fullscreen", "Command+Shift+3 lost its screenshot")
+assert(bindings["SUPER + SHIFT + code:13"] == "omarchy-shell everest.screenshot take selection file || omarchy-capture-screenshot smart", "Command+Shift+4 lost its screenshot")
 press("CTRL + SHIFT + code:12")
 assert(events[1].kind == "move" and events[1].spec == 3, "Ctrl+Shift+3 does not move the window to Space 3")
 press("SUPER + SHIFT + Z")

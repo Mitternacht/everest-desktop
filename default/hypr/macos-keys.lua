@@ -125,13 +125,19 @@ end)
 -- as on every plane, to explain the clipboard instead. They take the chords of
 -- the region's chat web app and Grok, which stay in the app launcher.
 -- Screenshots as on a Mac, by key position so they hold on QWERTZ: Command+
--- Shift+3 the screen, +4 a dragged region or a clicked window, +5 the capture
--- menu (recording, text, QR). Ctrl copies without saving a file.
-o.rebind("SUPER + SHIFT + code:12", "Screenshot of the screen", "omarchy-capture-screenshot fullscreen")
-o.rebind("SUPER + SHIFT + code:13", "Screenshot of a region or window", "omarchy-capture-screenshot smart")
-o.rebind("SUPER + SHIFT + code:14", "Capture menu", { menu = "capture" })
-o.rebind("SUPER + CTRL + SHIFT + code:12", "Copy the screen", "omarchy-capture-screenshot fullscreen copy")
-o.rebind("SUPER + CTRL + SHIFT + code:13", "Copy a region or window", "omarchy-capture-screenshot smart copy")
+-- Shift+3 the screen, +4 a crosshair for a portion or, after Space, a window,
+-- +5 the toolbar with the recordings, the timer and where to save. Ctrl copies
+-- without saving a file. The picker is the shell's (shell/plugins/screenshot);
+-- while the shell is down omasnap takes the first two.
+local function screenshot(what, place, instead)
+  return ("omarchy-shell everest.screenshot take %s %s || %s"):format(what, place, instead)
+end
+o.rebind("SUPER + SHIFT + code:12", "Screenshot of the screen", screenshot("screen", "file", "omarchy-capture-screenshot fullscreen"))
+o.rebind("SUPER + SHIFT + code:13", "Screenshot of a portion or window", screenshot("selection", "file", "omarchy-capture-screenshot smart"))
+o.rebind("SUPER + SHIFT + code:14", "Screenshot and recording toolbar", screenshot("toolbar", "file", "omarchy-menu toggle trigger.capture"))
+o.rebind("SUPER + CTRL + SHIFT + code:12", "Copy the screen", screenshot("screen", "clipboard", "omarchy-capture-screenshot fullscreen copy"))
+o.rebind("SUPER + CTRL + SHIFT + code:13", "Copy a portion or window", screenshot("selection", "clipboard", "omarchy-capture-screenshot smart copy"))
+o.rebind("SUPER + CTRL + ESCAPE", "Stop screen recording", "omarchy-capture-screenrecording --stop-recording")
 -- Panels that are elsewhere on this desktop than on Omarchy's bar.
 o.rebind("SUPER + CTRL + B", "Bluetooth", "omarchy-shell everest.settings open bluetooth")
 o.rebind("SUPER + CTRL + D", "Display", "omarchy-shell everest.settings open displays")

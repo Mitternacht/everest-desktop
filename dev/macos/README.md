@@ -90,8 +90,9 @@ Closing a window is not among them: a slip in a mode of single keys should not c
 | Super+Alt+W | Close the window, for applications without Ctrl+W | same | (none) |
 | Super+Tab / Super+Shift+Tab | Application switcher, release commits | same | Next / previous Space |
 | Super+M | Minimize to the Dock | same | (same) |
-| Super+Shift+3 / 4 / 5 | Screenshot of the screen / of a dragged region or clicked window / capture menu; every shot is also copied | same | Move window to Space 3, 4, 5; every Space's move is now Ctrl+Shift+1-0 |
-| Super+Ctrl+Shift+3 / 4 | Copy the screen / a region or window to the clipboard, no file | same | (none) |
+| Super+Shift+3 / 4 / 5 | [Screenshot](#screenshots) of the screen / of a portion or window / with the toolbar, which also records | same | Move window to Space 3, 4, 5; every Space's move is now Ctrl+Shift+1-0 |
+| Super+Ctrl+Shift+3 / 4 | Copy the screen / a portion or window to the clipboard, no file | same | (none) |
+| Super+Ctrl+Escape | Stop the screen recording | same | (none) |
 | Super+Shift+A | [Ask the default agent about this window](../../docs/everest-actions.md#asking-the-agent-from-the-keyboard) | same | ChatGPT web app (in China, DeepSeek), still in the app launcher |
 | Super+Shift+Alt+A | Explain the clipboard with the default agent | same | Grok web app, still in the app launcher |
 | Super+Ctrl+F / Super+Alt+F | Full screen as its own Space / zoom | same | Tiled fullscreen / full width |
@@ -113,6 +114,22 @@ Closing a window is not among them: a slip in a mode of single keys should not c
 Terminals read Control+letter as a control character (^S stops output, ^Z suspends the job), so Command chords without a terminal action do nothing there rather than reach the shell. The displaced actions move only while `omarchy_default_bindings` is on. Super+1-0 still switch Spaces and Super+Space keeps the Omarchy menu. Super+H (hide) is not mapped yet. Super+G, K, I, J, minus/equal and the other Super+Shift app launchers (which hold Command+Shift+N, S and T) keep their Omarchy meaning.
 
 Scripts and coding agents drive the same desktop through [named actions and a local MCP server](../../docs/everest-actions.md).
+
+## Screenshots
+
+Super+Shift+3, 4 and 5 take screenshots as Command+Shift+3, 4 and 5 do on a Mac, and with Ctrl the first two copy instead of saving. The picker is a shell plugin, [`shell/plugins/screenshot`](../../shell/plugins/screenshot/README.md); Omasnap, a program of its own that is not part of this repository, marks a picture up, stays on Omarchy's Print keys and takes the shot where the shell is not running.
+
+- **3, the screen.** Every display goes into a file of its own; with Ctrl, only the display in use is copied.
+- **4, a portion or a window.** Drag for a portion, with its size in pixels beside the crosshair. While dragging, Space held moves the selection, Shift held changes one side only and Alt held grows it from its middle; Ctrl held on release copies it. Space before a drag switches to windows and back: a click takes the highlighted window with its shadow, with Alt held without it, and the menu bar can be taken the same way. Escape, a click without a drag or the same chord again ends it.
+- **5, the toolbar.** Six tools take or record the screen, a window or a portion, whose frame is moved by its inside and changed by its edges. The arrow keys go through the tools, Return takes the shot, and the toolbar itself can be dragged out of the way. Options has where to save, a timer of 5 or 10 seconds, the thumbnail, whether the last frame comes back, the mouse pointer and, for recordings, microphone and computer audio. The choices are kept, and the folder, the pointer and the thumbnail count for 3 and 4 as well.
+
+The screen is held still from the moment 3 or 4 is pressed, so an open menu stays in the picture. 5 lies over the live screen and takes it once the toolbar is gone.
+
+A thumbnail then shows in the bottom right corner for five seconds, longer under the pointer. A click marks the picture up, a drag takes it into an application, a push to the right puts it away and a right click has the rest, Copy and Move to Trash among it. The picture is saved before the thumbnail shows, in `~/Pictures/Screenshots` or `OMARCHY_SCREENSHOT_DIR`.
+
+A recording goes to the Videos folder and always has the mouse pointer in it. Stop it with Super+Ctrl+Escape, with the button in the menu bar or from the toolbar.
+
+A window under others is taken whole, from its own contents. Its titlebar is drawn by the compositor and has no copy of its own, so where that is covered, the picture is without it.
 
 ## Building and trying it on the host
 
