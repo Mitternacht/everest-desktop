@@ -290,6 +290,32 @@ assert(M.held(box(1000, 100, 860, 600), box(1000, 100, 860, 600), {}) == nil, "a
 assert(M.held(box(1000, 100, 860, 600), box(1400, 300, 900, 600), {}) == nil, "a window that was moved since was pulled back")
 sized = C.resized(box(2000, 100, 900, 600), area, "left", 10, { w = 900 })
 assert(sized.x == 2000 and sized.w == 900, "a window was asked again for less than it takes")
+
+-- No window is taken into a full-screen window's Space: closing the Space
+-- beside it goes further, or does nothing.
+local desk = { name = "DP-1", active_workspace = { id = 2 } }
+hl.get_active_monitor = function() return desk end
+hl.get_active_window = function() return nil end
+hl.get_workspaces = function()
+  local list = {}
+  for id in pairs(workspaces) do table.insert(list, { id = id, special = false, windows = 1, monitor = desk }) end
+  return list
+end
+o.workspaces.workspace_id = function(_, slot) return slot end
+local note = { address = "0x1", fullscreen = 0, workspace = { id = 2 }, tags = {} }
+local film = { address = "0x2", fullscreen = 2, workspace = { id = 3 }, tags = {} }
+local mail = { address = "0x3", fullscreen = 0, workspace = { id = 4 }, tags = {} }
+windows = { ["0x1"] = note, ["0x2"] = film, ["0x3"] = mail }
+workspaces = { [2] = true, [3] = false, [4] = false }
+dispatched = {}
+C.close_space()()
+moves = find("move")
+assert(#moves == 1 and moves[1].window == note and moves[1].workspace == "4", "a closed Space's window did not pass over the full-screen one")
+windows["0x3"], workspaces[4] = nil, nil
+dispatched = {}
+C.close_space()()
+assert(#dispatched == 0, "a Space with only a full-screen one beside it was closed")
+assert(C.beside(2, { 2, 3 }, 1, 1, 10, true, { [3] = true }) == 4, "a window was not taken past the full-screen Space")
 LUA
 then
   fail "Halves, quarters and full-screen Spaces lay out and move Spaces as on a Mac"

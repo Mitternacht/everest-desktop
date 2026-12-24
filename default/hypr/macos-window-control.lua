@@ -157,15 +157,20 @@ end
 -- The Space beside `current` among a display's Spaces: the nearest one that
 -- way or, past the last of them, the empty slot next to it. There is no such
 -- slot beyond the display's own ten, nor when `current` would be left empty,
--- since that only trades one empty Space for another. Nil then.
-function M.beside(current, ids, step, first, last, stays)
+-- since that only trades one empty Space for another. Nil then. The Spaces in
+-- `full`, taken by a full-screen window, are passed over.
+function M.beside(current, ids, step, first, last, stays, full)
+  full = full or {}
   local nearest
   for _, id in ipairs(ids) do
-    if (id - current) * step > 0 and (not nearest or (nearest - id) * step > 0) then
+    if not full[id] and (id - current) * step > 0 and (not nearest or (nearest - id) * step > 0) then
       nearest = id
     end
   end
   local slot = current + step
+  while full[slot] do
+    slot = slot + step
+  end
   if not nearest and stays and slot >= first and slot <= last then
     return slot
   end
@@ -212,6 +217,19 @@ local function here()
 
   local first = o.workspaces.workspace_id(monitor, 1)
   return { monitor = monitor, id = workspace.id, ids = ids, counts = counts, first = first, last = first + SLOTS - 1 }
+end
+
+-- Which of them a full-screen window has to itself. No window is taken there:
+-- it would lie over that window, or end its full screen.
+local function full_screens(ids)
+  local full = {}
+  for _, id in ipairs(ids) do
+    full[id] = windows.fullscreen_window(id) ~= nil
+    for _, window in ipairs(hl.get_workspace_windows(tostring(id))) do
+      full[id] = full[id] or fullscreen(window)
+    end
+  end
+  return full
 end
 
 local function go(id)
@@ -271,7 +289,7 @@ function M.carry(towards)
     end
     local window = to.at == "x" and hl.get_active_window()
     local space = window and here()
-    local id = space and M.beside(space.id, space.ids, to.sign, space.first, space.last, space.counts[space.id] > 1)
+    local id = space and M.beside(space.id, space.ids, to.sign, space.first, space.last, space.counts[space.id] > 1, full_screens(space.ids))
     if id then
       take(window, id)
     end
@@ -303,7 +321,7 @@ end
 -- windows go to the Space before it, or after it for the first one, and the
 -- view with them. The compositor drops a Space once it is empty and hidden.
 -- Other Spaces keep their numbers. A window's own full-screen Space closes by
--- the window leaving full screen, and the only Space stays.
+-- the window leaving full screen, and the only Space besides those stays.
 function M.close_space()
   return action(function()
     local space = here()
@@ -316,7 +334,9 @@ function M.close_space()
       return
     end
 
-    local id = M.beside(space.id, space.ids, -1, space.first, space.last) or M.beside(space.id, space.ids, 1, space.first, space.last)
+    local full = full_screens(space.ids)
+    local id = M.beside(space.id, space.ids, -1, space.first, space.last, false, full)
+      or M.beside(space.id, space.ids, 1, space.first, space.last, false, full)
     if not id then
       return
     end
