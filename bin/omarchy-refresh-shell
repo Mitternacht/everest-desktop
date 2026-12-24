@@ -5,7 +5,15 @@
 
 set -euo pipefail
 
-omarchy-refresh-config omarchy/shell.json
-omarchy-bar defaults
+if [[ -n ${OMARCHY_SHELL_CONFIG:-} ]]; then
+  # A session with a layout of its own resets that one.
+  if [[ -f $OMARCHY_SHELL_CONFIG ]]; then
+    cp -f "$OMARCHY_SHELL_CONFIG" "$OMARCHY_SHELL_CONFIG.bak.$(date +%s)"
+  fi
+  cp -f "$OMARCHY_PATH/${OMARCHY_SHELL_DEFAULTS:-config/omarchy/shell.json}" "$OMARCHY_SHELL_CONFIG"
+else
+  omarchy-refresh-config omarchy/shell.json
+  omarchy-bar defaults
+fi
 
 omarchy-restart-shell

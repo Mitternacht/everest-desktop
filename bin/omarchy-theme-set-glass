@@ -27,6 +27,12 @@ if [[ $GLASSY == "true" && -n $HYPRLAND_INSTANCE_SIGNATURE && -f ${XDG_RUNTIME_D
   SLAB=true
 fi
 SLAB_MARKER="$THEME_DIR/.everest-window-slab"
+# Other programs' settings name this file, and a source from `everest apply`
+# does not stay, so inside Everest they get the installed one.
+GLASS_CSS="$OMARCHY_PATH/default/gtk/glass.css"
+if [[ -f ${OMARCHY_MACOS_PREFIX:-}/source/omarchy/default/gtk/glass.css ]]; then
+  GLASS_CSS="$OMARCHY_MACOS_PREFIX/source/omarchy/default/gtk/glass.css"
+fi
 # Measured over the window's glass with the Everest themes, at the glyph pixel
 # with the least favourable glass behind it, over a black, dark, white and
 # colourful page: text keeps 10.3:1 (dark) and 8.2:1 (light), and the dark
@@ -122,7 +128,7 @@ if [[ $SLAB == "true" ]]; then
   # Ghostty asks for the blur through the GTK backdrop-filter, as below.
   glass ghostty.conf '' \
     '^[[:space:]]*background-opacity[[:space:]]*=' "background-opacity = $TERMINAL_OPACITY" \
-    '' "gtk-custom-css = $OMARCHY_PATH/default/gtk/glass.css" || status=1
+    '' "gtk-custom-css = $GLASS_CSS" || status=1
   # btop paints its own background over the terminal's. An empty main_bg uses
   # the terminal background; the last theme value wins, so removing the block
   # restores the theme's colour without changing btop's user config.
@@ -135,7 +141,7 @@ elif [[ $GLASSY == "true" ]]; then
   # takes as custom CSS and reloads live; its background-blur speaks only KDE's
   # blur protocol.
   glass ghostty.conf '' \
-    '' "gtk-custom-css = $OMARCHY_PATH/default/gtk/glass.css" || status=1
+    '' "gtk-custom-css = $GLASS_CSS" || status=1
 
   # Glassy used to give these a see-through background of their own as well,
   # which doubled up with the window fade. Glassing them with no settings takes
@@ -173,7 +179,7 @@ if (( $# == 0 )); then
   remove_block "$gtk_css" "/*" " */" || status=1
   if [[ $GLASSY == "true" ]]; then
     { mkdir -p "${gtk_css%/*}" &&
-      append_block "$gtk_css" "/*" " */" "@import url(\"file://$OMARCHY_PATH/default/gtk/glass.css\");"; } || status=1
+      append_block "$gtk_css" "/*" " */" "@import url(\"file://$GLASS_CSS\");"; } || status=1
   fi
 fi
 

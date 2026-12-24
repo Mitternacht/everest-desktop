@@ -132,6 +132,10 @@ o.rebind("SUPER + SHIFT + code:13", "Screenshot of a region or window", "omarchy
 o.rebind("SUPER + SHIFT + code:14", "Capture menu", { menu = "capture" })
 o.rebind("SUPER + CTRL + SHIFT + code:12", "Copy the screen", "omarchy-capture-screenshot fullscreen copy")
 o.rebind("SUPER + CTRL + SHIFT + code:13", "Copy a region or window", "omarchy-capture-screenshot smart copy")
+-- Panels that are elsewhere on this desktop than on Omarchy's bar.
+o.rebind("SUPER + CTRL + B", "Bluetooth", "omarchy-shell everest.settings open bluetooth")
+o.rebind("SUPER + CTRL + D", "Display", "omarchy-shell everest.settings open displays")
+o.rebind("SUPER + CTRL + ALT + D", "Calendar", { panel = "everest.notification-center" })
 o.rebind("SUPER + SHIFT + A", "Ask about this window", "omarchy-agent-ask window")
 o.rebind("SUPER + SHIFT + ALT + A", "Explain clipboard", "omarchy-agent-ask clipboard")
 -- By key position, as Omarchy binds the Quake console: the key above Tab, and

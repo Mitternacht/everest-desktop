@@ -386,6 +386,19 @@ if printf 'my-disk-passphrase\0' | TEST_DISPATCH_RC=1 run_cmd enroll --stage-for
 fi
 pass "platform luks-slots check allows x86 (empty output) and skips managed/erroring platforms"
 
+# 2a3. Installed boot files older than this tree cannot unlock with the TPM.
+reset_fixture
+mkdir -p "$FAKE_ROOT/etc/initcpio/install"
+echo 'add_binary /usr/bin/cryptsetup' >"$FAKE_ROOT/etc/initcpio/install/omarchy-splash"
+if printf 'my-disk-passphrase\0' | run_cmd enroll --stage-for alice 2>/dev/null; then
+  fail "refuses enrollment when the installed boot hook has no TPM support"
+fi
+[[ -f $LUKS_DIR/slots/0 && ! -e $LUKS_DIR/slots/1 ]] || fail "boot hook refusal leaves Keyslot 0 untouched"
+cp "$ROOT/etc/initcpio/install/omarchy-splash" "$FAKE_ROOT/etc/initcpio/install/"
+printf 'my-disk-passphrase\0' | TEST_RECOVERY_STAGE_FILE="$rk_staged" run_cmd enroll --stage-for alice ||
+  fail "enrolls with this tree's boot hook installed"
+pass "enrollment needs installed boot files that can unlock with the TPM"
+
 # 2b. Live verification failure rolls back recovery + TPM2 slots, stages nothing, keeps Keyslot 0.
 reset_fixture
 if printf 'my-disk-passphrase\0' | TEST_TPM2_VERIFY_FAIL=1 run_cmd enroll --stage-for alice 2>/dev/null; then

@@ -119,7 +119,15 @@ platform_manages_luks_slots() {
 }
 
 supports_omarchy_splash_encrypt() {
-  local hooks
+  local hooks file
+  # This tree can be newer than the installed boot files (Everest on a release
+  # of Omarchy). Theirs without TPM support would ask for the password this
+  # takes off the drive.
+  for file in "$TEST_ROOT/etc/initcpio/install/omarchy-splash" "$TEST_ROOT/usr/share/omarchy/default/splash/answer"; do
+    if [[ -f $file ]] && ! grep -q 'tpm2' "$file"; then
+      return 1
+    fi
+  done
   hooks=$(resolve_mkinitcpio_hooks)
   [[ -n $hooks ]] || return 0
   [[ " $hooks " != *" sd-encrypt "* ]] || return 1
@@ -887,7 +895,7 @@ preflight_locked() (
     return 1
   fi
   if ! supports_omarchy_splash_encrypt; then
-    echo "TPM2 disk unlock requires the omarchy-splash boot hook." >&2
+    echo "TPM2 disk unlock requires the omarchy-splash boot hook, from an Omarchy release that can unlock with it." >&2
     return 1
   fi
   if [[ ! -f $TPM_TOKEN_PLUGIN ]]; then

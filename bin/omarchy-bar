@@ -426,6 +426,9 @@ cmd_move() {
   [[ $result == "ok" ]] || fail "$result"
 }
 
+# Everest's bar shows the time in its Notification Center.
+CLOCK='(if $id == "omarchy.clock" and all(.bar.layout[]?[]?; .id != $id) then "everest.notification-center" else $id end)'
+
 cmd_set() {
   local id="${1:-}"
   local key="${2:-}"
@@ -434,6 +437,9 @@ cmd_set() {
   [[ -n $key ]] || fail "set requires a setting key"
   (( $# >= 3 )) || fail "set requires a value"
   shift 3
+  if [[ $id == "omarchy.clock" ]]; then
+    id=$(jq -r --arg id "$id" "$CLOCK" "$(source_file)")
+  fi
 
   local value_is_json="false"
   if (( $# > 0 )) && [[ $1 == "--json" ]]; then
@@ -466,7 +472,7 @@ cmd_get() {
   [[ -n $key ]] || fail "get requires a setting key"
   (( $# == 2 )) || fail "get takes a widget id and a setting key"
 
-  jq -e -r --arg id "$id" --arg key "$key" '
+  jq -e -r --arg id "$id" --arg key "$key" "$CLOCK as \$id |"'
     first(.bar.layout[]?[]? | select(.id == $id) | .[$key] | select(. != null))
     | if type == "string" then . else tojson end
   ' "$(source_file)" 2>/dev/null || exit 1

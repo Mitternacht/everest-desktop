@@ -44,8 +44,13 @@ local session_marker = instance_dir .. "/everest-window-slab"
 -- Left by omarchy-theme-set-glass in a theme whose terminal files it wrote so.
 local theme_marker = theme_dir .. "/.everest-window-slab"
 -- Under the theme switch's lock, so a switch can't drop what this writes.
-local sync = 'flock "${XDG_RUNTIME_DIR:-/tmp}/omarchy-theme-set.lock" omarchy-theme-set-glass; '
-  .. "omarchy-restart-terminal; omarchy-theme-set-foot; omarchy-restart-btop"
+-- Omarchy's own desktop loads this file too, and its omarchy-theme-set-glass
+-- takes the background out without knowing about the theme's mark.
+local function sync(slab)
+  return 'flock "${XDG_RUNTIME_DIR:-/tmp}/omarchy-theme-set.lock" omarchy-theme-set-glass'
+    .. (slab and "; " or " && rm -f '" .. theme_marker .. "'; ")
+    .. "omarchy-restart-terminal; omarchy-theme-set-foot; omarchy-restart-btop"
+end
 
 local function exists(path)
   local file = io.open(path, "r")
@@ -120,7 +125,7 @@ local function follow()
 
   if slab ~= exists(theme_marker) and synced ~= slab then
     synced = slab
-    hl.exec_cmd(sync)
+    hl.exec_cmd(sync(slab))
   end
 end
 

@@ -126,14 +126,16 @@ on() {
 
   {
     echo '-- Written by omarchy-toggle-low-power; removed when Low Power Mode goes off.'
-    echo 'require("default.hypr.low-power").apply({'
+    # An installed Omarchy without Low Power Mode loads this file too.
+    echo 'local found, low_power = pcall(require, "default.hypr.low-power")'
+    echo 'if found then low_power.apply({'
     if [[ -n $rate ]]; then
       jq -r '"  low_refresh = \"\(.output)\","' <<<"$rate"
     fi
     echo '  animations = {'
     printf '%s\n' "$animations"
     echo '  },'
-    echo '})'
+    echo '}) end'
   } >"$flag"
 
   # Remembered for both, so plugging in or unplugging keeps it.
