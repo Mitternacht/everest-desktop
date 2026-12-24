@@ -10,7 +10,7 @@
 
 pkgname=(hyprland hyprpm)
 pkgver=0.57.2
-pkgrel=1.4
+pkgrel=1.5
 pkgdesc='a highly customizable dynamic tiling Wayland compositor'
 arch=(x86_64 aarch64)
 url="https://github.com/hyprwm/${pkgname^}"
@@ -86,7 +86,7 @@ sha256sums=('34dbec0738ab88c8228caf89385662688ab1601ea58fbe5c60a6b6ab383db46d'
             '4676e7cc5ad602a7af0ee338d48c55db35993fade32c49dd437944c281e3e9d4'
             'c6b90147551385ec3871aafaa9d6c34b4127692787d70310e2422b0f2b52d08f'
             '8fa11f1a1b78657647093be890bb6be672a793d0c38a7427479c250d3fc1d052'
-            '6cc4caef2f17074440058e543d8ff521b54be2d5da650ee34b8ee89c866505b2')
+            '593fba62db20bce278ea56fba68f6efd2fe1e31ecb5852208f225ac94892d2c2')
 
 prepare() {
   ln -sf hyprland-source "$_archive"
