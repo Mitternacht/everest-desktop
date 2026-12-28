@@ -14,6 +14,7 @@ var PANES = [
   { id: "appearance", group: 2, glyph: 0xF03D8, tint: "#5e5ce6", page: "AppearancePane" },
   { id: "accessibility", group: 2, glyph: 0xF05A8, tint: "#2f80ed", page: "" },
   { id: "desktop-dock", group: 2, glyph: 0xF10A9, tint: "#3a3a3c", page: "DockPane" },
+  { id: "windows", group: 2, glyph: 0xF05AF, tint: "#3478e5", page: "WindowsPane" },
   { id: "displays", group: 2, glyph: 0xF0379, tint: "#2f80ed", page: "DisplaysPane" },
   { id: "privacy", group: 3, glyph: 0xF0498, tint: "#2f80ed", page: "" },
   { id: "users", group: 3, glyph: 0xF0849, tint: "#2f80ed", page: "" },
@@ -33,6 +34,8 @@ var ALIASES = {
   "monitors": "displays",
   "theme": "appearance",
   "wallpaper": "appearance",
+  "window-management": "windows",
+  "tiling": "windows",
   "dock": "desktop-dock",
   "desktop": "desktop-dock",
   "power": "battery",
@@ -90,6 +93,10 @@ function paneStrings(tr) {
     "accessibility": {
       title: t("settings.pane.accessibility", "Accessibility"),
       keywords: t("settings.keywords.accessibility", "zoom contrast voiceover")
+    },
+    "windows": {
+      title: t("settings.pane.windows", "Window Management"),
+      keywords: t("settings.keywords.windows", "tiling shortcuts snap layouts halves quarters thirds grid split")
     },
     "desktop-dock": {
       title: t("settings.pane.desktopDock", "Desktop & Dock"),

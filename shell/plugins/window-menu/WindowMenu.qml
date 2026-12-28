@@ -1,5 +1,7 @@
 import QtQuick
 import Quickshell
+import Quickshell.Io
+import "../settings/WindowLayouts.js" as Layouts
 import Quickshell.Hyprland
 import Quickshell.Wayland
 import qs.Commons
@@ -34,6 +36,22 @@ Item {
     return null
   }
 
+  FileView {
+    id: layoutFile
+    path: (Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")) + "/omarchy/window-layouts.json"
+    printErrors: false
+    watchChanges: true
+    onFileChanged: reload()
+  }
+  readonly property var layouts: Layouts.parse(layoutFile.text(), {})
+  function preview(spec) {
+    var entry = layouts[spec.zone]
+    if (!entry || !Layouts.validBox(entry.box)) return spec
+    var b = entry.box
+    return { zone: spec.zone, label: spec.label, x: b[0] / 12, y: b[1] / 12,
+      w: (b[2] - b[0]) / 12, h: (b[3] - b[1]) / 12 }
+  }
+
   // Each tile shows its zone on a little screen, as fractions of it, and is
   // named for assistive technology.
   readonly property var halves: [
@@ -47,6 +65,13 @@ Item {
     { zone: "top-right", label: Commons.I18n.t("windowMenu.topRight"), x: 0.5, y: 0, w: 0.5, h: 0.5 },
     { zone: "bottom-left", label: Commons.I18n.t("windowMenu.bottomLeft"), x: 0, y: 0.5, w: 0.5, h: 0.5 },
     { zone: "bottom-right", label: Commons.I18n.t("windowMenu.bottomRight"), x: 0.5, y: 0.5, w: 0.5, h: 0.5 }
+  ]
+  readonly property var thirds: [
+    { zone: "left-third", label: Commons.I18n.t("settings.windows.leftThird"), x: 0, y: 0, w: 1/3, h: 1 },
+    { zone: "middle-third", label: Commons.I18n.t("settings.windows.middleThird"), x: 1/3, y: 0, w: 1/3, h: 1 },
+    { zone: "right-third", label: Commons.I18n.t("settings.windows.rightThird"), x: 2/3, y: 0, w: 1/3, h: 1 },
+    { zone: "left-wide", label: Commons.I18n.t("settings.windows.leftWide"), x: 0, y: 0, w: 2/3, h: 1 },
+    { zone: "right-wide", label: Commons.I18n.t("settings.windows.rightWide"), x: 1/3, y: 0, w: 2/3, h: 1 }
   ]
   readonly property var arrangements: [
     { zone: "fill", label: Commons.I18n.t("windowMenu.fill"), x: 0, y: 0, w: 1, h: 1 },
@@ -89,6 +114,18 @@ Item {
     root.shown = true
   }
 
+  function pick() {
+    if (root.shown) return root.close()
+    var window = Hyprland.activeToplevel
+    var monitor = Hyprland.focusedMonitor
+    if (!window || !monitor) return
+    root.monitorName = monitor.name
+    if (!root.targetScreen) return
+    root.open(JSON.stringify({ address: "0x" + window.address, monitor: monitor.name,
+      x: (root.targetScreen.width - card.width) / 2 + Style.space(10),
+      y: (root.targetScreen.height - card.height) / 2 - Style.space(8) - 12 }))
+  }
+
   function close() {
     openDelay.stop()
     closeDelay.stop()
@@ -116,6 +153,7 @@ Item {
   ShellIpc {
     target: "everest.window-menu"
     function open(payloadJson: string): void { root.open(payloadJson) }
+    function pick(): void { root.pick() }
     function close(): void { root.close() }
     function state(): string { return JSON.stringify({ shown: root.shown, address: root.address, monitor: root.monitorName }) }
   }
@@ -379,7 +417,7 @@ Item {
         x: Style.space(10)
         y: Style.space(10)
         // As wide as the tiles or the longest choice, whichever is wider.
-        width: Math.max(tiles.width, fullScreenRow.implicitWidth, restoreRow.implicitWidth)
+        width: Math.max(tiles.width, fullScreenRow.implicitWidth, restoreRow.implicitWidth, pairRow.implicitWidth, gridRow.implicitWidth)
         spacing: Style.space(4)
 
         SectionLabel { text: Commons.I18n.t("windowMenu.moveResize") }
@@ -388,19 +426,25 @@ Item {
           spacing: Style.space(2)
           Row {
             spacing: Style.space(4)
-            Repeater { model: root.halves; delegate: ZoneTile { required property var modelData; spec: modelData } }
+            Repeater { model: root.halves; delegate: ZoneTile { required property var modelData; spec: root.preview(modelData) } }
           }
           Row {
             spacing: Style.space(4)
-            Repeater { model: root.quarters; delegate: ZoneTile { required property var modelData; spec: modelData } }
+            Repeater { model: root.quarters; delegate: ZoneTile { required property var modelData; spec: root.preview(modelData) } }
+          }
+          Row {
+            spacing: Style.space(4)
+            Repeater { model: root.thirds; delegate: ZoneTile { required property var modelData; spec: root.preview(modelData) } }
           }
         }
         SectionLabel { text: Commons.I18n.t("windowMenu.fillArrange") }
         Row {
           spacing: Style.space(4)
-          Repeater { model: root.arrangements; delegate: ZoneTile { required property var modelData; spec: modelData } }
+          Repeater { model: root.arrangements; delegate: ZoneTile { required property var modelData; spec: root.preview(modelData) } }
         }
         Rectangle { width: parent.width; height: 1; color: Util.alpha(Commons.Color.menu.text, 0.12) }
+        ActionRow { id: pairRow; label: Commons.I18n.t("settings.windows.pair"); what: "pair" }
+        ActionRow { id: gridRow; label: Commons.I18n.t("settings.windows.grid"); what: "grid" }
         ActionRow { id: fullScreenRow; label: Commons.I18n.t("windowMenu.fullScreen"); what: "fullscreen" }
         ActionRow { id: restoreRow; label: Commons.I18n.t("windowMenu.restore"); what: "restore" }
       }

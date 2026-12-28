@@ -367,6 +367,8 @@ def keybinding_descriptions(root):
     """Every description the shipped Hyprland bindings show in the
     keybindings menu (Super+K), in English."""
     found = set()
+    for action in read_json(root / "default/everest/window-layouts.json", []):
+        found.add(action["description"])
     sources = list((root / "default/hypr/bindings").rglob("*.lua"))
     sources += list((root / "default/hypr").glob("macos*.lua"))
     sources += list((root / "shell/plugins/app-switcher").glob("bindings.lua"))

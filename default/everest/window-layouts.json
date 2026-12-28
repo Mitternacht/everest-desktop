@@ -1,0 +1,22 @@
+[
+  {"id": "left", "key": "SUPER + CTRL + ALT + LEFT", "description": "Tile window to the left half", "box": [0, 0, 6, 12]},
+  {"id": "right", "key": "SUPER + CTRL + ALT + RIGHT", "description": "Tile window to the right half", "box": [6, 0, 12, 12]},
+  {"id": "top", "key": "SUPER + CTRL + ALT + UP", "description": "Tile window to the top half", "box": [0, 0, 12, 6]},
+  {"id": "bottom", "key": "SUPER + CTRL + ALT + DOWN", "description": "Tile window to the bottom half", "box": [0, 6, 12, 12]},
+  {"id": "top-left", "key": "SUPER + CTRL + ALT + U", "description": "Tile window to the top-left quarter", "box": [0, 0, 6, 6]},
+  {"id": "top-right", "key": "SUPER + CTRL + ALT + I", "description": "Tile window to the top-right quarter", "box": [6, 0, 12, 6]},
+  {"id": "bottom-left", "key": "SUPER + CTRL + ALT + J", "description": "Tile window to the bottom-left quarter", "box": [0, 6, 6, 12]},
+  {"id": "bottom-right", "key": "SUPER + CTRL + ALT + K", "description": "Tile window to the bottom-right quarter", "box": [6, 6, 12, 12]},
+  {"id": "fill", "key": "SUPER + CTRL + ALT + RETURN", "description": "Fill the screen with the window", "box": [0, 0, 12, 12]},
+  {"id": "restore", "key": "SUPER + CTRL + ALT + BACKSPACE", "description": "Return window to its previous size"},
+  {"id": "left-third", "key": "SUPER + CTRL + ALT + 1", "description": "Tile window to the left third", "box": [0, 0, 4, 12]},
+  {"id": "middle-third", "key": "SUPER + CTRL + ALT + 2", "description": "Tile window to the middle third", "box": [4, 0, 8, 12]},
+  {"id": "right-third", "key": "SUPER + CTRL + ALT + 3", "description": "Tile window to the right third", "box": [8, 0, 12, 12]},
+  {"id": "left-wide", "key": "SUPER + CTRL + ALT + 4", "description": "Tile window to the left two thirds", "box": [0, 0, 8, 12]},
+  {"id": "right-wide", "key": "SUPER + CTRL + ALT + 5", "description": "Tile window to the right two thirds", "box": [4, 0, 12, 12]},
+  {"id": "center", "key": "SUPER + CTRL + ALT + M", "description": "Center window"},
+  {"id": "fullscreen", "key": "", "description": "Toggle window full screen"},
+  {"id": "pair", "key": "SUPER + CTRL + ALT + P", "description": "Arrange two windows"},
+  {"id": "grid", "key": "SUPER + CTRL + ALT + G", "description": "Arrange up to four windows"},
+  {"id": "picker", "key": "SUPER + CTRL + ALT + SPACE", "description": "Show window layouts"}
+]

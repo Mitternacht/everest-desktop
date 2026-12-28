@@ -3,8 +3,14 @@
 source "$(dirname "${BASH_SOURCE[0]}")/base-test.sh"
 require_command lua
 
+config=$(mktemp -d)
+trap 'rm -rf "$config"' EXIT
+export XDG_CONFIG_HOME="$config"
+mkdir -p "$config/omarchy"
+
 if ! lua - "$ROOT" <<'LUA'
 local root = arg[1]
+package.path = root .. "/?.lua;" .. package.path
 local module = root .. "/default/hypr/macos-windows.lua"
 
 -- Workspaces by id, with whether each is showing; windows by address. The
@@ -102,6 +108,17 @@ handlers["window.open"](opening)
 assert(#dispatched == 0, "a window already clear of the Dock was moved")
 M.dock("DP-1", "bottom", 0, {})()
 assert(M.area(monitor).height == 1052, "a hidden Dock still took room")
+
+-- Pair uses the active window first, skipping fullscreen windows.
+opening.workspace = { id = 1 }
+local second = { address = "0xb", workspace = { id = 1 }, monitor = monitor,
+  floating = true, at = { x = 1, y = 2 }, size = { x = 500, y = 400 } }
+windows = { [opening.address] = opening, [second.address] = second }
+M.tile("pair", opening.address)()
+assert(#dispatched == 4 and dispatched[2].spec.x == left.x and dispatched[4].spec.x == right.x, "split missed the second window")
+M.tile("restore", second.address)()
+assert(dispatched[6].spec.x == 1 and dispatched[6].spec.y == 2, "split lost the previous position")
+windows, dispatched = {}, {}
 
 -- App Exposé for a named app goes through Hymission's app filter once the
 -- profile found it, and never with a class that could carry other arguments.
@@ -225,3 +242,25 @@ then
   fail "Halves, quarters and full-screen Spaces lay out and move Spaces as on a Mac"
 fi
 pass "Halves, quarters and full-screen Spaces lay out and move Spaces as on a Mac"
+
+
+# Start with a saved mapping, including an unassigned chord and a bad rectangle.
+cat > "$config/omarchy/window-layouts.json" <<'JSON'
+{"left":{"key":"CTRL + ALT + Y","box":[0,0,8,12]},"right":{"key":"","box":[9,0,3,12]}}
+JSON
+if ! lua - "$ROOT" <<'LUA'
+package.path = arg[1] .. "/?.lua;" .. package.path
+omarchy_macos_desktop = true
+local keys = {}
+o = { bind = function(key, _, action) keys[key] = action end, bind_expressions = {} }
+hl = { on = function() end, get_windows = function() return {} end }
+local M = require("default.hypr.macos-windows")
+M.setup()
+assert(keys["CTRL + ALT + Y"] and not keys["SUPER + CTRL + ALT + LEFT"] and not keys["SUPER + CTRL + ALT + RIGHT"])
+local area, gaps = { x = 0, y = 0, width = 1200, height = 720 }, { outer = 0, inner = 0 }
+assert(M.frame(area, "left", gaps).w == 800 and M.frame(area, "right", gaps).w == 600)
+LUA
+then
+  fail "a new session reads saved window shortcuts and validates regions"
+fi
+pass "a new session reads saved window shortcuts and validates regions"

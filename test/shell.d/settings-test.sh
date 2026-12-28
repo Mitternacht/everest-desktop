@@ -7,6 +7,16 @@ source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/base-test.sh"
 run_node_test <<'JS'
 const settings = requireFromRoot('shell/plugins/settings/SettingsModel.js')
 const panes = requireFromRoot('shell/plugins/settings/PaneModel.js')
+const layouts = requireFromRoot('shell/plugins/settings/WindowLayouts.js')
+const actions = [{id:'left',key:'CTRL + LEFT'}, {id:'right',key:'CTRL + RIGHT'}]
+const draft = layouts.load(actions, {right:{key:''}})
+assertEqual(draft.right.key, '', 'an unassigned shortcut stays unassigned')
+assertDeepEqual(layouts.rectangle(1, 1, 0.5, 0), [6, 0, 12, 12], 'dragging backwards from the screen edge selects the right half')
+assertEqual(layouts.conflict(actions, draft, [{key:'Left', modmask:4, description:'Other'}]).kind, 'reserved', 'a desktop shortcut is protected')
+draft.right.key = draft.left.key
+assertEqual(layouts.conflict(actions, draft, []).kind, 'duplicate', 'two actions cannot claim one shortcut')
+draft.left.key = 'SHIFT + Y'
+assertEqual(layouts.conflict(actions, draft, []).kind, 'invalid', 'typing a capital letter cannot move a window')
 const ids = (list) => list.map((pane) => pane.id)
 
 assertDeepEqual(ids(settings.filterPanes('dock'))[0], 'desktop-dock', 'a title match leads the search')

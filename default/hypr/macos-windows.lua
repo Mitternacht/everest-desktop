@@ -23,19 +23,53 @@ local SLOTS = 10
 local SPACE_TAG = "everest-fullscreen-from-"
 local SHIFT_TAG = "everest-fullscreen-shifted-"
 
--- Where each zone sits on a two-by-two grid: column, row, columns, rows.
-local GRID = {
-  left = { 0, 0, 1, 2 },
-  right = { 1, 0, 1, 2 },
-  top = { 0, 0, 2, 1 },
-  bottom = { 0, 1, 2, 1 },
-  ["top-left"] = { 0, 0, 1, 1 },
-  ["top-right"] = { 1, 0, 1, 1 },
-  ["bottom-left"] = { 0, 1, 1, 1 },
-  ["bottom-right"] = { 1, 1, 1, 1 },
-  fill = { 0, 0, 2, 2 },
-}
+local paths = require("default.hypr.paths")
+local json = require("default.hypr.everest-json")
+
+local function read(path)
+  local file = io.open(path, "r")
+  if not file then return {} end
+  local text = file:read("a")
+  file:close()
+  local ok, value = pcall(json.decode, text)
+  return ok and type(value) == "table" and value or {}
+end
+
+local function valid_box(box)
+  if type(box) ~= "table" or #box ~= 4 then return false end
+  for _, n in ipairs(box) do
+    if type(n) ~= "number" or n % 1 ~= 0 or n < 0 or n > 12 then return false end
+  end
+  return box[1] < box[3] and box[2] < box[4]
+end
+
+local function valid_key(key)
+  if key == "" then return true end
+  if type(key) ~= "string" then return false end
+  local rest = key
+  for _, mod in ipairs({ "SUPER", "CTRL", "ALT", "SHIFT" }) do
+    rest = rest:gsub("^" .. mod .. " %+ ", "")
+  end
+  return rest ~= key and not key:match("^SHIFT ") and (rest:match("^[A-Z0-9]$") or rest:match("^F[1-9]$") or rest:match("^F1[012]$")
+    or ({ LEFT=true, RIGHT=true, UP=true, DOWN=true, SPACE=true, RETURN=true, BACKSPACE=true, TAB=true, DELETE=true })[rest])
+end
+
+local layouts = read(paths.omarchy_path .. "/default/everest/window-layouts.json")
+local overrides = read(paths.config_home .. "/omarchy/window-layouts.json")
+local GRID, seen = {}, {}
 M.zones = GRID
+local keys_ok = true
+for _, item in ipairs(layouts) do
+  local entry = overrides[item.id]
+  if type(entry) ~= "table" then entry = {} end
+  if item.box then GRID[item.id] = valid_box(entry.box) and entry.box or item.box end
+  item.chord = entry.key or item.key
+  if not valid_key(item.chord) or seen[item.chord] then keys_ok = false end
+  if item.chord ~= "" then seen[item.chord] = true end
+end
+if keys_ok then
+  for _, item in ipairs(layouts) do item.key = item.chord end
+end
 
 -- A window's content box before it was tiled, and the zone it was tiled to,
 -- by address. A config reload forgets them; the windows stay where they are.
@@ -58,28 +92,18 @@ local function selector(window)
   return "address:" .. window.address
 end
 
--- Splits a span into two cells with a gap between them, in whole pixels, and
--- a margin at each end: { { from, to }, { from, to } }.
-local function cells(start, length, outer, inner)
-  local first = start + outer
-  local last = start + length - outer
-  local split = first + math.floor((last - first - inner) / 2)
-  return { { first, split }, { split + inner, last } }
-end
-
--- The frame, titlebar included, a zone gives a window in an area. A Mac keeps
--- a margin around tiled windows and between them; these follow the gaps.
+-- Opposite sides of a shared grid line leave exactly one inner gap.
 function M.frame(area, zone, gaps)
-  local spec = GRID[zone]
-  if not spec or not area then
-    return nil
+  local box = GRID[zone]
+  if not box or not area then return nil end
+  local function span(origin, length, first, last)
+    local span_length = length - 2 * gaps.outer + gaps.inner
+    local start = math.floor(first * span_length / 12)
+    return origin + gaps.outer + start, math.floor(last * span_length / 12) - start - gaps.inner
   end
-
-  local columns = cells(area.x, area.width, gaps.outer, gaps.inner)
-  local rows = cells(area.y, area.height, gaps.outer, gaps.inner)
-  local x1, x2 = columns[spec[1] + 1][1], columns[spec[1] + spec[3]][2]
-  local y1, y2 = rows[spec[2] + 1][1], rows[spec[2] + spec[4]][2]
-  return { x = x1, y = y1, w = x2 - x1, h = y2 - y1 }
+  local x, w = span(area.x, area.width, box[1], box[3])
+  local y, h = span(area.y, area.height, box[2], box[4])
+  if w > 0 and h > 0 then return { x = x, y = y, w = w, h = h } end
 end
 
 local function gaps()
@@ -609,6 +633,24 @@ local function literal(value)
   return value == nil and "nil" or string.format("%q", value)
 end
 
+-- Pair and Grid reuse the same editable zones as individual shortcuts.
+local function arrange(window, limit)
+  if not window.floating or (window.fullscreen or 0) >= 2 or not window.workspace then return end
+  local group = { window }
+  for _, other in ipairs(hl.get_workspace_windows(tostring(window.workspace.id))) do
+    if #group == limit then break end
+    if other.address ~= window.address and other.floating and (other.fullscreen or 0) < 2
+        and other.monitor and other.monitor.name == window.monitor.name then
+      table.insert(group, other)
+    end
+  end
+  local zones = ({
+    { "fill" }, { "left", "right" }, { "left", "top-right", "bottom-right" },
+    { "top-left", "top-right", "bottom-left", "bottom-right" },
+  })[#group]
+  for i, member in ipairs(group) do tile(member, zones[i]) end
+end
+
 -- What the green traffic light's menu and the chords do to a window: a zone,
 -- "center", "restore" or "fullscreen".
 function M.tile(what, address)
@@ -617,7 +659,9 @@ function M.tile(what, address)
     if not window then
       return
     end
-    if what == "restore" then
+    if what == "pair" or what == "grid" then
+      arrange(window, what == "pair" and 2 or 4)
+    elseif what == "restore" then
       restore(window)
     elseif what == "center" then
       center(window)
@@ -659,20 +703,13 @@ local function on(event, handler)
   end
 end
 
--- Chords: the system's quick actions plane, with arrows for halves as a Mac's
--- Control-Globe-arrows, and the quarters, Fill and the way back where
--- window tilers on the Mac keep them.
 local function bind_chords()
-  o.bind("SUPER + CTRL + ALT + LEFT", "Tile window to the left half", M.tile("left"))
-  o.bind("SUPER + CTRL + ALT + RIGHT", "Tile window to the right half", M.tile("right"))
-  o.bind("SUPER + CTRL + ALT + UP", "Tile window to the top half", M.tile("top"))
-  o.bind("SUPER + CTRL + ALT + DOWN", "Tile window to the bottom half", M.tile("bottom"))
-  o.bind("SUPER + CTRL + ALT + U", "Tile window to the top-left quarter", M.tile("top-left"))
-  o.bind("SUPER + CTRL + ALT + I", "Tile window to the top-right quarter", M.tile("top-right"))
-  o.bind("SUPER + CTRL + ALT + J", "Tile window to the bottom-left quarter", M.tile("bottom-left"))
-  o.bind("SUPER + CTRL + ALT + K", "Tile window to the bottom-right quarter", M.tile("bottom-right"))
-  o.bind("SUPER + CTRL + ALT + RETURN", "Fill the screen with the window", M.tile("fill"))
-  o.bind("SUPER + CTRL + ALT + BACKSPACE", "Return window to its previous size", M.tile("restore"))
+  for _, item in ipairs(layouts) do
+    if item.key ~= "" then
+      local dispatch = item.id == "picker" and "omarchy-shell everest.window-menu pick" or M.tile(item.id)
+      o.bind(item.key, item.description, dispatch)
+    end
+  end
 end
 
 function M.setup()
