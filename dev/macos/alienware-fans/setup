@@ -1,0 +1,35 @@
+#!/bin/bash
+# Install or remove the optional Everest fan controller from a trusted checkout.
+set -euo pipefail
+
+cd -- "$(dirname -- "$0")"
+unit=everest-balanced-fans.service
+service=/etc/systemd/system/$unit
+controller=/usr/local/lib/everest-balanced-fans.py
+
+if (( $# != 1 )) || [[ $1 != "install" && $1 != "remove" ]]; then
+  echo "Usage: $0 install|remove" >&2
+  exit 2
+fi
+
+if [[ $1 == "install" ]]; then
+  if ! omarchy-hw-match '^Alienware x17 R2$'; then
+    echo "This curve is for the Alienware x17 R2." >&2
+    exit 1
+  fi
+  if [[ -e $service ]]; then
+    sudo systemctl stop "$unit"
+  fi
+  /usr/bin/python3 -ISBu balanced_fans.py --check
+  sudo install -D -o root -g root -m 0644 balanced_fans.py "$controller"
+  sudo install -D -o root -g root -m 0644 "$unit" "$service"
+  sudo systemctl daemon-reload
+  sudo systemctl enable --now "$unit"
+  systemctl is-active "$unit"
+else
+  if [[ -e $service ]]; then
+    sudo systemctl disable --now "$unit"
+  fi
+  sudo rm -f -- "$service" "$controller"
+  sudo systemctl daemon-reload
+fi

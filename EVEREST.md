@@ -24,6 +24,8 @@ An Omarchy update therefore never changes how Everest looks or behaves, and Ever
 
 The login falls back in the same order: the applied copy, the installed Everest, Omarchy ([details](dev/macos/login-boot.md)).
 
+The [Alienware x17 R2 fan curve](dev/macos/alienware-fans/README.md) is an optional system service with its own install and removal commands. It adds cooling on Balanced, on both AC and battery.
+
 ## Keeping Omarchy's changes easy to take
 
 Everest changes about 120 of Omarchy's files and adds about 400 of its own. Only the first kind can conflict, so:

@@ -1,0 +1,33 @@
+[Unit]
+Description=Everest Balanced fan boost for Alienware x17 R2
+After=systemd-modules-load.service power-profiles-daemon.service
+
+[Service]
+Type=exec
+ExecCondition=/usr/bin/omarchy-hw-match "^Alienware x17 R2$"
+ExecStart=/usr/bin/python3 -ISBu /usr/local/lib/everest-balanced-fans.py
+ExecStopPost=/usr/bin/python3 -ISBu /usr/local/lib/everest-balanced-fans.py --release
+RuntimeDirectory=everest-balanced-fans
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=restart
+Restart=on-failure
+RestartSec=15
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+ReadOnlyPaths=/sys
+ReadWritePaths=/sys/devices/platform
+PrivateDevices=yes
+PrivateNetwork=yes
+PrivateTmp=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+
+[Install]
+WantedBy=multi-user.target
